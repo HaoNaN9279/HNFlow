@@ -1,7 +1,7 @@
 ---
 id: T0014
 title: 工作流 v2：簿记按风险分级
-status: review
+status: done
 verify: "hnflow-stack --repo . --project . validate; .\\.venv\\Scripts\\python.exe pytest-sandbox.py tests -q; cd plugins/dsh && node test/run.mjs"
 done_means: 协议、契约、卡、台账、读序全部换新；两套测试全绿；除 ADR 历史陈述外无 `_board` 引用
 updated: 2026-11-26
@@ -31,3 +31,5 @@ updated: 2026-11-26
 **没碰**：插件运行时代码（`plugins/dsh/lib/`）、规则 `global.md`、领域组内容、`docs/specs/`
 
 **建议**：接受（证据：validate ok，109 + 203 通过）
+
+**验收**：2026-11-26 人验收：接受。
