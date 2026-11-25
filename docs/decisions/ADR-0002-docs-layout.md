@@ -18,7 +18,7 @@
 - `docs/specs/`：契约与规范。现有 `resolve-api.md`、`model-layers.md`、`session-preview.md` 移入；`game-dev-unity-framework-plan.md` 降级为规范保留；新增 `super-agent.md`（占位）。
 - `docs/plans/plan.md`：当前版本计划，含 `revision` 与「变更记录」。
 - `docs/decisions/`：`ADR-NNNN-*.md` 与一份 `README.md` 说明编号与只增不改的规则。
-- `.tasks/`：`_board.md`（一屏之内）与 `T####-*.md` 任务契约。
+- `.tasks/`：任务契约 `T####-*.md`（`_board.md` 已由 ADR-0011 删除）。
 - `README.md` 只保留入口表与目录概览，不再承载架构正文。
 - 沿用「只保留当前版本」：不建 `v1/`、`archive/`、`old/`，历史交给 git。
 

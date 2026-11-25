@@ -53,18 +53,24 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 | 人设 | 用途 |
 | --- | --- |
 | `Athena`（默认） | 小型与一次性任务，直接动手 |
-| `Metis` | 设计顾问：用提问打磨方案、指出错误与不足、落盘 `docs/` 与 ADR |
+| `Metis` | 设计顾问：用提问打磨方案、指出错误与不足、落盘 `docs/` 与决策台账 |
 | `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核 |
 | `Daedalus` | 能力组与流程的唯一制作者 |
 
 工作流本身是 `capability-groups/core/rules/project-protocol.md`（**删掉该文件即关闭**），细则在
 `capability-groups/core/references/project-truth.md`，操作手册是技能 `design-review` 与
 `task-loop`。项目侧的真相层是 `AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、
-`docs/decisions/`、`docs/specs/` 与 `.tasks/`。
+`docs/decisions/`、`docs/specs/` 与 `.tasks/`；布局不同的项目在 `AGENTS.md` 的「开发协议」节
+重映射落点，规则不变。
 
-验收只看一张评审卡（ADR-0009）：任务契约「验收记录」顶部写着结论、要你做的唯一决定、2–4 个
-锚点、一条复现命令、证据与「没有碰什么」。人只需回「接受」或「退回 + 一条不符」；`done` 与
-`reviewed_by`/`reviewed_at` 由人决定后由 Agent 记录。
+簿记随风险增长（ADR-0011）：小改动不建契约、只提交（前缀 `small:`）；一般任务一份 ≤30 行的
+契约；改架构或公共契约的才建 L 契约与 ADR。决策先进 `docs/decisions/log.md` 一行，只有推翻
+既有决策或跨模块约定的才写成 ADR 文件；任务状态用 `grep -l '^status: doing' .tasks/*.md` 查，
+没有总览文件。
+
+验收只看一张评审卡（ADR-0009）：任务契约「验收」段写着结论、看哪三处锚点、一条复现命令、
+「没有碰什么」与建议，≤8 行。人只需回「接受」或「退回 + 一条不符」；`done` 由人决定后由
+Agent 记录。
 
 任务转 `done` 后默认提交一次，信息以 `T####:` 开头、只含该任务范围（ADR-0010），一个任务对应
 一个回滚点。

@@ -4,6 +4,7 @@
 - 日期：2026-11-25
 - 决策者：HaoNaN
 - 影响范围：`capability-groups/core/`、`AGENTS.md`、`plugins/dsh/README.md`
+- 部分取代：卡的上限（40 行→8 行）与落点位置由 ADR-0011 收紧；其余条款仍有效。
 
 ## 背景
 

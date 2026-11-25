@@ -1,0 +1,19 @@
+# 已完成任务
+
+一行一个任务，按时间倒序。完整契约在 git 里：`git show <commit>:<path>`。进行中的任务在 `.tasks/`。
+
+| id | 主题 | 结果 | 提交 | 验收 |
+| --- | --- | --- | --- | --- |
+| T0013 | 评审卡与验收字段 | 三类交付统一附卡；契约增 `reviewed_by`/`reviewed_at`；四条机械前置 | 7de02d2 | HaoNaN 2026-11-25 |
+| T0012 | 工作区临时目录 | `.hnflow/tmp/` 唯一落点；`hnflow-stack tmp` 与插件 `tmp_status`/`tmp_clean`；删 5 个 `tmp_*.py` | 8bcba08 | HaoNaN 2026-11-25 |
+| T0011 | 规则文件去序号 | `global.md`、`project-protocol.md`、`game-dev.md` 去两位前缀，顺序交给 `priority` | 4e02f88 | HaoNaN 2026-11-25 |
+| T0010 | 流程库层删除 | `AssetStore`/`Resolver`/`WorkspaceStore`/`promote`/`publish`/`rollback` 下线；`assets.js`→`files.js` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0009 | Unity 七层复核 | 七层 `validate`/`resolve` 全绿；改正 6 处 API 引用；六层补 `known-gaps.md` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0008 | 常驻 super agent 占位 | 只定边界与接入方式（run 当执行器），设计留空 | d81e2c8 | HaoNaN 2026-11-25 |
+| T0007 | to-html 资产进工具包 | 2.3MB 静态资产进 `tools/to-html/0.1.0/`，`provider: assets` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0006 | MCP 移出 core | 4 个 MCP 归 `code-intel`；core 不声明 MCP；新增 `mcp_tools`/`mcp_call` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0005 | 去掉能力组版本 | 目录扁平化；`group.json` 去 `version`；`stack.json` 去 `core`；loader 双形态 | d81e2c8 | HaoNaN 2026-11-25 |
+| T0004 | core 瘦身 | 技能 18→7、规则 4→2、命令 5→2；索引 894→436 字 | d81e2c8 | HaoNaN 2026-11-25 |
+| T0003 | core Agent 收敛 | `athena`/`metis`/`hephaestus`/`daedalus`；删 MAC 组与 `hermes`/`argus` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0002 | 工作流进 core | 协议规则、真相层 reference、Metis/Hephaestus、`design-review`/`task-loop` | d81e2c8 | HaoNaN 2026-11-25 |
+| T0001 | 文档迁到真相层 | `ARCHITECTURE.md` 进根，其余进 `docs/{decisions,plans,specs}` | d81e2c8 | HaoNaN 2026-11-25 |

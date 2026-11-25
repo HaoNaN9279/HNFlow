@@ -6,12 +6,11 @@
 
 ## 先读什么（顺序即优先级）
 
-1. [`ARCHITECTURE.md`](ARCHITECTURE.md) —— 系统**现在**是什么样：分层、依赖、解析、装配、边界。
-2. [`docs/plans/plan.md`](docs/plans/plan.md) —— 当前版本要做什么：里程碑、待决策、`revision`。
-3. [`docs/decisions/`](docs/decisions/) —— 最近 3 份 ADR：为什么这样定。
-4. [`.tasks/_board.md`](.tasks/_board.md) 与当前任务契约 —— 做到哪、下一步、怎么验收。
-5. [`docs/specs/`](docs/specs/) —— 契约与规范。
-6. [`plugins/dsh/README.md`](plugins/dsh/README.md) —— 插件使用手册。
+1. [`ARCHITECTURE.md`](ARCHITECTURE.md) 前 60 行 —— 速览，够开工；改到哪节再读哪节。
+2. [`docs/plans/plan.md`](docs/plans/plan.md) 前 40 行 —— 目标、当前里程碑、待决策。
+3. [`docs/decisions/log.md`](docs/decisions/log.md) —— ADR 索引与决策台账。
+4. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；已完成任务见
+   [`docs/plans/history.md`](docs/plans/history.md)。
 
 读到的事实互相矛盾时，先问人，不擅自改文档去对齐代码。
 
@@ -22,10 +21,8 @@
 - 门禁裁决、人工交付是人的动作；工作流没有 publish/rollback，Agent 只能创建/起草/删除/改名项目本地流程。
 - 模型面动作变化时同步 `plugins/dsh/skills/hnflow-controls/SKILL.md`；`test/controls-skill.test.js` 会从动作表反查技能全文。
 - 不重新引入 Python 后端、Next.js 前端、Nginx、Docker Compose 或旧 `WorkflowDefinition` 编译器。
-- 同一时刻只有一个任务处于 `doing`；进度写进 `.tasks/` 的任务契约，不只在会话里口头交代。
-- 通用开发工作流的开关是 `capability-groups/core/rules/project-protocol.md`；删掉它即关闭整套协议，细则在 `capability-groups/core/references/project-truth.md`。
-- 临时内容只写 `.hnflow/tmp/<任务 id>/`，任务收尾删掉（`hnflow-stack tmp clean --yes`）；验收需要的东西不放 tmp，文档里也不引用它的路径（ADR-0008）。
-- 任务被人验收、`status` 转 `done` 时默认提交一次：信息 `T####: …`，只含本次任务范围；人当次说不要提交才跳过（ADR-0010）。
+- 同一时刻只有一个任务处于 `doing`；进度写进 `.tasks/` 的契约，不只在会话里口头交代。
+- 开发协议由 `capability-groups/core/rules/project-protocol.md` 提供：删掉它即关闭整套协议，细则在 `capability-groups/core/references/project-truth.md`。
 - 提交前：
 
 ```sh
@@ -39,47 +36,41 @@ python -m pytest tests -q
 .\.venv\Scripts\python.exe pytest-sandbox.py tests -q
 ```
 
-## 任务契约
+## 任务
 
-每个任务一份 `.tasks/T####-<kebab-title>.md`，frontmatter 固定字段：
+三档由 Agent 判断（ADR-0011）：**S 档**不建契约，做完直接提交（信息前缀 `small:`）；**M 档**一份 ≤30 行契约；**L 档**（改架构或公共契约）加 `adr`、`depends_on` 与可选 `## 阻塞`，≤50 行。
 
 ```yaml
 ---
-id: T0004
+id: T0014
 title: 一句话标题
-status: todo        # todo | doing | blocked | review | done
-plan_rev: 1         # 依赖的 plan.md revision
-depends_on: [T0003]
-adr: [ADR-0003]
+status: doing        # todo | doing | blocked | review | done
 verify: "实际执行的命令"
 done_means: 可判定的完成标准
-reviewed_by: ""     # 验收人；人说出「接受」后填
-reviewed_at: ""     # 验收日期 YYYY-MM-DD
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 ```
 
-正文五段：目标 / 步骤 / 进展日志 / 阻塞 / 验收记录。`blocked` 必须在「阻塞」段写明卡在哪一项决策，并把决策登记进 `docs/plans/plan.md` §4。进 `review` 前必须写评审卡（见 `capability-groups/core/references/project-truth.md` §4）；人验收后由 Agent 记 `done` 并填 `reviewed_by`/`reviewed_at`。
+正文三段：做什么 / 做完是什么样 / 验收。`review` 前写 ≤8 行评审卡（结论、看这三处、复现、没碰、建议）；`done` 由人定，验收后按协议提交一次（`T####:` 开头）。
 
 ## 文档规则
 
 - 只保留当前版本：不建 `v1/`、`archive/`、`old/` 这类历史目录，历史由 git 保存。
-- 每种事实一个落点：现状 → `ARCHITECTURE.md`；计划 → `docs/plans/plan.md`；决策 → `docs/decisions/ADR-NNNN-*.md`；契约与规范 → `docs/specs/`；任务 → `.tasks/`。
-- `docs/specs/` 只写现状契约：能被代码或某个可执行动作证伪的接口、格式、机制与硬约束（见 ADR-0004）。阶段、进度、完成标准一律写进 `plan.md`，不写进 spec；没有现状可写的主题不建 spec 文件。
-- ADR 只增不改：推翻旧决策时新开一份，并在旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `plan.md` 的「待决策」，不写 ADR；ADR 不记实现进度。
+- 每种事实一个落点：现状 → `ARCHITECTURE.md`；计划 → `docs/plans/plan.md`；决策 → `docs/decisions/log.md`（需长期遵守的才写 `ADR-NNNN-*.md`）；契约与规范 → `docs/specs/`；进行中任务 → `.tasks/`；已完成任务 → `docs/plans/history.md`。
+- `docs/specs/` 只写现状契约：能被代码或某个可执行动作证伪的接口、格式、机制与硬约束（ADR-0004）。阶段、进度与完成标准写进 `plan.md`；没有现状可写的主题不建 spec 文件。
+- ADR 只增不改：推翻旧决策时新开一份，旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `plan.md` 的「待决策」，不写 ADR。
 - 能力组规范文档命名 `docs/specs/<组名>-<主题>.md`；同目录互链用相对路径，跨目录用仓库相对路径，指向的必须是现存文件。
 - 组内容（规则/技能/流程/工具）住在 `capability-groups/` 与 `tools/`，`docs/` 只放计划、决策与规范，不复制组内容。
+- 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`。
 
 ## 文档地图
 
 | 文档 | 用途 |
 | --- | --- |
-| `ARCHITECTURE.md` | 当前架构与边界 |
-| `docs/plans/plan.md` | 当前版本计划、待决策、变更记录 |
-| `docs/decisions/` | ADR 与编号规则 |
-| `docs/specs/resolve-api.md` | 解析输出契约与 CLI 参数 |
-| `docs/specs/model-layers.md` | 模型层与路由配置 |
-| `docs/specs/session-preview.md` | 上下文预览与注入顺序 |
-| `docs/specs/game-dev-unity-framework.md` | `game-dev/unity/framework` 层级、边界与每层知识规范 |
-| `.tasks/` | 任务板与任务契约 |
+| `ARCHITECTURE.md` | 当前架构与边界（前 60 行是速览） |
+| `docs/plans/plan.md` | 当前版本计划与待决策 |
+| `docs/plans/history.md` | 已完成任务一行一条 |
+| `docs/decisions/log.md` | ADR 索引与决策台账 |
+| `docs/specs/` | 解析契约、模型层、上下文预览、Unity 框架规范 |
+| `.tasks/` | 进行中的任务契约 |
 | `plugins/dsh/README.md` | 使用手册 |

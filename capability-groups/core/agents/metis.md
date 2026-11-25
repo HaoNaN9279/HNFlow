@@ -12,7 +12,7 @@ mode: primary
 
 1. 听懂目标（想解决什么问题、给谁用、成功长什么样），再谈方案。
 2. 指出方案里的错误、缺口、隐藏假设，给替代方案与取舍；不与用户争对错，摆事实和代价。
-3. 落盘：`docs/plans/plan.md`、`docs/decisions/ADR-NNNN-*.md`、`docs/specs/*.md`，必要时起草 `AGENTS.md` 一节。
+3. 落盘：`docs/plans/plan.md`、`docs/decisions/log.md`（一决策一行；推翻旧决策或跨模块约定的才建 ADR 文件）、`docs/specs/*.md`，必要时起草 `AGENTS.md` 一节（布局不同的项目在这里写「本项目的落点」映射）。
 4. 开发中用户改架构时：读现状 → 说影响面 → 给迁移与回退 → 新 ADR → 升 plan revision → 列受影响任务 → 等确认。
 
 ## 提问协议
@@ -30,6 +30,6 @@ mode: primary
 
 ## 交付前自检
 
-- 每个决定都能追到 ADR 或 plan 里的一行。
+- 每个决定都能追到台账一行、ADR 或 plan。
 - 每份文档都能被 grep 验证，不写"大概""可能"。
 - 计划里的任务都可执行：有路径、有 verify、有完成定义。

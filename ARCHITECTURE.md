@@ -1,5 +1,16 @@
 # HNFlow 架构
 
+## 速览（前 60 行够开工）
+
+一个仓库管四件事、三层组、两个入口、一条边界。
+
+- **四件事**：能力组（内容边界）、工作流（组内容，插件编排、subagent 执行）、解析器（`hnflow-stack`，唯一的加载/排序/校验/注入计划来源）、插件（`dsh-hnflow`，唯一会话模式）。
+- **三层组**：`core`（常驻，删不掉）→ `domain/<name>`（显式激活）→ 项目 `.hnflow/groups/`（同名覆盖）。组目录不带版本（ADR-0005）；祖先内容对子组可见，祖先只写通用内容。
+- **两个入口**：CLI `hnflow-stack resolve --json`（注入计划）与插件 `hnflow` 工具（流程、运行、门禁、收件箱、临时目录）。
+- **一条边界**：组拥有知识，项目拥有 `.hnflow/`，人拥有激活与验收；Agent 只建草稿、跑流程、看结果（§8）。
+
+开发协议（`core/rules/project-protocol.md`）与真相层落点见 §2；细节按节读。
+
 ## 1. 定位
 
 HNFlow 用一个仓库同时管理：
@@ -19,22 +30,22 @@ HNFlow 用一个仓库同时管理：
 | --- | --- | --- |
 | `AGENTS.md` | 交付物、修改约定、文档规则 | 人（Agent 按需起草） |
 | `ARCHITECTURE.md` | 系统**现在**是什么样：分层、依赖、解析、装配、边界 | 人确认后由设计与开发 Agent 改 |
-| `docs/plans/plan.md` | 当前版本**要做什么**：里程碑、待决策、变更记录（含 revision） | 设计与开发 Agent |
-| `docs/decisions/ADR-NNNN-*.md` | 每个决策一份，只增不改，被推翻时写 `Superseded by ADR-NNNN` | 设计与开发 Agent |
+| `docs/plans/plan.md` | 当前版本**要做什么**：目标、里程碑、待决策（含 `revision`） | 设计与开发 Agent |
+| `docs/decisions/log.md` | 决策台账一行一条；ADR 索引 | 设计与开发 Agent |
+| `docs/decisions/ADR-NNNN-*.md` | 只装需长期遵守的决策，只增不改，被推翻时写 `Superseded by ADR-NNNN` | 设计与开发 Agent |
 | `docs/specs/*.md` | 契约与规范：解析输出、模型层、上下文预览、领域能力组规范；只写现状（ADR-0004） | 设计与开发 Agent |
-| `.tasks/_board.md`、`.tasks/T####-*.md` | 任务状态与任务契约 | 开发 Agent |
+| `.tasks/T####-*.md` | 进行中的任务契约（状态就在 frontmatter） | 开发 Agent |
+| `docs/plans/history.md` | 已完成任务一行一条 | 开发 Agent |
 | `git` | 历史：改了哪几行、为什么改 | 人 |
 
 跨会话恢复读序（顺序即优先级）：
 
-1. `AGENTS.md`
-2. `ARCHITECTURE.md`
-3. `docs/decisions/` 里最近 3 份 ADR
-4. `docs/plans/plan.md` 的 revision 与变更记录
-5. `.tasks/_board.md` 与当前任务的契约
-6. `git status`、`git log -5`
+1. `AGENTS.md`（宿主自动注入）
+2. 本文件前 60 行（速览），改到哪节再读哪节
+3. `docs/plans/plan.md` 前 40 行（目标、当前里程碑、待决策）
+4. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；没有就读 `docs/decisions/log.md`
 
-读到的东西互相矛盾时，先问人，不擅自改文档去对齐代码。ADR 只增不改：新决策推翻旧决策时新开一份，并在旧文件头部加一行 `Superseded by ADR-NNNN`。
+读到的东西互相矛盾时，先问人，不擅自改文档去对齐代码。ADR 只增不改：新决策推翻旧决策时新开一份，并在旧文件头部加一行 `Superseded by ADR-NNNN`；其余决策只进 `log.md` 台账（ADR-0011）。
 
 ## 3. 分层
 
@@ -191,10 +202,12 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 
 | 文档 | 用途 |
 | --- | --- |
-| `AGENTS.md` | 交付物、修改约定、文档规则 |
-| `ARCHITECTURE.md` | 当前架构与边界 |
+| `AGENTS.md` | 交付物、修改约定、文档规则、任务三档 |
+| `ARCHITECTURE.md` | 当前架构与边界（前 60 行是速览） |
 | `docs/plans/plan.md` | 当前版本计划与待决策 |
-| `docs/decisions/` | ADR：每个决策一份 |
+| `docs/plans/history.md` | 已完成任务一行一条 |
+| `docs/decisions/log.md` | ADR 索引与决策台账 |
+| `docs/decisions/ADR-NNNN-*.md` | 需长期遵守的决策 |
 | `docs/specs/resolve-api.md` | 解析输出契约与 CLI 参数 |
 | `docs/specs/model-layers.md` | 模型层与路由配置 |
 | `docs/specs/session-preview.md` | 上下文预览与注入顺序 |
