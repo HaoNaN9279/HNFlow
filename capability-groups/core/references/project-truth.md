@@ -1,6 +1,6 @@
 # 项目真相层
 
-「文档是唯一真相」的落点与写法。协议本身见 `../rules/30-project-protocol.md`。
+「文档是唯一真相」的落点与写法。协议本身见 `../rules/project-protocol.md`。
 
 ## 1. 事实落哪
 

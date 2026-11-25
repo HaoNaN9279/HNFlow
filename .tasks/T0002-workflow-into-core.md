@@ -16,7 +16,7 @@ updated: 2026-11-25
 
 ## 步骤
 
-1. 新建 `rules/30-project-protocol.md`（≤20 行，首行写「本文件存在即生效，删除即关闭」）：六个落点的职责、跨会话读序、单写者、ADR 只增不改、任务契约要求。
+1. 新建 `rules/project-protocol.md`（≤20 行，首行写「本文件存在即生效，删除即关闭」）：六个落点的职责、跨会话读序、单写者、ADR 只增不改、任务契约要求。
 2. 新建 `references/project-truth.md`：任务契约 frontmatter 字段表、五段正文模板、状态机、ADR 模板、改架构的路径（影响面 → 迁移与回退 → 新 ADR + supersede → plan 升 revision → 列受影响任务 → 人确认）。
 3. 新建 `agents/metis.md`（`primary`）：设计顾问契约——每轮 `ask_user_question` ≤3 问且必须能改变设计；≤3 轮强制落盘 v0.1；只写 `docs/`；产出设计文档、规划、ADR。
 4. 新建 `agents/hephaestus.md`（`primary`）：开发执行契约——只读文档与代码、写代码与 `.tasks/`；缺信息才问；禁止改 `docs/` 与做架构决策；`done` 前必须 spawn 新上下文 subagent 按清单复核。
@@ -26,10 +26,11 @@ updated: 2026-11-25
 
 ## 进展日志
 
-- 2026-11-25：新建 `rules/30-project-protocol.md`（7 条，首位写"本文件存在即生效，删除即关闭"）、`references/project-truth.md`（落点表/契约模板/状态机/ADR 模板/六步读序/改架构路径）。
+- 2026-11-25：新建 `rules/project-protocol.md`（7 条，首位写"本文件存在即生效，删除即关闭"）、`references/project-truth.md`（落点表/契约模板/状态机/ADR 模板/六步读序/改架构路径）。
 - 2026-11-25：新建 `agents/metis.md`（`primary`，提问协议 + 写权 + 自检）、`agents/hephaestus.md`（改写为开发执行：读序认领、计划先于编辑、新上下文复核、状态如实）。
 - 2026-11-25：新建 `skills/design-review/SKILL.md`（目标对齐 + 七项清单 + 提问协议 + 落盘顺序 + 改架构分支）、`skills/task-loop/SKILL.md`（认领/计划/实现/自检/独立复核/收尾/恢复）。
 - 2026-11-25：`hephaestus` 的 `mode` 定为 `all` 而非步骤里写的 `primary`——它既要是可选人设，也要能作为默认人设承接任务；`metis` 保持 `primary`（设计阶段由人主动选）。
+- 2026-11-25：规则文件去掉两位序号（`30-project-protocol.md` → `project-protocol.md`），顺序由 `priority` 决定（T0011）。
 
 ## 阻塞
 

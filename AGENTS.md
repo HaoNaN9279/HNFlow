@@ -23,7 +23,7 @@
 - 模型面动作变化时同步 `plugins/dsh/skills/hnflow-controls/SKILL.md`；`test/controls-skill.test.js` 会从动作表反查技能全文。
 - 不重新引入 Python 后端、Next.js 前端、Nginx、Docker Compose 或旧 `WorkflowDefinition` 编译器。
 - 同一时刻只有一个任务处于 `doing`；进度写进 `.tasks/` 的任务契约，不只在会话里口头交代。
-- 通用开发工作流的开关是 `capability-groups/core/rules/30-project-protocol.md`；删掉它即关闭整套协议，细则在 `capability-groups/core/references/project-truth.md`。
+- 通用开发工作流的开关是 `capability-groups/core/rules/project-protocol.md`；删掉它即关闭整套协议，细则在 `capability-groups/core/references/project-truth.md`。
 - 提交前：
 
 ```sh

@@ -1,4 +1,4 @@
-﻿# Resolve API v2
+# Resolve API v2
 
 `hnflow-stack resolve --json` 是能力组解析的唯一边界。插件调用它获取注入计划，
 不在插件内扫描目录、选择版本、解析 frontmatter 或拼宿主名。
@@ -49,7 +49,7 @@ hnflow-stack resolve --json [--mode project|capabilities] [--project <project-di
     {
       "name": "global",
       "id": "core/global",
-      "path": ".../rules/00-global.md",
+      "path": ".../rules/global.md",
       "group": "core",
       "kind": "rule",
       "scope": "global",

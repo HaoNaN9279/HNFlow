@@ -1,4 +1,4 @@
-﻿"""Nested capability groups."""
+"""Nested capability groups."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ def arena(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     core = repo / "capability-groups/core"
     _group(core, "core", "0" * 32)
-    _rule(core, "rules/00-global.md", "global")
+    _rule(core, "rules/global.md", "global")
 
     root = repo / "capability-groups/domain/arena"
     _group(root, "arena", "1" * 32, extends=[])

@@ -10,7 +10,7 @@
 
 - 解析器与插件可用：`hnflow-stack`（Python）负责加载/依赖/排序/校验，`plugins/dsh`（单包 ESM）负责注入、模型层、页面与运行；工作流 `schemaVersion: 2`，六种节点，跑得通。
 - core 现有 4 个 Agent（`athena`/`metis`/`hephaestus`/`daedalus`）、2 条常驻规则、7 个技能、2 条命令、1 份 reference；旧 MAC 组与 `hermes`/`argus` 已删除（ADR-0003）；制作类 12 个技能已合并为 `group-authoring` 与 `flow-authoring`（T0004）。
-- 工作流协议已进入 core：`rules/30-project-protocol.md`（常驻，删文件即关闭）、`references/project-truth.md`（契约/状态机/ADR 模板/恢复读序）、`skills/design-review`、`skills/task-loop`。
+- 工作流协议已进入 core：`rules/project-protocol.md`（常驻，删文件即关闭）、`references/project-truth.md`（契约/状态机/ADR 模板/恢复读序）、`skills/design-review`、`skills/task-loop`。
 - 能力组版本已移除（ADR-0005）：目录不带版本，`stack.json` 不再有 `core` 段，工具版本保留。
 - 插件里的流程库层已删除（T0010）：`AssetStore`、`Resolver`、`WorkspaceStore`、`promote`/`publish`/`rollback`/`listLibrary`、revision 快照与 refs 全部下线；run 只靠启动时的 `definition` 快照复现。`lib/assets.js` 收缩为 `lib/files.js`，`lib/flow/publish.js` 收缩为 `lib/flow/lockfile.js`。
 - core 只挂 `markitdown`、`hnflow-forge` 与 `to-html` 资产包，**不声明任何 MCP server**（T0006）：MCP 由领域组携带（`code-intel`：`codegraph-mcp`、`grep-app-mcp`），模型通过 `mcp_tools` / `mcp_call` 按需连接（ADR-0006）。
@@ -42,7 +42,7 @@
 
 - 依据：ADR-0003 的「内容量要小」目标；测量基线见 §5。Q5 已拍板做满：技能合并到 7 个。
 - 任务：T0004（review）。
-- 内容：规则 4→2（`00-global` 吸收 `02-caveman-full`；删两条 `on_demand` 规则，内容进技能的 `references/`）；技能 18→7（`group-authoring` 吸收 7 个 `custom-*`，`flow-authoring` 吸收 5 个 `flow-*` 与 `hnflow-v2`/`boundary-cases`，保留 `git-master`/`markitdown`/`to-html` 与 `design-review`/`task-loop`）；命令 5→2（留 `/group-new`、`/flow-new`）；`references/` 下沉进技能目录（`project-truth.md` 留在 core）。
+- 内容：规则 4→2（`global` 吸收 `caveman-full`；删两条 `on_demand` 规则，内容进技能的 `references/`）；技能 18→7（`group-authoring` 吸收 7 个 `custom-*`，`flow-authoring` 吸收 5 个 `flow-*` 与 `hnflow-v2`/`boundary-cases`，保留 `git-master`/`markitdown`/`to-html` 与 `design-review`/`task-loop`）；命令 5→2（留 `/group-new`、`/flow-new`）；`references/` 下沉进技能目录（`project-truth.md` 留在 core）。
 - 验收：技能索引 894→436 字；常驻规则 3319→2760 字节；12 份制作技能的内容逐节落在两个技能的 `references/` 里，不丢主题；`node test/run.mjs` 与 `python -m pytest tests -q` 全绿。
 
 ### M4 能力组版本管理移除

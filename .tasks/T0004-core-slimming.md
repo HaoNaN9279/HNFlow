@@ -16,7 +16,7 @@ updated: 2026-11-25
 
 ## 步骤
 
-1. 规则：`00-global.md` 吸收 `02-caveman-full.md`（合并后 1470B），删除 `02-caveman-full.md`；删除 `group-authoring.md`、`hnflow-forge.md` 两条 `on_demand` 规则，内容进技能的 `references/`。结果只剩 `00-global.md` 与 `30-project-protocol.md`。
+1. 规则：`global.md` 吸收 `caveman-full.md`（合并后 1470B），删除 `caveman-full.md`；删除 `group-authoring.md`、`hnflow-forge.md` 两条 `on_demand` 规则，内容进技能的 `references/`。结果只剩 `global.md` 与 `project-protocol.md`。
 2. 技能：新建 `group-authoring/SKILL.md`（选层/选类型两张表 + frontmatter 速查 + 校验），吸收 `custom-agent`、`custom-command`、`custom-group`、`custom-mcp`、`custom-rule`、`custom-skill`、`custom-tool`；新建 `flow-authoring/SKILL.md`（阶段分流表 + 六种节点 + 边与图 + 校验），吸收 `flow-author`、`flow-boundary`、`flow-capability`、`flow-intake`、`flow-review` 与 `references/hnflow-v2.md`、`boundary-cases.md`；保留 `git-master`、`markitdown`、`to-html`；加上 `design-review`、`task-loop`，共 7 个。
 3. 长内容下沉：12 份旧技能正文逐份落到 `group-authoring/references/{group,agent,command,rule,skill,tool,mcp,authoring-rules}.md` 与 `flow-authoring/references/{intake,boundary,author,capability,review,schema,forge-rules,cases}.md`，`SKILL.md` 只留路由与最短可用路径。
 4. 命令：删除 `/flow-check`、`/flow-split`、`/group-validate`，保留 `/group-new`、`/flow-new`；模板里对被删技能的引用改成 `group-authoring` / `flow-authoring`（含 `references/` 指针）。
@@ -28,7 +28,7 @@ updated: 2026-11-25
 - 2026-11-25 Q5 拍板做满（B：合并到 7 个）。用脚本把 12 份技能正文抽 frontmatter 后写入新技能 `references/`，并把正文里的旧技能名改成「新技能 + references 文件」指针。
 - 2026-11-25 删除 12 个技能目录与 `core/references/`；顺手恢复被一并删掉的 `project-truth.md`（它不属于制作内容，协议规则指向它），重写在 `core/references/project-truth.md`。
 - 2026-11-25 精简两条过长 description：`git-master` 133→40 字、`to-html` 折叠块 137→36 字，索引从 628 字压到 436 字。
-- 2026-11-25 `00-global.md` 合并后 1470B；常驻规则合计 2760B（原 3319B）。
+- 2026-11-25 `global.md` 合并后 1470B；常驻规则合计 2760B（原 3319B）。
 
 ## 阻塞
 

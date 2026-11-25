@@ -38,7 +38,7 @@ def test_core_ships_the_authoring_content() -> None:
     assert (group.root / "agents/athena.md").is_file()
     assert not (group.root / "agents/argus.md").exists()
     assert not (group.root / "agents/hermes.md").exists()
-    assert (group.root / "rules/30-project-protocol.md").is_file()
+    assert (group.root / "rules/project-protocol.md").is_file()
     assert (group.root / "references/project-truth.md").is_file()
     assert (group.root / "skills/design-review/SKILL.md").is_file()
     assert (group.root / "skills/task-loop/SKILL.md").is_file()

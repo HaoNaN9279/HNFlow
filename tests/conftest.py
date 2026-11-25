@@ -46,7 +46,7 @@ def repo(tmp_path: Path) -> Path:
         },
     )
     _write(
-        root / "capability-groups/core/rules/00-global.md",
+        root / "capability-groups/core/rules/global.md",
         "---\nname: global\ndescription: global rules\n---\n\n# global\n",
     )
     _write(

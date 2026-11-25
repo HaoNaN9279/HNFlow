@@ -17,6 +17,7 @@
 | T0008 | 常驻 super agent 占位 | review | — | ADR-0001 |
 | T0009 | Unity 框架能力组逐层复核 | review | — | ADR-0004 |
 | T0010 | 流程库死代码清理 | review | — | ADR-0005 |
+| T0011 | 规则文件命名去掉两位序号 | review | — | ADR-0005 |
 
 ## 阻塞索引
 

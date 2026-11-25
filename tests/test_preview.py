@@ -1,4 +1,4 @@
-﻿"""Tests for the simulated session view behind `hnflow-stack preview`."""
+"""Tests for the simulated session view behind `hnflow-stack preview`."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def game(tmp_path: Path) -> tuple[Path, Path]:
         },
     )
     _write(
-        core / "rules/00-global.md",
+        core / "rules/global.md",
         "---\nname: global\ndescription: Global rules\n---\n\n# Global\n\nAlways applies.\n",
     )
     _write(

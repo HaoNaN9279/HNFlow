@@ -57,7 +57,7 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 | `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核 |
 | `Daedalus` | 能力组与流程的唯一制作者 |
 
-工作流本身是 `capability-groups/core/rules/30-project-protocol.md`（**删掉该文件即关闭**），细则在
+工作流本身是 `capability-groups/core/rules/project-protocol.md`（**删掉该文件即关闭**），细则在
 `capability-groups/core/references/project-truth.md`，操作手册是技能 `design-review` 与
 `task-loop`。项目侧的真相层是 `AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、
 `docs/decisions/`、`docs/specs/` 与 `.tasks/`。

@@ -1,4 +1,4 @@
-﻿"""Tests for the capability-group inventory behind the workspace window."""
+"""Tests for the capability-group inventory behind the workspace window."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_inventories_every_content_kind(repo: Path, project: Path) -> None:
     groups = {group["name"]: group for group in groups_document(repo, project)["groups"]}
     core = groups["core"]["contents"]
 
-    assert [item["id"] for item in core["rules"]] == ["core/rules/00-global.md"]
+    assert [item["id"] for item in core["rules"]] == ["core/rules/global.md"]
     assert [item["id"] for item in core["agents"]] == ["core/agents/helper.md"]
     assert [item["id"] for item in core["skills"]] == ["core/skills/core-skill/SKILL.md"]
     assert core["commands"] == [] and core["references"] == [] and core["flows"] == []

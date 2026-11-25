@@ -49,7 +49,7 @@ Group tree (组目录, group.json)
 - **Core**：常驻规则与基础 Agent，以及能力组与流程的制作内容（`skills/group-authoring`、
   `skills/flow-authoring`，`/group-new` / `/flow-new` 命令）；仓库内 `capability-groups/core/`。
   HNFlow 模式固定加载，不需要写进 `stack.json`。
-  Core 另含通用项目开发工作流：`rules/30-project-protocol.md`（常驻，删文件即关闭）、
+  Core 另含通用项目开发工作流：`rules/project-protocol.md`（常驻，删文件即关闭）、
   `references/project-truth.md`、`skills/design-review`、`skills/task-loop`，以及
   `athena` / `metis` / `hephaestus` / `daedalus` 四个人设。
 - **领域组**：`capability-groups/domain/<name>/`，显式激活。
