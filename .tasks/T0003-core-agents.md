@@ -1,12 +1,14 @@
 ---
 id: T0003
 title: core Agent 收敛与希腊命名
-status: review
+status: done
 plan_rev: 11
 depends_on: [T0002]
 adr: [ADR-0003]
 verify: ".\.venv\Scripts\python.exe pytest-sandbox.py tests -q；cd plugins/dsh && node test/run.mjs；hnflow-stack resolve --json --mode capabilities 的 agents 键恰为 athena/metis/hephaestus/daedalus"
 done_means: core 只剩 4 个 Agent；旧组目录删除；三个 README 与文档同步；测试全绿
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -51,3 +53,4 @@ $ hnflow-stack resolve --json --mode capabilities | agents
 ```
 
 旧组与两个 Agent 的引用面已清：除 `docs/decisions/ADR-0003`（决策历史）与 `docs/plans/plan.md` 的现状段外，全仓无 `argus`/`hermes`/`multi-agent-collaboration` 命中。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 11）

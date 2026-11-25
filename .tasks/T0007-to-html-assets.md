@@ -1,12 +1,14 @@
 ---
 id: T0007
 title: to-html 静态资产搬出 core
-status: review
+status: done
 plan_rev: 6
 depends_on: []
 adr: [ADR-0007]
 verify: "hnflow-stack validate；hnflow-stack tool list | findstr to-html；node test/run.mjs；pytest-sandbox"
 done_means: core 目录里不再有 MB 级静态资产；技能仍能生成自包含页面；工具包被 core 引用
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -55,3 +57,4 @@ $ cd plugins/dsh && node test/run.mjs
 $ .\.venv\Scripts\python.exe pytest-sandbox.py tests -q
 104 passed
 ```
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 6）

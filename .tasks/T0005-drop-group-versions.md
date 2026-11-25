@@ -1,12 +1,14 @@
 ---
 id: T0005
 title: 能力组版本管理移除
-status: review
+status: done
 plan_rev: 3
 depends_on: []
 adr: ADR-0005
 verify: ".\.venv\Scripts\python.exe pytest-sandbox.py tests -q；cd plugins/dsh && node test/run.mjs；hnflow-stack resolve --json --mode capabilities"
 done_means: 目录与 group.json 不再有版本；stack.json 不再钉 core；旧形态仓库仍能解析；解析输出与文档一致
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -58,3 +60,4 @@ ok
 groups: 1
 rules: 4
 ```
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 3）

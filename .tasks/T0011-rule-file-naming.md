@@ -1,12 +1,14 @@
 ---
 id: T0011
 title: 规则文件命名去掉两位序号
-status: review
+status: done
 plan_rev: 11
 depends_on: []
 adr: [ADR-0005]
 verify: ".\.venv\Scripts\python.exe pytest-sandbox.py tests -q；cd plugins/dsh && node test/run.mjs；hnflow-stack validate"
 done_means: 仓库里没有带两位序号的规则文件，也没有指向旧文件名的引用；规则仍按 priority 正确排序
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -50,3 +52,4 @@ paths: rules/global.md, rules/project-protocol.md
 
 `.\.venv\Scripts\python.exe pytest-sandbox.py tests -q` → 104 passed in 3.06s；
 `node test/run.mjs` → 197 tests, 196 pass, 0 fail, 1 skip。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 11）

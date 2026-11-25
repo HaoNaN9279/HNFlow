@@ -1,12 +1,14 @@
 ---
 id: T0008
 title: 常驻 super agent 占位
-status: review
+status: done
 plan_rev: 9
 depends_on: []
 adr: [ADR-0001]
 verify: "docs/specs/ 下没有 super-agent.md；plan.md §3 M6 与 .tasks/_board.md 存在本条目"
 done_means: 计划与任务板里有位置，开发内容为空，等设计启动
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -32,3 +34,4 @@ updated: 2026-11-25
 ## 验收记录
 
 - `docs/specs/` 下无 `super-agent.md`；`plan.md` §3 M6 与 `.tasks/_board.md` 均有本条目。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 9）

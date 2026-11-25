@@ -62,6 +62,10 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 `task-loop`。项目侧的真相层是 `AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、
 `docs/decisions/`、`docs/specs/` 与 `.tasks/`。
 
+验收只看一张评审卡（ADR-0009）：任务契约「验收记录」顶部写着结论、要你做的唯一决定、2–4 个
+锚点、一条复现命令、证据与「没有碰什么」。人只需回「接受」或「退回 + 一条不符」；`done` 与
+`reviewed_by`/`reviewed_at` 由人决定后由 Agent 记录。
+
 ## 工具
 
 `hnflow`：

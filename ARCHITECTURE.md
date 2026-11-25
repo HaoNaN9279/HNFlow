@@ -50,8 +50,8 @@ Group tree (组目录, group.json)
   `skills/flow-authoring`，`/group-new` / `/flow-new` 命令）；仓库内 `capability-groups/core/`。
   HNFlow 模式固定加载，不需要写进 `stack.json`。
   Core 另含通用项目开发工作流：`rules/project-protocol.md`（常驻，删文件即关闭）、
-  `references/project-truth.md`、`skills/design-review`、`skills/task-loop`，以及
-  `athena` / `metis` / `hephaestus` / `daedalus` 四个人设。
+  `references/project-truth.md`（含评审卡，ADR-0009）、`skills/design-review`、
+  `skills/task-loop`，以及 `athena` / `metis` / `hephaestus` / `daedalus` 四个人设。
 - **领域组**：`capability-groups/domain/<name>/`，显式激活。
 - **项目组**：`<project>/.hnflow/groups/<name>/`，同名覆盖仓库组，天然承载项目内工作流。
   项目同名根组覆盖整棵仓库子树（含该根的所有子组）。

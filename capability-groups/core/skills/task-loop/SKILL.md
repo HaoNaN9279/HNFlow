@@ -57,10 +57,11 @@ license: MIT
 
 ## 6. 收尾
 
-1. `verify` 输出、复核结论、改动文件清单写进"验收记录"。
-2. 删掉本次的 `.hnflow/tmp/<任务 id>/`（`hnflow-stack tmp clean --yes` 或 `hnflow` 工具的 `tmp_clean`）。
-3. 契约 `status: review`，`_board.md` 同步；不要自己改 `done`。
-4. 报告四行：改了什么、verify 输出、复核结论、下一步或卡点。
+1. 按 `references/project-truth.md` §4 写评审卡，放在契约「验收记录」顶部（≤40 行，锚点 2–4 个）。
+2. 逐条自检四条机械前置：`verify` 实跑且输出已贴、`git status` 无与本次交付无关的文件且 tmp 已清、`verify`/`done_means`/`plan_rev`/`adr` 非空、锚点与「没有碰」可核对。
+3. 删掉本次的 `.hnflow/tmp/<任务 id>/`（`hnflow-stack tmp clean --yes` 或 `hnflow` 工具的 `tmp_clean`）。
+4. 契约 `status: review`，`_board.md` 同步；不要自己改 `done`。
+5. 交付只发卡与一句「建议接受」或「建议退回」，不重述 diff。
 
 ## 7. 恢复
 

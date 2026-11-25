@@ -1,12 +1,14 @@
 ---
 id: T0006
 title: MCP 归位领域组
-status: review
+status: done
 plan_rev: 9
 depends_on: []
 adr: [ADR-0006]
 verify: "hnflow-stack validate；resolve --json --mode capabilities 的 mcp 为空、core tools 为 3；激活 code-intel 后 mcp 出现；cd plugins/dsh && node test/run.mjs；.venv\\Scripts\\python.exe pytest-sandbox.py tests -q"
 done_means: core 不再声明任何 MCP；服务器只在被激活的领域组里出现；模型面只有 `mcp_tools`/`mcp_call` 两个入口，不产生 `mcp__*` 工具
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -41,3 +43,4 @@ updated: 2026-11-25
 - `hnflow-stack --repo . --project . resolve --json --mode capabilities` → `core tools 3`、`mcp []`、`warnings []`。
 - `cd plugins/dsh && node test/run.mjs` → `# tests 197 / # pass 196 / # fail 0 / # skipped 1`。
 - 未在真实 DSH 会话里跑 `mcp_tools`（本地没有可用的 MCP server 进程）；网关的连接路径按宿主 `dsh-mcp-client` 的 `probe.ts`/`transport.ts` 写法实现，单测用假 SDK 覆盖连接与关闭。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 9）

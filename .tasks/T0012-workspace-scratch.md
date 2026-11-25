@@ -1,12 +1,14 @@
 ---
 id: T0012
 title: 统一临时目录与清理动作
-status: review
+status: done
 plan_rev: 12
 depends_on: []
 adr: [ADR-0008]
 verify: ".\.venv\Scripts\python.exe pytest-sandbox.py tests -q；cd plugins/dsh && node test/run.mjs；hnflow-stack tmp status --json"
 done_means: 临时内容只有一个落点 .hnflow/tmp/；规则、ignore、CLI 与插件动作都能清；仓库根不再有 tmp_*.py
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -62,3 +64,4 @@ updated: 2026-11-25
 - `cd plugins/dsh && node test/run.mjs` → `# tests 204 / # pass 203 / # fail 0 / # skipped 1`。
 - `git ls-files "tmp_*.py"` → 空；`git diff --cached --shortstat` → `24 files changed,
   772 insertions(+), 170 deletions(-)`。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 12）

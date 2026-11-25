@@ -1,12 +1,14 @@
 ---
 id: T0009
 title: Unity 框架能力组逐层复核
-status: review
+status: done
 plan_rev: 10
 depends_on: []
 adr: [ADR-0004]
 verify: "hnflow-stack validate；逐层 hnflow-stack --project <激活项目> resolve --json --mode capabilities；Type.Member 引用对框架仓库逐条核对"
 done_means: 七层按 P0→P2 复核完，缺口写进各层 references/known-gaps.md，四条完成标准逐层有记录
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -48,3 +50,4 @@ updated: 2026-11-25
 - `hnflow-stack validate` → `ok / groups: 1 / rules: 2`。
 - 注入规模复核：`animation` 激活后 9 条常驻正文、7 条按需摘要行；每层自身规则 2–4 条、常驻 ≤2 条，符合规范 §2.4/§2.5。
 - 规范同步：`docs/specs/game-dev-unity-framework.md` §2.4 由「其余 5 条」改为「其余 7 条」并列出规则名。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 10）

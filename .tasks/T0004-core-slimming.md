@@ -1,12 +1,14 @@
 ---
 id: T0004
 title: core 内容瘦身（规则 / 技能 / 命令 / 引用）
-status: review
+status: done
 plan_rev: 8
 depends_on: []
 adr: [ADR-0003]
 verify: "cd plugins/dsh && node test/run.mjs；.\\pytest-sandbox.py tests -q；脚本量 rules 字节与 skills description 字数"
 done_means: 常驻规则 ≤3.5KB；技能索引 ≤450 字；18 个技能收敛为 7 个；12 份制作技能的内容逐节落在两个技能的 references/ 里
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -57,3 +59,4 @@ rules: global、project-protocol（均 on_demand=false），合计 2760B
 commands: flow-new、group-new
 warnings: []
 ```
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 8）

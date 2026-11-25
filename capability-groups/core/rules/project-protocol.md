@@ -16,3 +16,4 @@ on_demand: false
 5. **改架构先改文档**：新 ADR + `plan.md` 升 revision，再改代码；ADR 只增不改，被取代时写 `Superseded by ADR-NNNN`。
 6. **交接靠读序**：按 `references/project-truth.md` 的六步读序恢复，不靠复述对话；读完与 `git status` 不一致时先问人。
 7. **临时内容只放一处**：写 `<repo>/.hnflow/tmp/<任务 id>/`，任务收尾删掉；验收需要的东西不进 tmp，也不在任何文档里引用它的路径。
+8. **交付带评审卡**：进 `review` 前在契约写卡（结论、一个决定、锚点、复现、证据、没碰什么）；机械前置不满足不许改 `review`。人验收后由 Agent 记 `done` 并填 `reviewed_by`/`reviewed_at`。

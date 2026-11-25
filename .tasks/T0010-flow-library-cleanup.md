@@ -1,12 +1,14 @@
 ---
 id: T0010
 title: 流程库死代码清理
-status: review
+status: done
 plan_rev: 7
 depends_on: []
 adr: ADR-0005
 verify: "cd plugins/dsh && node test/run.mjs；.\\pytest-sandbox.py tests -q；hnflow-stack validate"
 done_means: 插件里不再有流程库/refs/revision 快照层（AssetStore、Resolver、WorkspaceStore、promote/publish/rollback/listLibrary 全无）；run 只靠定义快照复现；两套测试全绿
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -53,3 +55,4 @@ rules: 5
 ```
 
 `plugins/dsh/lib/` 现有模块中没有 `assets.js`、`resolve.js`、`workspace.js`、`diff.js`、`flow/publish.js`；`grep -r "AssetStore\|createStores\|publishFlow\|libraryRoot" plugins/dsh` 无命中（`capability/lib/resolve.js` 是另一套能力组解析，保留）。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 7）

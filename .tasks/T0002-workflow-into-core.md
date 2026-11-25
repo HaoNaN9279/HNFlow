@@ -1,12 +1,14 @@
 ---
 id: T0002
 title: 工作流规范落地 core
-status: review
+status: done
 plan_rev: 5
 depends_on: []
 adr: [ADR-0001]
 verify: ".\.venv\Scripts\python.exe pytest-sandbox.py tests -q；cd plugins/dsh && node test/run.mjs；hnflow-stack resolve --json --mode capabilities 里能看到 project-protocol 与 design-review/task-loop"
 done_means: 新会话能在 5 分钟内回答在做什么/下一步/依据哪份文档；删除协议规则文件即关闭整套协议
+reviewed_by: "HaoNaN"
+reviewed_at: "2026-11-25"
 updated: 2026-11-25
 ---
 
@@ -51,3 +53,4 @@ skills: custom-*, flow-*, design-review, task-loop, git-master, markitdown, to-h
 ```
 
 样例项目的"设计→落盘→任务→复核"全流程走查未在本任务内完成：它需要一次真实的设计对话与人拍板，留给 M1 验收时用真实项目做。
+- 2026-11-25 人验收：接受，依据：交付记录（评审卡成形前，plan revision 5）

@@ -52,11 +52,13 @@ depends_on: [T0003]
 adr: [ADR-0003]
 verify: "实际执行的命令"
 done_means: 可判定的完成标准
+reviewed_by: ""     # 验收人；人说出「接受」后填
+reviewed_at: ""     # 验收日期 YYYY-MM-DD
 updated: 2026-11-25
 ---
 ```
 
-正文五段：目标 / 步骤 / 进展日志 / 阻塞 / 验收记录。`blocked` 必须在「阻塞」段写明卡在哪一项决策，并把决策登记进 `docs/plans/plan.md` §4。
+正文五段：目标 / 步骤 / 进展日志 / 阻塞 / 验收记录。`blocked` 必须在「阻塞」段写明卡在哪一项决策，并把决策登记进 `docs/plans/plan.md` §4。进 `review` 前必须写评审卡（见 `capability-groups/core/references/project-truth.md` §4）；人验收后由 Agent 记 `done` 并填 `reviewed_by`/`reviewed_at`。
 
 ## 文档规则
 
