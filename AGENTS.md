@@ -25,6 +25,7 @@
 - 同一时刻只有一个任务处于 `doing`；进度写进 `.tasks/` 的任务契约，不只在会话里口头交代。
 - 通用开发工作流的开关是 `capability-groups/core/rules/project-protocol.md`；删掉它即关闭整套协议，细则在 `capability-groups/core/references/project-truth.md`。
 - 临时内容只写 `.hnflow/tmp/<任务 id>/`，任务收尾删掉（`hnflow-stack tmp clean --yes`）；验收需要的东西不放 tmp，文档里也不引用它的路径（ADR-0008）。
+- 任务被人验收、`status` 转 `done` 时默认提交一次：信息 `T####: …`，只含本次任务范围；人当次说不要提交才跳过（ADR-0010）。
 - 提交前：
 
 ```sh

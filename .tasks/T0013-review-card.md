@@ -34,6 +34,7 @@ updated: 2026-11-25
 - 2026-11-25 按 m02973 方案与 m02975 的三项拍板（A/A/A）落盘；范围含 ADR、plan 与两个技能，未改任何代码。
 - 2026-11-25 常驻规则字节 2760 → 3179（第 8 条），§5 基线同步。
 - 2026-11-25 自检改正一处不可执行的措辞：机械前置第 2 条原写「`git status` 只剩 `.hnflow/tmp/`」，但 review 时交付本身尚未提交，改为「无与本次交付无关的文件且 tmp 已清」（三处同步：reference §4、`task-loop`、ADR-0009）。
+- 2026-11-25 验收后校正锚点行号：§4 因 §3 增一行而下移，锚点由 57 改为 58。
 
 ## 阻塞
 
@@ -48,7 +49,7 @@ updated: 2026-11-25
 **你要决定的**：接受 ｜ 退回（指出哪一条不符）—— 建议：接受
 
 **锚点**
-1. `capability-groups/core/references/project-truth.md:57` —— §4 评审卡：两种形状、四条前置、五条反模式
+1. `capability-groups/core/references/project-truth.md:58` —— §4 评审卡：两种形状、四条前置、五条反模式
 2. `capability-groups/core/rules/project-protocol.md:19` —— 第 8 条把「交付带卡」写成常驻约束
 3. `capability-groups/core/skills/task-loop/SKILL.md:60` —— 收尾必须写卡、自检四条前置
 4. `AGENTS.md:55` —— 契约样例里的 `reviewed_by`/`reviewed_at`

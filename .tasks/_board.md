@@ -1,7 +1,7 @@
 # 任务板
 
 - 更新：2026-11-25
-- 计划：`docs/plans/plan.md` revision 13
+- 计划：`docs/plans/plan.md` revision 14
 - 状态机：`todo → doing → review → done`；受阻记 `blocked`，解除后回 `todo`
 - 规则：一次只有一个任务处于 `doing`；任务契约里必须有 `verify` 与 `done_means`；`blocked` 必须在契约的「阻塞」段写明卡在哪一项决策
 

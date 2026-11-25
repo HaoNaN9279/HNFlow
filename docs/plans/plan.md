@@ -1,8 +1,8 @@
 # HNFlow 开发计划
 
-- revision：13
+- revision：14
 - 更新：2026-11-25
-- 依据：ADR-0001（工作流）、ADR-0002（文档布局）、ADR-0003（Agent 收敛）、ADR-0004（specs 只写现状契约）、ADR-0005（移除组版本）、ADR-0006（MCP 移出 core）、ADR-0007（to-html 资产进工具包）、ADR-0008（工作区临时目录）、ADR-0009（评审卡与验收字段）
+- 依据：ADR-0001（工作流）、ADR-0002（文档布局）、ADR-0003（Agent 收敛）、ADR-0004（specs 只写现状契约）、ADR-0005（移除组版本）、ADR-0006（MCP 移出 core）、ADR-0007（to-html 资产进工具包）、ADR-0008（工作区临时目录）、ADR-0009（评审卡与验收字段）、ADR-0010（验收后提交）
 
 本文件是当前版本**唯一**的计划真相。任务状态在 `.tasks/_board.md`，决策历史在 `docs/decisions/`，实现细节在任务契约里。
 
@@ -17,6 +17,7 @@
 - 文档：`ARCHITECTURE.md` + `docs/specs/`（4 份）+ `docs/decisions/`（3 份）+ `.tasks/` 已按 ADR-0002 就位。
 - 临时内容有唯一落点 `.hnflow/tmp/`（ADR-0008）：`project-protocol` 规则第 7 条约束，`.gitignore` 一条忽略，`hnflow-stack tmp status|clean` 与插件 `tmp_status`/`tmp_clean` 两个动作负责查与清；提交前 `git status` 必须干净。
 - 交付带评审卡（ADR-0009）：任务、ADR、plan revision 三类交付都附同一形状的卡（结论 / 一个决定 / 锚点 / 复现 / 证据 / 没碰什么），任务契约新增 `reviewed_by`/`reviewed_at`，四条机械前置不满足不许进 `review`。
+- 任务验收后默认提交一次（ADR-0010）：信息 `T####: …`、只含本次任务范围。T0002–T0013 已于 2026-11-25 由人验收为 `done`，验收记录落在各自契约末尾。
 
 ## 2. 目标
 
@@ -118,7 +119,7 @@ Q5 已拍板做满：12 份制作技能（7 个 `custom-*`、5 个 `flow-*`）�
 
 改动前后都用同一方法量，避免口径漂移：
 
-- 常驻规则：`capability-groups/core/rules/` 下 `on_demand` 为假的文件字节数之和（当前 3179B）。
+- 常驻规则：`capability-groups/core/rules/` 下 `on_demand` 为假的文件字节数之和（当前 3403B）。
 - 技能索引：7 个 `SKILL.md` 的 `description` 字符数之和（当前 436 字）。
 - 每轮固定开销：HNFlow 会话里点 `▤` 预览，读「规则」「技能」「MCP」三段字节数（MCP 现在无法离线算）。
 - 会话内成本：一次 `resolve --json` 的输出大小与 `fingerprint` 是否变化。
@@ -140,3 +141,4 @@ Q5 已拍板做满：12 份制作技能（7 个 `custom-*`、5 个 `flow-*`）�
 | 11 | 2026-11-25 | Q10 拍板：`metis` 不固定 `model`，跟随会话路由；T0003 契约记录该决定 |
 | 12 | 2026-11-25 | ADR-0008 落盘：临时内容统一 `.hnflow/tmp/`，新增 M8/T0012；规则第 7 条、`task-loop` 收尾、`.gitignore` 收敛、`pytest-sandbox` basetemp、`hnflow-stack tmp` 与插件 `tmp_status`/`tmp_clean` |
 | 13 | 2026-11-25 | ADR-0009 落盘：新增 M9/T0013；任务、ADR、plan 三类交付统一评审卡，规则第 8 条，契约增 `reviewed_by`/`reviewed_at`，`task-loop` 收尾与 `design-review` 补卡形状 |
+| 14 | 2026-11-25 | ADR-0010 落盘：任务验收 `done` 后默认提交一次（`T####:` 开头、只含本次范围）；规则第 9 条、`task-loop` 新增「验收后」节、`global` 的「不提交」让步于协议；T0002–T0013 验收记录已落盘 |

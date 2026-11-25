@@ -53,6 +53,7 @@ todo → doing → review → done
 - 人说出接受后，由 Agent 改 `status: done`、填 `reviewed_by`/`reviewed_at`，并在「验收记录」追加一行：`- 2026-11-25 人验收：接受，依据：评审卡（plan revision 13）`。
 - 同一时刻只有一个任务处于 `doing`。
 - 改状态必须同时更新 `.tasks/_board.md`。
+- 任务转 `done` 后默认提交一次：信息 `T####: <任务标题>`，正文写关键改动；只含本次任务范围；人当次说不要提交才跳过（ADR-0010）。
 
 ## 4. 评审卡
 
