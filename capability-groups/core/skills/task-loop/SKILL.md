@@ -58,8 +58,9 @@ license: MIT
 ## 6. 收尾
 
 1. `verify` 输出、复核结论、改动文件清单写进"验收记录"。
-2. 契约 `status: review`，`_board.md` 同步；不要自己改 `done`。
-3. 报告四行：改了什么、verify 输出、复核结论、下一步或卡点。
+2. 删掉本次的 `.hnflow/tmp/<任务 id>/`（`hnflow-stack tmp clean --yes` 或 `hnflow` 工具的 `tmp_clean`）。
+3. 契约 `status: review`，`_board.md` 同步；不要自己改 `done`。
+4. 报告四行：改了什么、verify 输出、复核结论、下一步或卡点。
 
 ## 7. 恢复
 

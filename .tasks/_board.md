@@ -1,7 +1,7 @@
 # 任务板
 
 - 更新：2026-11-25
-- 计划：`docs/plans/plan.md` revision 11
+- 计划：`docs/plans/plan.md` revision 12
 - 状态机：`todo → doing → review → done`；受阻记 `blocked`，解除后回 `todo`
 - 规则：一次只有一个任务处于 `doing`；任务契约里必须有 `verify` 与 `done_means`；`blocked` 必须在契约的「阻塞」段写明卡在哪一项决策
 
@@ -18,6 +18,7 @@
 | T0009 | Unity 框架能力组逐层复核 | review | — | ADR-0004 |
 | T0010 | 流程库死代码清理 | review | — | ADR-0005 |
 | T0011 | 规则文件命名去掉两位序号 | review | — | ADR-0005 |
+| T0012 | 工作区临时目录与清理动作 | review | — | ADR-0008 |
 
 ## 阻塞索引
 

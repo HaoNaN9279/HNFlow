@@ -67,7 +67,7 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 `hnflow`：
 
 `list_flows` · `describe_flow` · `run` · `status` · `list_runs` · `cancel` · `resume` ·
-`inbox` · `artifact` · `triggers`
+`inbox` · `artifact` · `triggers` · `tmp_status` · `tmp_clean`
 
 `hnflow_author`：
 
@@ -76,6 +76,10 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 `mcp_tools` / `mcp_call`：按需使用能力组声明的 MCP server。服务器**不挂载**，每次调用
 临时连接、用完关闭，所以工具表里只有这两个入口，而不是每个 server 的每个工具。
 先 `mcp_tools` 看名字，再 `mcp_call({server, tool, arguments})`。
+
+`tmp_status` / `tmp_clean`：工作区临时目录 `<workspace>/.hnflow/tmp/`（ADR-0008）。
+临时内容只有一个落点，随时可删；`tmp_clean` 默认只列出将删什么，确实要删传 `yes: true`。
+命令行等价入口是 `hnflow-stack tmp status|clean`（`clean` 默认 dry-run，`--yes` 才动手）。
 
 Agent 不能裁决门禁或替人交付；也没有发布/回滚动作。
 

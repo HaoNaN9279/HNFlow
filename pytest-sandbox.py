@@ -33,5 +33,7 @@ import pytest  # noqa: E402
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--basetemp")]
-    args += ["--basetemp=pytest-basetemp", "-p", "no:cacheprovider"]
+    # Scratch lives under .hnflow/tmp (ADR-0008); pytest creates the leaf itself.
+    os.makedirs(os.path.join(".hnflow", "tmp"), exist_ok=True)
+    args += ["--basetemp=.hnflow/tmp/pytest", "-p", "no:cacheprovider"]
     sys.exit(pytest.main(args))

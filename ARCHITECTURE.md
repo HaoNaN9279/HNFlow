@@ -178,7 +178,9 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 
 - **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口。
 - **能力组拥有**：可复用知识、规则、人设、命令、技能、工具引用与工作流。
-- **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`。
+- **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`。
+  `tmp` 是开发过程的草稿区，可随时整目录删除，删除不影响任何验收结论（ADR-0008）——凡是
+  verify 需要的东西都不放这里；文档里也不引用它的路径。
 - **人拥有**：激活/停用组、门禁裁决、人工交付。没有 publish/rollback 动作。
 - Agent 只能创建/修改草稿、运行流程、查看运行与收件箱。
 - **MCP 有两种落法**：组声明服务器后，`hnflow-core` 仍可在会话开始时挂载它们（工具进入工具表）；

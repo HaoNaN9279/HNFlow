@@ -1,8 +1,8 @@
 # HNFlow 开发计划
 
-- revision：11
+- revision：12
 - 更新：2026-11-25
-- 依据：ADR-0001（工作流）、ADR-0002（文档布局）、ADR-0003（Agent 收敛）、ADR-0004（specs 只写现状契约）、ADR-0005（移除组版本）、ADR-0006（MCP 移出 core）、ADR-0007（to-html 资产进工具包）
+- 依据：ADR-0001（工作流）、ADR-0002（文档布局）、ADR-0003（Agent 收敛）、ADR-0004（specs 只写现状契约）、ADR-0005（移除组版本）、ADR-0006（MCP 移出 core）、ADR-0007（to-html 资产进工具包）、ADR-0008（工作区临时目录）
 
 本文件是当前版本**唯一**的计划真相。任务状态在 `.tasks/_board.md`，决策历史在 `docs/decisions/`，实现细节在任务契约里。
 
@@ -15,6 +15,7 @@
 - 插件里的流程库层已删除（T0010）：`AssetStore`、`Resolver`、`WorkspaceStore`、`promote`/`publish`/`rollback`/`listLibrary`、revision 快照与 refs 全部下线；run 只靠启动时的 `definition` 快照复现。`lib/assets.js` 收缩为 `lib/files.js`，`lib/flow/publish.js` 收缩为 `lib/flow/lockfile.js`。
 - core 只挂 `markitdown`、`hnflow-forge` 与 `to-html` 资产包，**不声明任何 MCP server**（T0006）：MCP 由领域组携带（`code-intel`：`codegraph-mcp`、`grep-app-mcp`），模型通过 `mcp_tools` / `mcp_call` 按需连接（ADR-0006）。
 - 文档：`ARCHITECTURE.md` + `docs/specs/`（4 份）+ `docs/decisions/`（3 份）+ `.tasks/` 已按 ADR-0002 就位。
+- 临时内容有唯一落点 `.hnflow/tmp/`（ADR-0008）：`project-protocol` 规则第 7 条约束，`.gitignore` 一条忽略，`hnflow-stack tmp status|clean` 与插件 `tmp_status`/`tmp_clean` 两个动作负责查与清；提交前 `git status` 必须干净。
 
 ## 2. 目标
 
@@ -78,6 +79,13 @@
   4. 引用的每个类型/方法都能在框架仓库找到、签名一致。
 - 验收：P0 两层复核完成为第一里程碑；发现缺口就地写进该层 `references/known-gaps.md`。
 
+### M8 工作区临时目录
+
+- 依据：ADR-0008。
+- 任务：T0012。
+- 内容：临时内容统一写 `<repo>/.hnflow/tmp/<任务>/`；`project-protocol` 加第 7 条，`task-loop` 收尾加一步；`.gitignore` 收敛为一条 `.hnflow/tmp/`；`pytest-sandbox.py` 的 basetemp 改到 `.hnflow/tmp/pytest`；新增 `hnflow-stack tmp status|clean` 与插件 `hnflow` 的 `tmp_status`/`tmp_clean` 两个动作；删除已提交的 5 个 `tmp_*.py`。
+- 验收：`hnflow-stack tmp status --json` 报得出条目与字节；`tmp clean` 默认只列、带 `--yes` 清空；插件动作同语义；两套测试全绿。
+
 ## 4. 决策与待澄清
 
 Q1–Q9 已于 2026-11-25 拍板，除 Q5 外全部落 ADR：
@@ -121,3 +129,4 @@ Q5 已拍板做满：12 份制作技能（7 个 `custom-*`、5 个 `flow-*`）�
 | 9 | 2026-11-25 | T0006 完成并转 review：MCP 移进 `code-intel` 领域组，core 不再声明任何 MCP；新增 `mcp_tools`/`mcp_call` 按需网关（`lib/mcp-gateway.js`、`lib/mcp-tools.js`），工具表固定 4 项；§1 现状与 M5 任务行同步 |
 | 10 | 2026-11-25 | T0009 完成并转 review：七层 `validate`/`resolve` 全绿、无兄弟层交叉引用；修正 6 处 API 引用与规范 §2.4 的按需规则条数（5→7）；六层补 `references/known-gaps.md`。T0008 转 review（占位，接入方式已定） |
 | 11 | 2026-11-25 | Q10 拍板：`metis` 不固定 `model`，跟随会话路由；T0003 契约记录该决定 |
+| 12 | 2026-11-25 | ADR-0008 落盘：临时内容统一 `.hnflow/tmp/`，新增 M8/T0012；规则第 7 条、`task-loop` 收尾、`.gitignore` 收敛、`pytest-sandbox` basetemp、`hnflow-stack tmp` 与插件 `tmp_status`/`tmp_clean` |

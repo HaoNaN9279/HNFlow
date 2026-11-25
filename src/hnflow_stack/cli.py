@@ -63,6 +63,7 @@ from hnflow_stack.resolve import (
     resolve_project,
 )
 from hnflow_stack.rules import relative_to, rule_applies
+from hnflow_stack.tmpdir import clean as tmp_clean, human_clean as tmp_human_clean, human_scan as tmp_human_scan, scan as tmp_scan
 from hnflow_stack.tools import exec_in_tool, run_tool
 
 
@@ -208,6 +209,18 @@ def build_parser() -> argparse.ArgumentParser:
     deactivate_parser = sub.add_parser("deactivate", help="deactivate capability groups")
     deactivate_parser.add_argument("groups", nargs="+")
 
+    tmp_parser = sub.add_parser("tmp", help="workspace scratch directory (.hnflow/tmp)")
+    tmp_sub = tmp_parser.add_subparsers(dest="tmp_command", required=True)
+    tmp_status = tmp_sub.add_parser("status", help="list scratch entries")
+    tmp_status.add_argument("--json", action="store_true", help="write JSON")
+    tmp_clean = tmp_sub.add_parser("clean", help="delete every scratch entry")
+    tmp_clean.add_argument("--json", action="store_true", help="write JSON")
+    tmp_clean.add_argument(
+        "--yes",
+        action="store_true",
+        help="actually delete; without it the command only lists what would go",
+    )
+
     tool = sub.add_parser("tool", help="tool packages")
     tool_sub = tool.add_subparsers(dest="tool_command", required=True)
     tool_sub.add_parser("list", help="list tool packages")
@@ -301,6 +314,8 @@ def _dispatch(args: argparse.Namespace, repo: Path) -> int:
         return _activate(repo, project, args.groups)
     if args.command == "deactivate":
         return _deactivate(project, args.groups)
+    if args.command == "tmp":
+        return _tmp(project, args)
     if args.command == "sync":
         return _sync(repo, project)
     if args.command == "validate":
@@ -465,6 +480,18 @@ def _deactivate(project: Path, values: list[str]) -> int:
     for name in values:
         stack = deactivate(project, name)
         print(f"deactivated {name} ({len(stack.groups)} groups)")
+    return 0
+
+
+def _tmp(project: Path, args: argparse.Namespace) -> int:
+    """Report or sweep the workspace scratch directory (ADR-0008)."""
+    as_json = bool(getattr(args, "json", False))
+    if args.tmp_command == "status":
+        document = tmp_scan(project)
+        print(json.dumps(document, ensure_ascii=False, indent=2) if as_json else tmp_human_scan(document))
+        return 0
+    document = tmp_clean(project, apply=bool(getattr(args, "yes", False)))
+    print(json.dumps(document, ensure_ascii=False, indent=2) if as_json else tmp_human_clean(document))
     return 0
 
 

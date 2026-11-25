@@ -50,6 +50,8 @@ test('the tool definition exposes only the capability-flow actions', () => {
     'inbox',
     'artifact',
     'triggers',
+    'tmp_status',
+    'tmp_clean',
   ])
 })
 

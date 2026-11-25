@@ -90,6 +90,15 @@ description: HNFlow 对话控制面：列出能力组中的工作流、创建与
 - 返回 `error unknown-server` 说明该 server 不在当前激活组里：先看 `.hnflow/stack.json` 是否激活了它所属的组。
 - 没有激活组声明 MCP 时 `mcp_tools` 直接回空，不会尝试连接。
 
+## `tmp_status` / `tmp_clean`：工作区临时目录
+
+开发过程的临时内容只有一个落点：`<workspace>/.hnflow/tmp/`（见 `project-protocol` 规则）。
+
+- `tmp_status`：列出条目、文件数、字节数与最新时间。先看再删。
+- `tmp_clean`：**默认只列出将删什么**；确实要删时传 `yes: true`。
+- 语义是"随时可删"：验收需要的东西不能放这里，放进去的东西不要指望下次还在。
+- 任务收尾删掉自己的 `T####/` 子目录；删除失败（被占用）会被报告而不是中断。
+
 ## 只能由人完成（工具没有入口）
 
 | 动作 | 入口 |

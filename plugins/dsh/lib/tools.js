@@ -8,6 +8,7 @@
  */
 
 import { defineTool } from './tool-schema.js'
+import { cleanTmp, formatTmpClean, formatTmpScan, scanTmp } from './tmpdir.js'
 
 /** Actions the tool accepts. */
 export const ACTIONS = Object.freeze([
@@ -21,6 +22,8 @@ export const ACTIONS = Object.freeze([
   'inbox',
   'artifact',
   'triggers',
+  'tmp_status',
+  'tmp_clean',
 ])
 
 /**
@@ -144,6 +147,14 @@ export function createFlowTool(options) {
         case 'triggers': {
           return formatTriggers(await service.triggers())
         }
+        case 'tmp_status': {
+          if (cwd === null) return 'error workspace-unavailable: this session has no workspace directory'
+          return formatTmpScan(await scanTmp(cwd))
+        }
+        case 'tmp_clean': {
+          if (cwd === null) return 'error workspace-unavailable: this session has no workspace directory'
+          return formatTmpClean(await cleanTmp(cwd, { apply: args.yes === true }))
+        }
         case 'artifact': {
           const artifactId = requireArtifactId(args)
           const artifact = await service.getArtifact(artifactId)
@@ -160,13 +171,14 @@ export function createFlowTool(options) {
   return defineTool({
     name: 'hnflow',
     description:
-      'Operate HNFlow flows. `list_flows` lists the flows of this workspace\'s active capability groups, `describe_flow` returns one definition, `run` starts one and returns immediately (never wait for it), `status`/`list_runs`/`inbox` answer later questions, `cancel`/`resume` control a run, `artifact` returns a node output, and `triggers` lists host triggers. Flows belong to capability groups: there is no library, revision or publish action here. Deciding human gates/deliveries is human-only.',
+      'Operate HNFlow flows. `list_flows` lists the flows of this workspace\'s active capability groups, `describe_flow` returns one definition, `run` starts one and returns immediately (never wait for it), `status`/`list_runs`/`inbox` answer later questions, `cancel`/`resume` control a run, `artifact` returns a node output, and `triggers` lists host triggers. `tmp_status`/`tmp_clean` manage the workspace scratch directory `.hnflow/tmp` (temp files are deletable at any time; `tmp_clean` only deletes with `yes: true`). Flows belong to capability groups: there is no library, revision or publish action here. Deciding human gates/deliveries is human-only.',
     parameters: {
       action: { type: 'string', required: true, enum: ACTIONS, description: 'Operation to perform.' },
       flow: { type: 'string', description: 'Flow id or name; used by describe_flow and run.' },
       run_id: { type: 'string', description: 'Run id; required by status, cancel and resume.' },
       artifact_id: { type: 'string', description: 'Artifact id from status; required by artifact.' },
       input: { type: 'object', additionalProperties: true, description: 'Start input matching the flow input schema (run only).' },
+      yes: { type: 'boolean', description: 'tmp_clean only: true actually deletes, false or omitted only lists what would go.' },
     },
     output: {
       schema: { type: 'string' },
