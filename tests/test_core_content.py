@@ -12,33 +12,42 @@ from hnflow_stack.resolve import MODE_CAPABILITIES, resolve_project
 REPO = Path(__file__).resolve().parents[1]
 
 AUTHORING_SKILLS = {
-    "custom-agent",
-    "custom-command",
-    "custom-group",
-    "custom-mcp",
-    "custom-rule",
-    "custom-skill",
-    "custom-tool",
-    "flow-author",
-    "flow-boundary",
-    "flow-capability",
-    "flow-intake",
-    "flow-review",
+    "design-review",
+    "flow-authoring",
+    "git-master",
+    "group-authoring",
+    "markitdown",
+    "task-loop",
+    "to-html",
 }
 
 
 def test_core_ships_the_authoring_content() -> None:
     group = load_group(REPO, "core")
-    assert group.version == "0.1.0"
+    assert group.version == ""
+    assert group.root.name == "core"
     skills = {path.name for path in (group.root / "skills").iterdir()}
-    assert AUTHORING_SKILLS <= skills
+    assert skills == AUTHORING_SKILLS
+    assert (group.root / "skills/group-authoring/references/group.md").is_file()
+    assert (group.root / "skills/group-authoring/references/rule.md").is_file()
+    assert (group.root / "skills/flow-authoring/references/author.md").is_file()
+    assert (group.root / "skills/flow-authoring/references/schema.md").is_file()
     assert (group.root / "agents/hephaestus.md").is_file()
-    assert (group.root / "agents/argus.md").is_file()
+    assert (group.root / "agents/metis.md").is_file()
     assert (group.root / "agents/daedalus.md").is_file()
-    assert (group.root / "rules/group-authoring.md").is_file()
-    assert (group.root / "rules/hnflow-forge.md").is_file()
+    assert (group.root / "agents/athena.md").is_file()
+    assert not (group.root / "agents/argus.md").exists()
+    assert not (group.root / "agents/hermes.md").exists()
+    assert (group.root / "rules/30-project-protocol.md").is_file()
+    assert (group.root / "references/project-truth.md").is_file()
+    assert (group.root / "skills/design-review/SKILL.md").is_file()
+    assert (group.root / "skills/task-loop/SKILL.md").is_file()
+    assert not (group.root / "rules/group-authoring.md").exists()
+    assert not (group.root / "rules/hnflow-forge.md").exists()
     assert (group.root / "commands/group-new.md").is_file()
     assert (group.root / "commands/flow-new.md").is_file()
+    assert not (group.root / "commands/flow-check.md").exists()
+    assert not (group.root / "commands/group-validate.md").exists()
     assert not (REPO / "capability-groups/domain/group-forge").exists()
     assert not (REPO / "capability-groups/domain/hnflow-forge").exists()
 
@@ -46,19 +55,15 @@ def test_core_ships_the_authoring_content() -> None:
 def test_core_loads_the_authoring_content_without_a_group(tmp_path: Path) -> None:
     project = tmp_path / "project"
     project.mkdir()
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
 
     plan = resolve_project(REPO, project, mode=MODE_CAPABILITIES)
     assert plan.active is True
     assert plan.core is not None and plan.core.name == "core"
     assert plan.groups == []
-    assert {"Athena", "Hermes", "Hephaestus", "Argus", "Daedalus"} <= set(plan.agents)
-    assert {"group-new", "group-validate", "flow-new"} <= set(plan.commands)
-    skills = {skill.name for skill in plan.skills}
-    assert {"custom-group", "flow-author"} <= skills
+    assert {"Athena", "Metis", "Hephaestus", "Daedalus"} <= set(plan.agents)
+    assert set(plan.commands) == {"group-new", "flow-new"}
+    assert {skill.name for skill in plan.skills} == AUTHORING_SKILLS
     rules = {rule.name: rule for rule in plan.rules}
-    assert {"global", "caveman-full", "group-authoring", "hnflow-forge"} <= set(rules)
-    assert rules["global"].on_demand is False
-    assert rules["caveman-full"].on_demand is False
-    assert rules["group-authoring"].on_demand is True
-    assert rules["hnflow-forge"].on_demand is True
+    assert set(rules) == {"global", "project-protocol"}
+    assert all(rule.on_demand is False for rule in rules.values())

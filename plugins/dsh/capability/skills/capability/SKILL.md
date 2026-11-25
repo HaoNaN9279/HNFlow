@@ -7,7 +7,7 @@ description: 使用 HNFlow 能力组、项目 .hnflow 配置与 hnflow-stack CLI
 
 HNFlow 用能力组组织 Agent 配置与工作流。插件调用
 `hnflow-stack resolve --json --mode capabilities`，把返回的注入计划映射到会话：规则、技能、
-命令、MCP、Agent 人设与工作流。插件不扫描能力组、不选版本、不解析 frontmatter。
+命令、MCP、Agent 人设与工作流。插件不扫描能力组、不解析 frontmatter。
 
 ## 加载顺序
 
@@ -44,10 +44,10 @@ HNFlow 用能力组组织 Agent 配置与工作流。插件调用
 ```json
 {
   "schema_version": 2,
-  "core": { "name": "core", "version": "0.1.0" },
+  "agents": [],
   "agents_md": "auto",
   "groups": [
-    { "name": "data-forge", "version": "1.0.0" }
+    { "name": "data-forge" }
   ]
 }
 ```
@@ -59,7 +59,7 @@ HNFlow 用能力组组织 Agent 配置与工作流。插件调用
 ```bash
 hnflow-stack status                 # 查看当前项目激活项
 hnflow-stack list                   # 列出能力组
-hnflow-stack activate <group>[@version]
+hnflow-stack activate <group>
 hnflow-stack deactivate <group>
 hnflow-stack sync                   # 严格校验并写 .hnflow/lock.json
 hnflow-stack resolve --json         # 只读注入计划，供插件消费
@@ -94,9 +94,9 @@ hnflow-stack tool serve <tool>      # MCP stdio
 
 ## 开发能力组
 
-需要创建或修改能力组时，加载 `custom-group` 技能（以及 `custom-agent` /
-`custom-command` / `custom-rule` / `custom-skill` / `custom-tool` / `custom-mcp`）。
-这些技能住在 Core，随 HNFlow 会话固定加载，不需要额外激活能力组。
+需要创建或修改能力组时，加载 `group-authoring` 技能；需要做工作流时，加载
+`flow-authoring` 技能。两者的细节（规则/Agent/命令/技能/工具/MCP、采集/边界/定义/校验）
+都在各自目录的 `references/` 里按需取。这些技能住在 Core，随 HNFlow 会话固定加载，不需要额外激活能力组。
 
 ## 工具
 
@@ -111,12 +111,12 @@ tool:<guid>@v<version>
 
 ## 扩展能力组
 
-- Core：`capability-groups/core/<version>/group.json`
-- 领域：`capability-groups/domain/<name>/<version>/group.json`
-- 项目：`<project>/.hnflow/groups/<name>/group.json`（无版本目录，同名覆盖仓库组）
+- Core：`capability-groups/core/group.json`
+- 领域：`capability-groups/domain/<name>/group.json`
+- 项目：`<project>/.hnflow/groups/<name>/group.json`（同名覆盖仓库组）
 - 内容目录：`rules/`、`agents/`、`commands/`、`skills/`、`references/`、`flows/`
 - 工具包：`tools/<name>/<version>/tool.json`
-- 版本目录发布后不可修改；升级新建版本目录，`guid` 不变
+- 组内容就地修改，`guid` 不变；历史由 git 与运行快照承担
 
 ## 排查
 
@@ -133,4 +133,4 @@ cat .hnflow/lock.json
 
 插件告警写在宿主日志（`capability:` 前缀），常见原因：`hnflow-stack` 未安装或不在
 `PATH`、解析超时（`CAPABILITY_RESOLVE_TIMEOUT_MS`）、schema 版本不兼容、仓库路径未配置、
-组版本不存在、工具包缺失。当前目录不是项目根时 Core 仍然生效，只是没有领域组。
+组不存在、工具包缺失。当前目录不是项目根时 Core 仍然生效，只是没有领域组。

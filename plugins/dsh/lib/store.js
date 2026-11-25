@@ -12,16 +12,14 @@
  * A run record therefore carries its nodes, pending human work and audit trail;
  * per-node evidence lives in the child sessions, which the run references.
  *
- * Published flow revisions are NOT stored here: they are immutable files in the
- * asset library (`assets.readRevisionRecord`), which is already the resolver's
- * source of truth. Keeping one copy is what stops a run from pinning a revision
- * the workspace resolver cannot see.
+ * Flow definitions are NOT stored here: a run records the definition it
+ * started under. There is no library and no revision to point at.
  */
 
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 
-import { writeJson } from './assets.js'
+import { writeJson } from './files.js'
 import { stateDirectory } from './paths.js'
 
 /** Domain name; a single instance is opened by the core service. */

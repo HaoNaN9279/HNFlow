@@ -20,9 +20,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   host: true,
   /** `core` owns the service and routes; `preset` owns the session tools; `ui` owns only the bundle. */
   role: 'preset',
-  /** Flow asset root; empty means `$DSH_HOME/hnflow/library`. */
-  libraryRoot: '',
-  /** Workspace-relative directory holding refs and overrides. */
+  /** Workspace-relative state directory (project groups, stack). */
   workspaceDir: '.hnflow',
   /** Degraded file store root; empty means `$DSH_HOME/hnflow/state`. */
   stateDir: '',

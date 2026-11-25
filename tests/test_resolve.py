@@ -1,4 +1,4 @@
-"""Capability resolution and injection plan tests."""
+﻿"""Capability resolution and injection plan tests."""
 
 from __future__ import annotations
 
@@ -41,15 +41,16 @@ def test_capabilities_mode_loads_core_without_stack(
     assert [skill.name for skill in plan.skills] == ["core-skill"]
 
 
-def test_capabilities_mode_falls_back_to_the_newest_core(
+def test_capabilities_mode_ignores_a_pinned_core_version(
     repo: Path, project: Path
 ) -> None:
     write_stack(project, ProjectStack(core=GroupRef("core", "9.9.9")))
     plan = resolve_project(repo, project, mode=MODE_CAPABILITIES)
     assert plan.active is True
     assert plan.core is not None
-    assert plan.core.version == "0.1.0"
-    assert any("unavailable" in warning for warning in plan.warnings)
+    assert plan.core.name == "core"
+    assert plan.core.version == ""
+    assert not any("unavailable" in warning for warning in plan.warnings)
 
 
 def test_capabilities_mode_unions_core_and_project_groups(
@@ -81,7 +82,7 @@ def test_resolve_core_groups_and_dependencies(repo: Path, project: Path) -> None
 def test_rules_load_in_priority_order_not_filename_order(
     repo: Path, project: Path
 ) -> None:
-    rules = repo / "capability-groups/domain/data/1.0.0/rules"
+    rules = repo / "capability-groups/domain/data/rules"
     _write(
         rules / "aaa-late.md",
         "---\nname: aaa\ndescription: late rule\npriority: 30\n---\n\n# aaa\n",
@@ -114,7 +115,7 @@ def test_resolve_missing_group_is_warning(repo: Path, project: Path) -> None:
 def test_resolve_skips_invalid_content_and_collects_warnings(
     repo: Path, project: Path
 ) -> None:
-    core = repo / "capability-groups/core/0.1.0"
+    core = repo / "capability-groups/core"
     _write(core / "rules/missing-name.md", "# no frontmatter\n")
     _write(
         core / "agents/bad-mode.md",
@@ -154,7 +155,7 @@ def test_resolve_skips_invalid_content_and_collects_warnings(
 
 def test_resolve_mcp_and_missing_tool(repo: Path, project: Path) -> None:
     _write_json(
-        repo / "capability-groups/domain/broken/1.0.0/group.json",
+        repo / "capability-groups/domain/broken/group.json",
         {
             "guid": "f" * 32,
             "name": "broken",
@@ -181,11 +182,11 @@ def test_resolve_keeps_last_agent_and_drops_invalid_model(
     repo: Path, project: Path
 ) -> None:
     _write(
-        repo / "capability-groups/domain/base/1.0.0/agents/helper.md",
+        repo / "capability-groups/domain/base/agents/helper.md",
         "---\nname: Helper\ndescription: base\nmode: primary\n---\nbase\n",
     )
     _write(
-        repo / "capability-groups/domain/data/1.0.0/agents/helper.md",
+        repo / "capability-groups/domain/data/agents/helper.md",
         "---\nname: Helper\ndescription: data\nmode: primary\nmodel: x/y\n---\ndata\n",
     )
     init_stack(project, GroupRef("core", "0.1.0"))
@@ -199,7 +200,7 @@ def test_resolve_keeps_last_agent_and_drops_invalid_model(
 def test_resolve_model_references_are_syntax_checked(
     repo: Path, project: Path
 ) -> None:
-    core = repo / "capability-groups/core/0.1.0"
+    core = repo / "capability-groups/core"
     _write(
         core / "agents/model-agent.md",
         "---\nname: ModelAgent\ndescription: model\nmode: all\n"
@@ -236,7 +237,7 @@ def test_resolve_is_read_only_and_fingerprint_tracks_content(
     first = resolve_project(repo, project)
     assert not lock_path(project).is_file()
     _write(
-        repo / "capability-groups/core/0.1.0/rules/extra.md",
+        repo / "capability-groups/core/rules/extra.md",
         "---\nname: extra\ndescription: extra rules\n---\nbody\n",
     )
     second = resolve_project(repo, project)

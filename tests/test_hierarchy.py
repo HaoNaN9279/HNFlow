@@ -1,4 +1,4 @@
-"""Nested capability groups."""
+﻿"""Nested capability groups."""
 
 from __future__ import annotations
 
@@ -60,12 +60,12 @@ def _rule(root: Path, relative: str, name: str, overrides: list[str] | None = No
 def arena(tmp_path: Path) -> Path:
     """A repository with ``arena`` -> ``framework`` -> ``editor``/``docs``."""
     repo = tmp_path / "repo"
-    core = repo / "capability-groups/core/0.1.0"
-    _group(core, "core", "0" * 32, version="0.1.0")
+    core = repo / "capability-groups/core"
+    _group(core, "core", "0" * 32)
     _rule(core, "rules/00-global.md", "global")
 
-    root = repo / "capability-groups/domain/arena/1.0.0"
-    _group(root, "arena", "1" * 32, version="1.0.0", extends=[])
+    root = repo / "capability-groups/domain/arena"
+    _group(root, "arena", "1" * 32, extends=[])
     _rule(root, "rules/00-arena.md", "arena-rule")
 
     framework = root / "framework"
@@ -94,7 +94,7 @@ def test_load_nested_level_exposes_ancestry(arena: Path) -> None:
     group = load_group(arena, "arena/framework/editor")
 
     assert group.name == "arena/framework/editor"
-    assert group.version == "1.0.0"
+    assert group.version == ""
     assert group.parent == "arena/framework"
     assert group.depth == 2
     assert group.root.name == "editor"
@@ -118,11 +118,11 @@ def test_child_group_is_identified_by_group_json(arena: Path) -> None:
 
     assert group.name == "arena/framework"
     assert group.parent == "arena"
-    assert group.root == arena / "capability-groups/domain/arena/1.0.0/framework"
+    assert group.root == arena / "capability-groups/domain/arena/framework"
 
 
 def test_directory_without_group_json_is_ignored(arena: Path) -> None:
-    stray = arena / "capability-groups/domain/arena/1.0.0/stray"
+    stray = arena / "capability-groups/domain/arena/stray"
     _write(stray / "notes.md", "# notes\n")
 
     names = {group.name for group in discover_groups(arena)}
@@ -130,7 +130,7 @@ def test_directory_without_group_json_is_ignored(arena: Path) -> None:
 
 
 def test_content_directory_with_group_json_is_not_a_group(arena: Path) -> None:
-    root = arena / "capability-groups/domain/arena/1.0.0"
+    root = arena / "capability-groups/domain/arena"
     _group(root / "rules", "rules", "e" * 32)
 
     names = {group.name for group in discover_groups(arena)}
@@ -140,7 +140,7 @@ def test_content_directory_with_group_json_is_not_a_group(arena: Path) -> None:
 
 
 def test_levels_is_an_ordinary_group_segment(arena: Path) -> None:
-    root = arena / "capability-groups/domain/arena/1.0.0"
+    root = arena / "capability-groups/domain/arena"
     _group(root / "levels", "levels", "f" * 32)
 
     group = load_group(arena, "arena/levels")
@@ -149,7 +149,7 @@ def test_levels_is_an_ordinary_group_segment(arena: Path) -> None:
 
 
 def test_child_group_name_must_match_directory(arena: Path) -> None:
-    root = arena / "capability-groups/domain/arena/1.0.0"
+    root = arena / "capability-groups/domain/arena"
     _group(root / "wrong-name", "other", "a" * 32)
 
     with pytest.raises(HNFlowError):
@@ -173,7 +173,7 @@ def test_invalid_group_paths_are_rejected(arena: Path, name: str) -> None:
 
 
 def test_resolve_loads_ancestors_and_child_override(arena: Path, project: Path) -> None:
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("arena/framework/editor", ""), arena)
     stack = read_stack(project)
 
@@ -193,7 +193,7 @@ def test_resolve_loads_ancestors_and_child_override(arena: Path, project: Path) 
 
 
 def test_groups_document_marks_implicit_ancestors(arena: Path, project: Path) -> None:
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("arena/framework/editor", ""), arena)
 
     document = groups_document(arena, project)
@@ -209,32 +209,30 @@ def test_groups_document_marks_implicit_ancestors(arena: Path, project: Path) ->
     assert document["stack"]["groups"][0]["name"] == "arena/framework/editor"
 
 
-def test_groups_document_keeps_ancestor_version_of_explicit_child(
+def test_activating_a_nested_level_loads_its_ancestors(
     arena: Path, project: Path
 ) -> None:
-    newer = arena / "capability-groups/domain/arena/2.0.0"
-    _group(newer, "arena", "7" * 32, version="2.0.0")
-    _group(newer / "framework", "framework", "8" * 32)
-
-    init_stack(project, GroupRef("core", "0.1.0"))
-    activate(project, GroupRef("arena/framework/editor", "1.0.0"), arena)
+    init_stack(project, GroupRef("core"))
+    activate(project, GroupRef("arena/framework/editor", ""), arena)
 
     document = groups_document(arena, project)
     by_name = {group["name"]: group for group in document["groups"]}
 
-    assert by_name["arena"]["version"] == "1.0.0"
-    assert by_name["arena/framework"]["version"] == "1.0.0"
-    assert by_name["arena/framework/editor"]["version"] == "1.0.0"
+    assert by_name["arena"]["active"] is True
+    assert by_name["arena/framework"]["active"] is True
+    assert by_name["arena/framework/editor"]["active"] is True
+    assert by_name["arena/framework/docs"]["active"] is False
+    assert by_name["arena"]["version"] == ""
 
 
 def test_child_override_does_not_reach_an_unrelated_group(
     arena: Path, project: Path
 ) -> None:
-    other = arena / "capability-groups/domain/other/1.0.0"
-    _group(other, "other", "9" * 32, version="1.0.0")
+    other = arena / "capability-groups/domain/other"
+    _group(other, "other", "9" * 32)
     _rule(other, "rules/00-other.md", "shared")
 
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("other", ""), arena)
     activate(project, GroupRef("arena/framework/editor", ""), arena)
     plan = build_plan(arena, project, read_stack(project))
@@ -244,11 +242,11 @@ def test_child_override_does_not_reach_an_unrelated_group(
 
 
 def test_same_level_override_replaces_earlier_rule(arena: Path, project: Path) -> None:
-    root = arena / "capability-groups/domain/arena/1.0.0"
+    root = arena / "capability-groups/domain/arena"
     _rule(root, "rules/10-arena.md", "same")
     _rule(root, "rules/20-arena.md", "same", overrides=["same"])
 
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("arena", ""), arena)
     plan = build_plan(arena, project, read_stack(project))
 
@@ -258,8 +256,8 @@ def test_same_level_override_replaces_earlier_rule(arena: Path, project: Path) -
 
 
 def test_project_root_shadows_repo_descendants(arena: Path, project: Path) -> None:
-    repo_local = arena / "capability-groups/domain/local/1.0.0"
-    _group(repo_local, "local", "a" * 32, version="1.0.0")
+    repo_local = arena / "capability-groups/domain/local"
+    _group(repo_local, "local", "a" * 32)
     _group(repo_local / "child", "child", "b" * 32)
     local = project / ".hnflow/groups/local"
     _group(local, "local", "c" * 32)
@@ -294,7 +292,7 @@ def test_stopping_one_sibling_keeps_the_other(
     project = arena / "workspace"
     project.mkdir()
     monkeypatch.setenv("HNFLOW_HOME", str(arena))
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     for name in ("arena", "arena/framework", "arena/framework/editor", "arena/framework/docs"):
         activate(project, GroupRef(name, ""), arena)
 

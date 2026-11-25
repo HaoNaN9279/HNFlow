@@ -1,0 +1,17 @@
+---
+name: project-protocol
+description: 项目开发协议：文档是唯一真相，任务契约跟踪进度，跨会话按读序恢复。本文件存在即生效，删除即关闭。
+priority: 30
+on_demand: false
+---
+
+# 项目开发协议
+
+本文件存在即生效，删除即关闭。细则见 `references/project-truth.md`。
+
+1. **真相在仓库里**：`AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、`docs/decisions/`、`docs/specs/`、`.tasks/`。会话记忆与聊天记录都不算真相。
+2. **先改状态再动手**：每个任务一份契约 `.tasks/T####-*.md`，`status` 只取 `todo`/`doing`/`review`/`blocked`/`done`；开工改 `doing`，交付改 `review`，人验收后改 `done`。
+3. **单写者**：设计阶段只写 `docs/`；开发阶段只写代码与 `.tasks/`。不要在同一轮里既改设计文档又改代码。
+4. **缺信息就问人**，一次只问一件必须由人拍板的事；不要用假设填空，也不要在有未决问题时开工。
+5. **改架构先改文档**：新 ADR + `plan.md` 升 revision，再改代码；ADR 只增不改，被取代时写 `Superseded by ADR-NNNN`。
+6. **交接靠读序**：按 `references/project-truth.md` 的六步读序恢复，不靠复述对话；读完与 `git status` 不一致时先问人。

@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 .pnpm-store/
 
@@ -12,6 +12,7 @@ testtmp/
 .tmp/
 .hnflow/lock.json
 .pytest-tmp/
+pytest-basetemp/
 .vibestack/
 logs/
 log/

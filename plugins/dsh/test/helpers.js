@@ -206,19 +206,18 @@ export function deliveryFlow() {
  * Write a flow asset and a workspace reference into a fresh temp tree.
  * @param {Record<string, any>} definition - flow definition.
  * @param {{alias?: string, pinned?: number|null}} [options] - ref options.
- * @returns {Promise<{root: string, library: string, workspace: string, flowId: string}>} paths.
+ * @returns {Promise<{root: string, workspace: string, flowId: string}>} paths.
  */
 export async function seedWorkspace(definition, options = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'hnflow-test-'))
-  const library = path.join(root, 'library')
   const workspace = path.join(root, 'ws')
   const flowId = String(definition.flow.id)
   const groupDir = path.join(workspace, '.hnflow', 'groups', 'team')
   await mkdir(path.join(groupDir, 'flows'), { recursive: true })
-  await writeFile(path.join(groupDir, 'group.json'), `${JSON.stringify({ guid: '11111111111111111111111111111111', name: 'team', version: '', description: 'test group' }, null, 2)}\n`, 'utf8')
-  await writeFile(path.join(workspace, '.hnflow', 'stack.json'), `${JSON.stringify({ schema_version: 2, core: { name: 'core', version: '0.1.0' }, groups: [{ name: 'team', version: '' }] }, null, 2)}\n`, 'utf8')
+  await writeFile(path.join(groupDir, 'group.json'), `${JSON.stringify({ guid: '11111111111111111111111111111111', name: 'team', description: 'test group' }, null, 2)}\n`, 'utf8')
+  await writeFile(path.join(workspace, '.hnflow', 'stack.json'), `${JSON.stringify({ schema_version: 2, groups: [{ name: 'team' }] }, null, 2)}\n`, 'utf8')
   await writeFile(path.join(groupDir, 'flows', 'demo.flow.json'), `${JSON.stringify(definition, null, 2)}\n`, 'utf8')
-  return { root, library, workspace, flowId }
+  return { root, workspace, flowId }
 }
 
 /**

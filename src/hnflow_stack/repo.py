@@ -12,7 +12,7 @@ from hnflow_stack.model import GroupRef
 _GLOBAL_DIR = ".config"
 _GLOBAL_NAME = "HNFlow"
 _CONFIG_FILE = "config.json"
-_DEFAULT_CORE = GroupRef(name="core", version="0.1.0")
+_DEFAULT_CORE = GroupRef(name="core")
 
 
 def global_config_path() -> Path:
@@ -53,14 +53,11 @@ def write_global_config(data: dict[str, object]) -> Path:
 
 
 def default_core() -> GroupRef:
-    """Return the configured default core group or ``core/0.1.0``."""
+    """Return the configured default core group or ``core``."""
     data = read_global_config()
     core = data.get("core")
     if isinstance(core, dict):
-        return GroupRef(
-            name=str(core.get("name", "core")),
-            version=str(core.get("version", _DEFAULT_CORE.version)),
-        )
+        return GroupRef(name=str(core.get("name", "core")))
     return _DEFAULT_CORE
 
 

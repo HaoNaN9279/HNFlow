@@ -15,7 +15,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 
-import { readJsonOrNull, writeJson } from './assets.js'
+import { readJsonOrNull, writeJson } from './files.js'
 
 /** File format version. */
 export const OUTBOX_VERSION = 1

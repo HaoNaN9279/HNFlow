@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "guid": "b737332bb0a728e1401cc116ff5107c8",
+  "name": "to-html",
+  "tool_name": "to_html",
+  "version": "0.1.0",
+  "description": "to-html 技能的离线资产包：ECharts、Pico CSS、Math.js、AlaSQL 的最小源码与示例页面。没有可执行入口，只提供文件。",
+  "provider": "assets",
+  "permissions": [
+    "fs"
+  ],
+  "idempotent": true,
+  "source": {
+    "type": "local"
+  },
+  "run": null,
+  "mcp": null
+}

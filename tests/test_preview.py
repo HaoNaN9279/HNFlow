@@ -1,4 +1,4 @@
-"""Tests for the simulated session view behind `hnflow-stack preview`."""
+﻿"""Tests for the simulated session view behind `hnflow-stack preview`."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def game(tmp_path: Path) -> tuple[Path, Path]:
     """A repository + project with path-scoped rules so filtering is exercised."""
     repo = tmp_path / "repo"
-    core = repo / "capability-groups/core/0.1.0"
+    core = repo / "capability-groups/core"
     _json(
         core / "group.json",
         {
@@ -76,7 +76,7 @@ def game(tmp_path: Path) -> tuple[Path, Path]:
         "---\nname: core-skill\ndescription: core skill\n---\n\n# Core skill\n\nSteps.\n",
     )
 
-    game = repo / "capability-groups/domain/game/1.0.0"
+    game = repo / "capability-groups/domain/game"
     _json(
         game / "group.json",
         {

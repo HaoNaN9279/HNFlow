@@ -30,7 +30,7 @@ test('a node carries the usage of its child session and the run sums it', async 
   }
   const service = await makeService({
     script: { draft: [{ status: 'done', output: { points: [] } }] },
-    config: { libraryRoot: seeded.library },
+    
     sessions,
   })
   try {
@@ -54,7 +54,7 @@ test('a node carries the usage of its child session and the run sums it', async 
 
 test('without a live child session the usage stays unknown rather than estimated', async () => {
   const seeded = await seedWorkspace(gateFlow())
-  const service = await makeService({ script: { draft: [{ status: 'done', output: { points: [] } }] }, config: { libraryRoot: seeded.library } })
+  const service = await makeService({ script: { draft: [{ status: 'done', output: { points: [] } }] }, config: {} })
   try {
     const run = await (await service.run({ cwd: seeded.workspace, key: 'demo', input: { brief: 'x' } })).settled
     assert.equal(run.nodes.draft.usage, undefined)

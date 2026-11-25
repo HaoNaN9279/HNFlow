@@ -60,5 +60,5 @@ def test_write_lock_records_resolution(repo: Path, project: Path) -> None:
     path = write_lock(repo, project, stack)
     data = json.loads(path.read_text(encoding="utf-8"))
     assert path == lock_path(project)
-    assert data["core"]["name"] == "core"
+    assert "core" not in data
     assert [group["name"] for group in data["groups"]] == ["base", "data"]

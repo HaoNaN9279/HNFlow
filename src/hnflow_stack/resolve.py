@@ -123,31 +123,8 @@ def build_plan(
     groups = resolve_order(
         repo, stack, strict=strict, warnings=warnings, project=project
     )
-    core_name = stack.core.name if stack.core is not None else ""
+    core_name = (stack.core or default_core()).name
     core_meta = next((group for group in groups if group.name == core_name), None)
-    if requested == MODE_CAPABILITIES and core_meta is None:
-        # Core is mandatory in this mode: a stale configured version must not
-        # remove it. Retry with the newest available core version.
-        fallback = ProjectStack(
-            schema_version=stack.schema_version,
-            core=GroupRef("core", ""),
-            agents=list(stack.agents),
-            groups=list(stack.groups),
-            agents_md=stack.agents_md,
-        )
-        fallback_groups = resolve_order(
-            repo, fallback, strict=strict, warnings=warnings, project=project
-        )
-        fallback_core = next(
-            (group for group in fallback_groups if group.name == "core"), None
-        )
-        if fallback_core is not None:
-            groups = fallback_groups
-            core_meta = fallback_core
-            core_name = fallback_core.name
-            warnings.append(
-                f"core {stack.core.name}@{stack.core.version} unavailable; using core@{fallback_core.version}"
-            )
     content = _collect_content(repo, project, stack, groups, warnings, strict)
     names: dict[str, dict[str, str]] = content["names"]  # type: ignore[assignment]
     return ResolvedPlan(

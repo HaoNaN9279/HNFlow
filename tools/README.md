@@ -26,9 +26,10 @@ tools/<name>/<version>/tool.json
 
 - `guid`：32 位小写十六进制，所有版本保持不变。
 - `name` / `version`：必须与目录名一致。
-- `provider`：`python`、`mcp`、`builtin`、`sandbox`、`app`。
+- `provider`：`python`、`mcp`、`builtin`、`sandbox`、`app`、`assets`。
 - `python`：`entrypoint` 为 `<module>:<attr>`；`run` 描述 `uv` 命令。
 - `mcp`：MCP 服务器配置，由 Agent 插件注入。
+- `assets`：只有文件、没有可执行入口（例如 `to-html` 的离线库源码）；`run` 与 `mcp` 均为 `null`，`tool run/serve` 不适用。
 - `permissions`：`fs`、`net`、`exec`、`secrets` 的子集。
 
 能力组引用：

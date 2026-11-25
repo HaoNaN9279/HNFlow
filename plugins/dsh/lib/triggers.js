@@ -13,7 +13,7 @@
 import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
-import { readJsonOrNull } from './assets.js'
+import { readJsonOrNull } from './files.js'
 import { cronMatches, minuteBucket, parseCron } from './cron.js'
 import { stateDir } from './paths.js'
 

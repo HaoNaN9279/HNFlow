@@ -6,7 +6,7 @@
  * publish step. Human-only actions are absent by construction.
  */
 
-import { definitionProblems } from './assets.js'
+import { definitionProblems } from './files.js'
 import { EDGE_WHEN_KINDS, GATE_DECISIONS, NODE_TYPES } from './flow/definition.js'
 import { defineTool } from './tool-schema.js'
 

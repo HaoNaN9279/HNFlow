@@ -16,8 +16,8 @@ import path from 'node:path'
 import { mkdir, rm } from 'node:fs/promises'
 
 import { createStore } from './store.js'
-import { AssetStore, definitionProblems, normalizeFolder, readJsonOrNull, withFlowIdentity, writeJson } from './assets.js'
-import { contentHash, buildLockfile, lockfileProblems, publishFlow } from './flow/publish.js'
+import { definitionProblems, normalizeFolder, readJsonOrNull, withFlowIdentity, writeJson } from './files.js'
+import { contentHash, buildLockfile, lockfileProblems } from './flow/lockfile.js'
 import { nodeIndex, outgoingEdges } from './flow/definition.js'
 import { envelopeSchema, judgeEnvelopeSchema, parseEnvelope, parseVerdict } from './flow/envelope.js'
 import { validateValue } from './flow/schema.js'
@@ -29,10 +29,8 @@ import { activateFallbacks, impliedStatus, nodeState, runnableNodes, settle, ups
 import { createGatePending, decideGate, gateQuestion } from './gates.js'
 import { checkDelivery, createRequestPending, rejectionStep } from './requests.js'
 import { PLUGIN_VERSION } from './config.js'
-import { createStores } from './resolve.js'
-import { libraryRoot, stateDirectory } from './paths.js'
+import { stateDirectory } from './paths.js'
 import { hashOf } from './json.js'
-import { diffDefinitions } from './diff.js'
 import { artifactList, artifactView, registerArtifact } from './artifacts.js'
 import { checkDeliverablePaths } from './deliverable.js'
 import { addUsage, usageFromSession } from './usage.js'
@@ -44,23 +42,10 @@ import { runHealth } from './health.js'
 import { pendingSummary, sortPending, stageOf } from './inbox.js'
 import { NODE_TYPES } from './flow/definition.js'
 
+import { HnflowError } from './errors.js'
+
 /** Run statuses that never advance again. */
 const TERMINAL_RUN = new Set(['succeeded', 'failed', 'cancelled'])
-
-/** A service failure with a stable code. */
-export class HnflowError extends Error {
-  /**
-   * @param {string} code - stable code.
-   * @param {string} message - explanation.
-   * @param {Record<string, any>} [data] - extra detail (violations, node, …).
-   */
-  constructor(code, message, data = {}) {
-    super(message)
-    this.name = 'HnflowError'
-    this.code = code
-    this.data = data
-  }
-}
 
 /**
  * Build the orchestrator.
@@ -251,15 +236,6 @@ function buildService(options) {
   }
 
   /**
-   * Build the stores for one workspace.
-   * @param {string} cwd - workspace root.
-   * @returns {{assets: object, resolver: object}} stores.
-   */
-  function storesFor(cwd) {
-    return createStores({ cwd, config, libraryRoot: libraryRoot(config), logger })
-  }
-
-  /**
    * The project-local group tree. Flows created in a workspace live here so
    * they are ordinary capability content with a normal path and id.
    * @param {string} cwd - workspace root.
@@ -292,12 +268,12 @@ function buildService(options) {
     const file = path.join(cwd, '.hnflow', 'stack.json')
     const stack = await readJsonOrNull(file) ?? {
       schema_version: 2,
-      core: { name: 'core', version: '0.1.0' },
+      agents: [],
       groups: [],
     }
     stack.groups = Array.isArray(stack.groups) ? stack.groups : []
     if (!stack.groups.some((entry) => entry?.name === group)) {
-      stack.groups.push({ name: group, version: '' })
+      stack.groups.push({ name: group })
       await writeJson(file, stack)
     }
   }
@@ -317,7 +293,6 @@ function buildService(options) {
       await writeJson(manifest, {
         guid: randomUUID().replace(/-/gu, ''),
         name: group,
-        version: '',
         description: 'Project-local flows',
       })
     }
@@ -337,14 +312,9 @@ function buildService(options) {
    */
   async function flowOf(run) {
     if (run.definition !== null && typeof run.definition === 'object' && Array.isArray(run.definition.nodes)) return run.definition
-    const { assets } = storesFor(run.workspace)
-    if (Number.isInteger(run.revision)) {
-      const record = await assets.readRevisionRecord(run.flowId, run.revision)
-      if (record === null) throw new HnflowError('revision-missing', `revision ${run.revision} of ${run.flowId} is not in the library`)
-      return record.definition
-    }
-    const asset = await assets.read(run.flowId)
-    return asset.definition
+    // Every run records its own definition snapshot at start. A record without
+    // one predates recording or is corrupt; there is no library to re-read.
+    throw new HnflowError('definition-missing', `run ${run.runId} carries no definition snapshot`)
   }
 
   /**
@@ -417,16 +387,6 @@ function buildService(options) {
   }
 
   /**
-   * Resolve a workspace key to a definition and its pinned facts.
-   * @param {string} cwd - workspace root.
-   * @param {string} key - alias or flow id.
-   * @returns {Promise<Record<string, any>>} resolution.
-   */
-  async function resolveKey(cwd, key) {
-    return storesFor(cwd).resolver.resolve(key)
-  }
-
-  /**
    * Resolve the capability plan for a workspace.
    *
    * The capability core owns the only resolver; HNFlow never walks
@@ -481,7 +441,6 @@ function buildService(options) {
       flowName: String(entry.name || entry.flow_id),
       definition,
       source: 'capability',
-      revision: null,
       local: false,
       lockfile: null,
       group: String(entry.group ?? ''),
@@ -499,14 +458,8 @@ function buildService(options) {
     return {
       alias: String(entry.id),
       flowId: String(entry.flow_id),
-      assetId: String(entry.id),
       local: false,
       enabled: true,
-      pinnedRevision: null,
-      currentRevision: 0,
-      hasOverride: false,
-      overrideBaseRevision: null,
-      overrideChangedAt: null,
       name: String(entry.name || entry.flow_id),
       description: String(entry.description ?? ''),
       folder: String(entry.group ?? ''),
@@ -514,38 +467,8 @@ function buildService(options) {
       path: entry.path,
       tags: Array.isArray(entry.tags) ? entry.tags : [],
       requires: Array.isArray(entry.requires) ? entry.requires : [],
-      missing: false,
-      drift: false,
       source: 'capability',
     }
-  }
-
-  /**
-   * Refuse library-only actions for a project-local draft.
-   * @param {Record<string, any>} resolved - resolution.
-   * @param {string} action - action name used in the message.
-   * @returns {void}
-   * @throws {HnflowError} `local-flow` when the flow is local.
-   */
-  function rejectLocal(resolved, action) {
-    if (resolved.local !== true) return
-    throw new HnflowError('local-flow', `cannot ${action} ${resolved.flowName}: it is a project-local draft with no published revision; promote it to the library first`)
-  }
-
-  /**
-   * Find a workspace ref by alias, flow id, or the asset's display name.
-   * @param {string} cwd - workspace root.
-   * @param {string} key - alias, id, or name.
-   * @returns {Promise<Record<string, any> | null>} ref, or null.
-   */
-  async function refForKey(cwd, key) {
-    const { workspace, assets } = storesFor(cwd)
-    const direct = await workspace.findRef(key)
-    if (direct !== null) return direct
-    const entries = await assets.list()
-    const matches = entries.filter((entry) => entry.name === String(key).trim())
-    if (matches.length !== 1) return null
-    return workspace.findRef(String(matches[0].id))
   }
 
   /**
@@ -1877,44 +1800,6 @@ function buildService(options) {
   }
 
   /**
-   * Promote a project-local draft into a library asset (revision 1) and
-   * reference it from the same workspace.
-   * @param {{cwd: string, key: string, name?: string, folder?: string, alias?: string}} input - promotion input.
-   * @returns {Promise<Record<string, any>>} promoted asset facts.
-   */
-  async function promote(input) {
-    const resolved = await resolveKey(input.cwd, input.key)
-    if (resolved.local !== true) throw new HnflowError('not-local', `${input.key} is already a library flow`)
-    const name = String(input.name ?? resolved.flowName).trim()
-    if (name.length === 0) throw new HnflowError('name-required', 'the promoted flow needs a name')
-    const folder = normalizeFolder(input.folder !== undefined ? input.folder : resolved.folder)
-    const validation = await validate(resolved.definition)
-    if (!validation.ok) {
-      throw new HnflowError('flow-invalid', `the flow does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
-    }
-    const assets = new AssetStore(libraryRoot(config), { logger })
-    const created = await assets.create({
-      name,
-      definition: resolved.definition,
-      folder,
-      description: typeof resolved.definition.flow?.description === 'string' ? resolved.definition.flow.description : '',
-    })
-    const { workspace } = storesFor(input.cwd)
-    await workspace.addRef({ flowId: String(created.asset.id), alias: input.alias ?? '', revision: null })
-    await workspace.removeOverride(resolved.flowId)
-    indexCache.delete(String(input.cwd))
-    return {
-      scope: 'library',
-      flowId: String(created.asset.id),
-      previousFlowId: resolved.flowId,
-      name,
-      folder,
-      revision: 1,
-      validation,
-    }
-  }
-
-  /**
    * Delete a project-local draft. Library assets and references are not removed.
    * @param {{cwd: string, key: string}} input - deletion input.
    * @returns {Promise<{flowId: string, name: string, local: true}>} removed facts.
@@ -1944,170 +1829,6 @@ function buildService(options) {
     await writeJson(resolved.path, definition)
     invalidateViews(input.cwd)
     return { key: resolved.key, flowId: resolved.flowId, name, group: resolved.group, local: true }
-  }
-
-  /**
-   * Remove a workspace reference without touching the library asset.
-   * @param {{cwd: string, key: string}} input - reference removal input.
-   * @returns {Promise<Record<string, any>>} removed reference facts.
-   */
-  async function removeRef(input) {
-    const { workspace } = storesFor(input.cwd)
-    const ref = await refForKey(input.cwd, input.key)
-    if (ref === null) throw new HnflowError('ref-missing', `no flow named ${input.key} in this workspace`)
-    const override = await workspace.readOverride(ref.flowId)
-    await workspace.removeRef(ref.flowId)
-    indexCache.delete(String(input.cwd))
-    return { flowId: ref.flowId, alias: ref.alias ?? '', hadOverride: override !== null }
-  }
-
-  /**
-   * Change a reference's alias.
-   * @param {{cwd: string, key: string, alias: string}} input - rename input.
-   * @returns {Promise<Record<string, any>>} updated reference facts.
-   */
-  async function renameRef(input) {
-    const alias = String(input.alias ?? '').trim()
-    if (alias.length === 0) throw new HnflowError('alias-required', 'an alias must not be empty')
-    const { workspace } = storesFor(input.cwd)
-    const ref = await refForKey(input.cwd, input.key)
-    if (ref === null) throw new HnflowError('ref-missing', `no flow named ${input.key} in this workspace`)
-    const document = await workspace.readRefs()
-    const clash = document.refs.find((entry) => entry.alias === alias && entry.flowId !== ref.flowId)
-    if (clash !== undefined) throw new HnflowError('ref-duplicate', `another reference already uses the alias ${alias}`)
-    const updated = await workspace.updateRef(ref.flowId, { revision: ref.revision ?? null, alias })
-    indexCache.delete(String(input.cwd))
-    return { flowId: updated.flowId, alias: updated.alias ?? '', revision: updated.revision ?? null }
-  }
-
-  /**
-   * Every reusable library asset.
-   * @returns {Promise<Record<string, any>[]>} assets.
-   */
-  async function listLibrary() {
-    return new AssetStore(libraryRoot(config), { logger }).list()
-  }
-
-  /**
-   * Publish a workspace flow as a new revision.
-   * @param {{cwd: string, key: string, note?: string}} input - publish input.
-   * @returns {Promise<Record<string, any>>} publish result.
-   */
-  async function publish(input) {
-    requireCapability()
-    const resolved = await resolveKey(input.cwd, input.key)
-    rejectLocal(resolved, 'publish')
-    const validation = await validate(resolved.definition)
-    if (!validation.ok) throw new HnflowError('flow-invalid', `the flow does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
-    const { assets } = storesFor(input.cwd)
-    const nextRevision = Number(resolved.currentRevision ?? 1) + 1
-    const lockfile = await lockfileFor({ ...resolved, revision: nextRevision, lockfile: null })
-    const published = await publishFlow({ assets, definition: resolved.definition, note: input.note ?? '', lockfile })
-    indexCache.delete(String(input.cwd))
-    return published
-  }
-
-  /**
-   * List a flow's immutable revision history.
-   * @param {string} cwd - workspace root.
-   * @param {string} key - alias or flow id.
-   * @returns {Promise<Record<string, any>>} history.
-   */
-  async function history(cwd, key) {
-    const resolved = await resolveKey(cwd, key)
-    rejectLocal(resolved, 'show revision history for')
-    const { assets } = storesFor(cwd)
-    const ref = await refForKey(cwd, key)
-    const revisions = await assets.listRevisions(resolved.flowId)
-    return {
-      flowId: resolved.flowId,
-      flowName: resolved.flowName,
-      alias: resolved.alias,
-      source: resolved.source,
-      currentRevision: resolved.currentRevision,
-      // A reference that follows latest still resolves to a number; the
-      // history must say "follows latest", so read the pin, not the resolution.
-      pinnedRevision: ref === null ? null : ref.revision ?? null,
-      revisions,
-    }
-  }
-
-  /**
-   * Prepare a publish: validate the candidate and diff it against the published
-   * asset. No revision is created here — a human still has to confirm.
-   * @param {string} cwd - workspace root.
-   * @param {string} key - alias or flow id.
-   * @returns {Promise<Record<string, any>>} preview.
-   */
-  async function previewPublish(cwd, key) {
-    requireCapability()
-    const resolved = await resolveKey(cwd, key)
-    rejectLocal(resolved, 'publish')
-    const validation = await validate(resolved.definition)
-    const { assets } = storesFor(cwd)
-    const current = await assets.read(resolved.flowId)
-    return {
-      flowId: resolved.flowId,
-      flowName: resolved.flowName,
-      alias: resolved.alias,
-      source: resolved.source,
-      currentRevision: resolved.currentRevision,
-      pinnedRevision: resolved.revision,
-      nextRevision: Number(resolved.currentRevision ?? 1) + 1,
-      validation,
-      diff: diffDefinitions(current.definition, resolved.definition),
-      contentHash: contentHash(resolved.definition),
-    }
-  }
-
-  /**
-   * Re-pin a workspace reference.
-   * @param {string} cwd - workspace root.
-   * @param {string} key - alias or flow id.
-   * @param {number | 'latest' | null} target - revision, latest, or null.
-   * @returns {Promise<Record<string, any>>} updated ref.
-   */
-  async function pinRef(cwd, key, target) {
-    const resolved = await resolveKey(cwd, key)
-    rejectLocal(resolved, 'pin')
-    const { workspace, assets } = storesFor(cwd)
-    const ref = await refForKey(cwd, key)
-    if (ref === null) throw new HnflowError('ref-missing', `no flow named ${key} in this workspace`)
-    const revision = target === 'latest' || target === null || target === undefined ? null : Number(target)
-    if (revision !== null) {
-      if (!Number.isInteger(revision) || revision < 1) throw new HnflowError('revision-invalid', `revision must be a positive integer or "latest"`)
-      const exists = await assets.readRevisionRecord(resolved.flowId, revision)
-      if (exists === null) throw new HnflowError('revision-missing', `revision ${revision} of ${resolved.flowId} has no snapshot`)
-    }
-    const updated = await workspace.updateRef(ref.flowId, { revision })
-    indexCache.delete(String(cwd))
-    return { flowId: resolved.flowId, alias: resolved.alias, revision: updated.revision ?? null }
-  }
-
-  /**
-   * Restore an old revision as a new revision (never rewrites history).
-   * @param {{cwd: string, key: string, revision: number, note?: string}} input - rollback input.
-   * @returns {Promise<Record<string, any>>} publish result plus `restoredFrom`.
-   */
-  async function rollback(input) {
-    requireCapability()
-    const resolved = await resolveKey(input.cwd, input.key)
-    rejectLocal(resolved, 'roll back')
-    const { assets } = storesFor(input.cwd)
-    const record = await assets.readRevisionRecord(resolved.flowId, Number(input.revision))
-    if (record === null) throw new HnflowError('revision-missing', `revision ${input.revision} of ${resolved.flowId} has no snapshot`)
-    const validation = await validate(record.definition)
-    if (!validation.ok) throw new HnflowError('flow-invalid', `revision ${input.revision} does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
-    const nextRevision = Number(resolved.currentRevision ?? 1) + 1
-    const lockfile = await lockfileFor({ ...resolved, definition: record.definition, revision: nextRevision, lockfile: null })
-    const published = await publishFlow({
-      assets,
-      definition: record.definition,
-      note: input.note ?? `rollback to r${input.revision}`,
-      lockfile,
-    })
-    indexCache.delete(String(input.cwd))
-    return { ...published, restoredFrom: Number(input.revision) }
   }
 
   /**
@@ -2199,35 +1920,6 @@ function buildService(options) {
       }
     }
     return sortPending(items)
-  }
-
-  /**
-   * The reusable library assets, regardless of workspace refs.
-   * @returns {Promise<Record<string, any>[]>} assets.
-   */
-  async function libraryAssets() {
-    return listLibrary()
-  }
-
-  /**
-   * Reference one library asset from a workspace.
-   * @param {string} cwd - workspace root.
-   * @param {string} flowId - library asset id or name.
-   * @param {string} [alias] - preferred alias.
-   * @returns {Promise<Record<string, any>>} the created ref.
-   */
-  async function addRef(cwd, flowId, alias) {
-    const assets = new AssetStore(libraryRoot(config), { logger })
-    const wanted = String(flowId ?? '').trim()
-    if (wanted.length === 0) throw new HnflowError('flow-required', 'flowId is required')
-    const entries = await assets.list()
-    const match = entries.find((entry) => entry.id === wanted || entry.name === wanted)
-    if (match === undefined) throw new HnflowError('asset-missing', `no library asset named ${wanted}`)
-    const asset = await assets.read(match.id)
-    const { workspace } = storesFor(cwd)
-    const ref = await workspace.addRef({ flowId: String(asset.asset.id), alias: alias ?? '', revision: null })
-    indexCache.delete(String(cwd))
-    return { flowId: String(asset.asset.id), name: String(asset.asset.name ?? ''), alias: ref.alias ?? '', revision: ref.revision ?? null }
   }
 
   /**

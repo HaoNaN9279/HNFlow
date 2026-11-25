@@ -57,16 +57,13 @@ def test_project_group_shadows_the_repository_group(repo: Path, project: Path) -
     assert group.description == "project group"
 
 
-def test_versioned_reference_to_a_project_group_is_rejected(
+def test_versioned_reference_to_a_project_group_is_ignored(
     repo: Path, project: Path
 ) -> None:
     _project_group(project)
-    try:
-        load_group(repo, "local", "1.0.0", project=project)
-    except Exception as exc:  # noqa: BLE001 - the error type is asserted below
-        assert "version '1.0.0' not found" in str(exc)
-    else:  # pragma: no cover - the reference must fail
-        raise AssertionError("a versioned project group reference must fail")
+    group = load_group(repo, "local", "1.0.0", project=project)
+    assert group.name == "local"
+    assert group.version == ""
 
 
 def test_activate_a_project_group_writes_a_versionless_ref(

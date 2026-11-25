@@ -371,7 +371,8 @@ class ProjectStack:
             "groups": [_group_ref_dict(ref) for ref in self.groups],
         }
         if self.core is not None:
-            data["core"] = {"name": self.core.name, "version": self.core.version}
+            # ``core`` is no longer pinned in stack.json; the resolver defaults it.
+            pass
         if self.agents_md and self.agents_md != "off":
             data["agents_md"] = self.agents_md
         return data
@@ -389,10 +390,8 @@ class ProjectStack:
         core_data = data.get("core")
         core = None
         if isinstance(core_data, dict):
-            core = GroupRef(
-                name=str(core_data.get("name", "core")),
-                version=str(core_data.get("version", "0.1.0")),
-            )
+            # Older stacks pinned a core version; the pin is ignored now.
+            core = GroupRef(name=str(core_data.get("name", "core")))
         groups: list[GroupRef] = []
         raw_groups = data.get("groups", [])
         if not isinstance(raw_groups, list):
@@ -425,8 +424,6 @@ class ProjectStack:
 def _group_ref_dict(ref: GroupRef) -> dict[str, object]:
     """Serialize a group reference, omitting empty optional fields."""
     data: dict[str, object] = {"name": ref.name}
-    if ref.version:
-        data["version"] = ref.version
     if ref.disable:
         data["disable"] = list(ref.disable)
     return data

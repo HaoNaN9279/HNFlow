@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { rm } from 'node:fs/promises'
+import path from 'node:path'
 
 import { deliveryFlow, fakeRunner, gateFlow, makeService, memoryStore, seedWorkspace } from './helpers.js'
 
@@ -31,7 +32,6 @@ async function setup(definition, options = {}) {
   const seeded = await seedWorkspace(definition)
   const service = await makeService({
     script: options.script ?? {},
-    config: { libraryRoot: seeded.library },
     capability: options.capability,
     runner: options.runner,
   })
@@ -210,6 +210,21 @@ test('a run snapshots its content hash and model route', async () => {
     assert.equal(run.revision, null)
     assert.deepEqual(run.routes.draft, { provider: 'deepseek-account', model: 'deepseek-pro', reasoningEffort: 'high' })
     assert.deepEqual(runner.calls[0].agentOptions, { provider: 'deepseek-account', model: 'deepseek-pro', reasoningEffort: 'high' })
+  } finally {
+    await service.close()
+    await rm(seeded.root, { recursive: true, force: true })
+  }
+})
+
+test('a run keeps its own definition after the flow file disappears', async () => {
+  const { service, seeded } = await setup(gateFlow(), { script: { draft: [{ status: 'done', output: { points: ['a'] } }] } })
+  try {
+    const run = await startAndWait(service, seeded.workspace)
+    await rm(path.join(seeded.workspace, '.hnflow', 'groups', 'team', 'flows', 'demo.flow.json'), { force: true })
+    const inbox = await service.inbox()
+    const decided = await service.decide({ runId: run.runId, gateId: inbox[0].id, decision: 'approved', revision: inbox[0].revision })
+    const settled = await decided.settled
+    assert.equal(settled.status, 'succeeded')
   } finally {
     await service.close()
     await rm(seeded.root, { recursive: true, force: true })

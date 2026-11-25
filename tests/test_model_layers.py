@@ -1,4 +1,4 @@
-"""Platform model-layer catalog, resolver output, and models CLI tests."""
+﻿"""Platform model-layer catalog, resolver output, and models CLI tests."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def test_catalog_has_four_unique_layers_and_a_default() -> None:
 def test_resolve_emits_catalog_and_validates_model_layers(
     repo: Path, project: Path
 ) -> None:
-    core = repo / "capability-groups/core/0.1.0"
+    core = repo / "capability-groups/core"
     _write(
         core / "agents/model-agent.md",
         "---\nname: ModelAgent\ndescription: model\nmode: all\n"

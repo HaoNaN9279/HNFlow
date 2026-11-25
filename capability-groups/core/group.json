@@ -1,0 +1,28 @@
+{
+  "guid": "eb8a3a66c69f566799a0606b89b916cc",
+  "name": "core",
+  "description": "HNFlow 常驻能力组：全局规则、Agent、命令、技能与基础工具，并含能力组与流程的制作内容。",
+  "permissions": [
+    "fs",
+    "net",
+    "exec"
+  ],
+  "extends": [],
+  "tools": [
+    "tool:927d3ae4489f5edc92a74fcfd3acf7ee@v0.1.6",
+    "tool:79a8092f06b841a594899f346eae285b@v0.1.0",
+    "tool:b737332bb0a728e1401cc116ff5107c8@v0.1.0"
+  ],
+  "tool_permissions": {
+    "tool:927d3ae4489f5edc92a74fcfd3acf7ee@v0.1.6": [
+      "fs",
+      "net"
+    ],
+    "tool:79a8092f06b841a594899f346eae285b@v0.1.0": [
+      "fs"
+    ],
+    "tool:b737332bb0a728e1401cc116ff5107c8@v0.1.0": [
+      "fs"
+    ]
+  }
+}

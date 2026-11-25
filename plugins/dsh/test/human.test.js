@@ -18,7 +18,7 @@ async function setup(definition, options = {}) {
   const seeded = await seedWorkspace(definition)
   const service = await makeService({
     script: options.script ?? {},
-    config: { libraryRoot: seeded.library },
+    
     runner: options.runner,
     now: options.now,
     fs: options.fs,

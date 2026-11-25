@@ -2774,7 +2774,7 @@ function GroupsWindow() {
 // loader. Only React and react-dom (platform-seeded modules) are required, so no
 // build step is involved.
 //
-// Surfaces (docs/architecture.md):
+// Surfaces (ARCHITECTURE.md):
 //
 // - a left-sidebar page (`sidebar.panellist` + the keyed `main` slot) with three
 //   tabs: 流程 / 运行 / 收件箱;

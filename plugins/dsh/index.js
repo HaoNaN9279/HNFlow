@@ -26,6 +26,7 @@ import { capabilityAvailable, capabilityOf, capabilityWarnings } from './lib/lay
 import { createRoutes } from './lib/routes.js'
 import { createService } from './lib/service.js'
 import { readSkillFile } from './lib/skill.js'
+import { createMcpTools } from './lib/mcp-tools.js'
 import { createFlowTool } from './lib/tools.js'
 import { apply as applyCapability } from './capability/index.js'
 
@@ -57,7 +58,6 @@ try {
     Config = z.object({
       host: z.boolean().default(true),
       role: z.string().default('preset'),
-      libraryRoot: z.string().default(''),
       workspaceDir: z.string().default('.hnflow'),
       stateDir: z.string().default(''),
       presetAllowlist: z.array(z.string()).default(['hnflow', 'standard']),
@@ -342,11 +342,33 @@ function applyPreset(ctx, config) {
     }
   }
 
+  /**
+   * Import a harness-provided package through the Loader when one is present.
+   *
+   * The MCP gateway needs the host's MCP client SDK, which the Loader resolves
+   * and a bare Node import cannot.
+   * @param {Record<string, any>} scope - context performing the import.
+   * @param {string} specifier - package specifier.
+   * @returns {Promise<Record<string, any>>} module namespace.
+   */
+  const loadHarnessModule = async (scope, specifier) => {
+    const internal = scope.get?.('loader')?.internal
+    if (typeof internal?.import === 'function') {
+      try {
+        return await internal.import(specifier, new URL('./', import.meta.url).href, {})
+      } catch {
+        // Fall through to the plain resolver.
+      }
+    }
+    return await import(specifier)
+  }
+
   ctx.inject(['hnflow', 'tools'], (scope) => {
     try {
       scope.tools.register(createFlowTool({ service: scope.hnflow, cwdOf }))
       scope.tools.register(createAuthorTool({ service: scope.hnflow, cwdOf }))
-      void writeBreadcrumb('preset', { role: 'preset', version: PLUGIN_VERSION, phase: 'ready', tools: 2 })
+      for (const tool of createMcpTools({ ctx, cwdOf, load: loadHarnessModule })) scope.tools.register(tool)
+      void writeBreadcrumb('preset', { role: 'preset', version: PLUGIN_VERSION, phase: 'ready', tools: 4 })
     } catch (error) {
       logger?.warn?.('hnflow: cannot register the flow tools: %o', error)
       void writeBreadcrumb('preset', { role: 'preset', version: PLUGIN_VERSION, phase: 'tool-error', error: String(error?.message ?? error) })

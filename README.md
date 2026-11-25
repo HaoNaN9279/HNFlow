@@ -11,11 +11,14 @@ HNFlow 是运行在 DeepSeek Harness 上的统一插件与能力组仓库。工�
 | 内容 | 位置 |
 | --- | --- |
 | DSH 插件安装、页面、命令、工具、数据布局 | [`plugins/dsh/README.md`](plugins/dsh/README.md) |
-| 统一架构、能力组、工作流解析 | [`docs/architecture.md`](docs/architecture.md) |
-| 解析 API | [`docs/resolve-api.md`](docs/resolve-api.md) |
-| 模型层 | [`docs/model-layers.md`](docs/model-layers.md) |
-| 上下文预览 | [`docs/session-preview.md`](docs/session-preview.md) |
-| 游戏开发与图像生成能力组 | [`docs/game-dev/`](docs/game-dev/)、[`docs/image-gen/`](docs/image-gen/) |
+| 当前架构与边界 | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| 开发计划与待决策 | [`docs/plans/plan.md`](docs/plans/plan.md) |
+| 决策记录（ADR） | [`docs/decisions/`](docs/decisions/) |
+| 任务板与任务契约 | [`.tasks/`](.tasks/) |
+| 解析 API | [`docs/specs/resolve-api.md`](docs/specs/resolve-api.md) |
+| 模型层 | [`docs/specs/model-layers.md`](docs/specs/model-layers.md) |
+| 上下文预览 | [`docs/specs/session-preview.md`](docs/specs/session-preview.md) |
+| Unity 框架能力组规范 | [`docs/specs/game-dev-unity-framework.md`](docs/specs/game-dev-unity-framework.md) |
 
 ## 快速开始
 
@@ -30,6 +33,13 @@ cd plugins/dsh
 node test/run.mjs
 ```
 
+## 开发工作流
+
+core 自带一套通用开发闭环（设计 → 文档 → 任务 → 复核），默认会话人设是 `Athena`；
+设计讨论用 `Metis`，按契约开发用 `Hephaestus`，制作能力组与流程用 `Daedalus`。
+开关是 `capability-groups/core/rules/30-project-protocol.md`——删掉它就回到普通对话。
+用真人项目接入时，先按 `AGENTS.md` 的读序建立真相层。
+
 ## 目录
 
 ```text
@@ -37,7 +47,10 @@ capability-groups/     Core 与领域能力组（规则/技能/Agent/命令/工�
 tools/                 MCP 与工具包
 src/hnflow_stack/      Python 解析器与 CLI（hnflow-stack）
 plugins/dsh/           唯一的 DSH 插件 dsh-hnflow
-docs/                  架构、解析 API、模型层、预览，以及按能力组归置的开发计划
+docs/plans/            当前版本计划
+docs/decisions/        ADR
+docs/specs/            契约与规范
+.tasks/                任务板与任务契约
 tests/                 Python 测试
 ```
 

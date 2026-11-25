@@ -17,7 +17,7 @@ import { deliveryFlow, makeService, seedWorkspace } from './helpers.js'
  */
 async function setup(definition, script) {
   const seeded = await seedWorkspace(definition)
-  const service = await makeService({ script, config: { libraryRoot: seeded.library } })
+  const service = await makeService({ script, config: {} })
   return { service, seeded }
 }
 

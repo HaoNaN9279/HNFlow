@@ -1,0 +1,22 @@
+{
+  "guid": "4a7f6c3d2b1e8f90a5c6d7e8f9012345",
+  "name": "code-intel",
+  "description": "代码检索与外部参考：codegraph 本地代码图谱与 grep.app 公开代码搜索。",
+  "permissions": [
+    "fs",
+    "net"
+  ],
+  "extends": [],
+  "tools": [
+    "tool:c1d2411db9e55d04aec18e9933599e36@v1.0.0",
+    "tool:b906f036f7fb5ef0a858ffea70a735f3@v1.0.0"
+  ],
+  "tool_permissions": {
+    "tool:c1d2411db9e55d04aec18e9933599e36@v1.0.0": [
+      "fs"
+    ],
+    "tool:b906f036f7fb5ef0a858ffea70a735f3@v1.0.0": [
+      "net"
+    ]
+  }
+}

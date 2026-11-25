@@ -89,7 +89,7 @@ def activate(project_root: Path, ref: GroupRef, repo: Path | None = None) -> Pro
         raise GroupAlreadyActiveError(f"group '{ref.name}' is already active")
     repo_root = repo or _repo_for(project_root)
     group = load_group(repo_root, ref.name, ref.version or None, project=project_root)
-    stack.groups.append(GroupRef(name=group.name, version=group.version))
+    stack.groups.append(GroupRef(name=group.name))
     write_stack(project_root, stack)
     return stack
 
@@ -204,8 +204,8 @@ def resolve_order(
             group.disabled_rules = list(ref.disable)
         ordered.append(group)
 
-    if stack.core is not None:
-        add(stack.core.name, stack.core.version)
+    core_ref = stack.core or default_core()
+    add(core_ref.name, None)
     for ref in stack.groups:
         if ref.name == "core":
             continue
@@ -243,17 +243,13 @@ def write_lock(
         "schema_version": 2,
         "repository": str(repo.resolve()),
         "resolved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "core": None,
         "groups": [],
     }
-    if stack.core is not None:
-        core = next((g for g in resolved_groups if g.name == stack.core.name), None)
-        if core is not None:
-            data["core"] = _group_lock(core)
+    core_name = (stack.core or default_core()).name
     data["groups"] = [
         _group_lock(group)
         for group in resolved_groups
-        if stack.core is None or group.name != stack.core.name
+        if group.name != core_name
     ]
     if fingerprint:
         data["fingerprint"] = fingerprint

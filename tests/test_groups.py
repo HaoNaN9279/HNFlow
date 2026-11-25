@@ -1,4 +1,4 @@
-"""Tests for the capability-group inventory behind the workspace window."""
+﻿"""Tests for the capability-group inventory behind the workspace window."""
 
 from __future__ import annotations
 
@@ -31,7 +31,8 @@ def test_lists_inactive_groups_with_their_activation_state(repo: Path, project: 
     assert groups["base"]["active"] is False, "an unlisted group must still be listed, as inactive"
     assert groups["core"]["source"] == "repo"
     assert groups["core"]["description"] == "core"
-    assert document["stack"]["core"]["name"] == "core"
+    assert "core" not in document["stack"]
+    assert [group["name"] for group in document["stack"]["groups"]] == ["data"]
     assert active_names(project) == ["data"]
 
 
@@ -59,7 +60,7 @@ def test_inventories_every_content_kind(repo: Path, project: Path) -> None:
 
 
 def test_rule_policy_fields_come_from_frontmatter(repo: Path, project: Path) -> None:
-    path = repo / "capability-groups/domain/data/1.0.0/rules/data.md"
+    path = repo / "capability-groups/domain/data/rules/data.md"
     path.write_text(
         "---\nname: data\ndescription: data rules\nscope: paths\npaths: ['Assets/**']\n"
         "on_demand: true\npriority: 40\n---\n\n# data\n",

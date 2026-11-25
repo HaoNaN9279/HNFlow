@@ -15,7 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from hnflow_stack.frontmatter import frontmatter_text, parse_frontmatter
-from hnflow_stack.loader import _version_key, discover_groups, project_groups_dir
+from hnflow_stack.loader import discover_groups, project_groups_dir
 from hnflow_stack.model import CONTENT_DIRS, GroupMeta, ProjectStack, read_json
 from hnflow_stack.project import read_stack
 
@@ -33,10 +33,9 @@ def groups_document(repo: Path, project: Path) -> dict[str, object]:
     stack = read_stack(project)
     active = {ref.name: ref for ref in stack.groups} if stack is not None else {}
     loaded = _active_paths(active)
-    wanted = _wanted_versions(active)
     core_name = stack.core.name if stack is not None and stack.core is not None else "core"
     groups = []
-    for group in _visible_groups(repo, project, wanted):
+    for group in _visible_groups(repo, project):
         parts = group.name.split("/")
         ancestors = ["/".join(parts[:index]) for index in range(1, len(parts))]
         fixed = group.name == core_name or group.name.startswith(f"{core_name}/")
@@ -76,22 +75,9 @@ def _active_paths(active: dict[str, object]) -> set[str]:
     return paths
 
 
-def _wanted_versions(active: dict[str, object]) -> dict[str, str]:
-    """Version requested per path, including versions inherited by ancestors."""
-    wanted: dict[str, str] = {}
-    for name, ref in active.items():
-        version = str(getattr(ref, "version", "") or "")
-        parts = name.split("/")
-        for index in range(1, len(parts) + 1):
-            path = "/".join(parts[:index])
-            wanted.setdefault(path, version)
-    return wanted
 
-
-def _visible_groups(
-    repo: Path, project: Path, wanted_versions: dict[str, str]
-) -> list[GroupMeta]:
-    """One entry per path: project shadows repo, explicit version wins, else newest.
+def _visible_groups(repo: Path, project: Path) -> list[GroupMeta]:
+    """One entry per path: a project-local root shadows the repository tree.
 
     A project-local root shadows the whole repository tree of the same name, so
     repository levels below that root are not offered either: loading them would
@@ -112,19 +98,12 @@ def _visible_groups(
         if current is None:
             best[group.name] = (group, source)
             continue
-        current_group, current_source = current
+        current_group, current_source = current  # noqa: F841 - version tie-break removed
         if source == "project" and current_source != "project":
             best[group.name] = (group, source)
             continue
         if source != current_source:
             continue
-        wanted = wanted_versions.get(group.name, "")
-        if wanted:
-            if group.version == wanted and current_group.version != wanted:
-                best[group.name] = (group, source)
-            continue
-        if _version_key(group.version) > _version_key(current_group.version):
-            best[group.name] = (group, source)
     return [group for group, _source_name in best.values()]
 
 

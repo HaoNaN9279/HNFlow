@@ -1,4 +1,4 @@
-"""Capability group and tool package loaders."""
+﻿"""Capability group and tool package loaders."""
 
 from __future__ import annotations
 
@@ -89,10 +89,11 @@ def load_group(
     name. Further segments descend into child group directories, each marked by
     its own ``group.json``.
 
-    A child group inherits the root version: its ``group.json`` may omit
-    ``version``, and a declared version must equal the root version. When
-    *version* is omitted for a repository group, the highest semver root is
-    chosen.
+    Content groups no longer carry a version: the group root is the directory
+    itself. Repositories that still use per-version directories
+    (``<base>/<version>/group.json``) keep loading, so old branches and old
+    documentation paths do not break; a requested *version* is then used only
+    to pick such a legacy directory.
     """
     parts = split_group_path(name)
     root_name = parts[0]
@@ -108,12 +109,14 @@ def load_group(
 
 
 def _select_version(base: Path, name: str, version: str | None) -> Path:
-    """Pick the requested version directory, or the newest one."""
+    """Pick the group root: the directory itself, or a legacy version dir."""
+    if (base / "group.json").is_file():
+        return base
     if version:
         root = base / version
         if not (root / "group.json").is_file():
             raise GroupNotFoundError(
-                f"capability group '{name}' version '{version}' not found"
+                f"capability group '{name}' has no directory '{version}'"
             )
         return root
     versions = sorted(
@@ -121,7 +124,7 @@ def _select_version(base: Path, name: str, version: str | None) -> Path:
         key=lambda path: _version_key(path.name),
     )
     if not versions:
-        raise GroupNotFoundError(f"capability group '{name}' has no versions")
+        raise GroupNotFoundError(f"capability group '{name}' not found")
     return versions[-1]
 
 
@@ -142,35 +145,15 @@ def _load_tree(
             raise GroupNotFoundError(f"capability group '{path_name}' not found")
         data = read_json(config)
         required = ("guid", "name", "description")
-        if index == 0 and not project:
-            required = ("guid", "name", "version", "description")
         missing = [key for key in required if key not in data]
         if missing:
             raise HNFlowError(f"{config} missing fields: {', '.join(missing)}")
         if str(data["name"]) != segment:
             raise HNFlowError(f"{config} name must match the directory")
 
-        declared = str(data.get("version", ""))
-        if index == 0:
-            if project:
-                if version and declared != version:
-                    raise GroupNotFoundError(
-                        f"capability group '{path_name}' version '{version}' not found"
-                    )
-                root_version = declared
-            else:
-                if declared != current.name:
-                    raise HNFlowError(f"{config} name/version must match the directory")
-                root_version = declared
-        else:
-            if declared and declared != root_version:
-                raise HNFlowError(
-                    f"{config} version must match the root version '{root_version}'"
-                )
-            if version and version != root_version:
-                raise GroupNotFoundError(
-                    f"capability group '{path_name}' version '{version}' not found"
-                )
+        # ADR-0005: group versions are gone. An old `version` field on a
+        # group.json is ignored so a half-migrated tree still loads.
+        root_version = ""
 
         meta = _group_meta(
             data,
@@ -232,13 +215,19 @@ def _discover_repo_groups(repo: Path) -> list[GroupMeta]:
         return []
     entries: list[tuple[str, Path]] = []
     core_base = base / _CORE_GROUP
-    if core_base.is_dir():
+    if (core_base / "group.json").is_file():
+        entries.append((_CORE_GROUP, core_base))
+    elif core_base.is_dir():
         entries.extend(
             (_CORE_GROUP, config.parent)
             for config in sorted(core_base.glob("*/group.json"))
         )
     domain_base = base / _DOMAIN_DIR
     if domain_base.is_dir():
+        entries.extend(
+            (config.parent.name, config.parent)
+            for config in sorted(domain_base.glob("*/group.json"))
+        )
         entries.extend(
             (config.parent.parent.name, config.parent)
             for config in sorted(domain_base.glob("*/*/group.json"))

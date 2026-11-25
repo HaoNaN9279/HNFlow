@@ -124,8 +124,8 @@ test('the preset row registers the tools, skill and prompt section', async () =>
   const ctx = fakeContext()
   apply(ctx, { role: 'core' })
   apply(ctx, { role: 'preset' })
-  await waitFor(() => ctx.registered.tools.length === 2 && ctx.registered.skills.length === 3)
-  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['hnflow', 'hnflow_author'])
+  await waitFor(() => ctx.registered.tools.length === 4 && ctx.registered.skills.length === 3)
+  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['hnflow', 'hnflow_author', 'mcp_tools', 'mcp_call'])
   // The `hnflow` command is global (core row); the capability row adds its own
   // two management commands inside the preset.
   assert.deepEqual(ctx.registered.commands.map((command) => command.name), ['hnflow', 'capability-agent', 'capability-layer'])

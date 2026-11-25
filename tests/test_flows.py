@@ -11,8 +11,8 @@ from hnflow_stack.project import activate, init_stack, read_stack, resolve_order
 from hnflow_stack.resolve import resolve_project
 
 
-def _write_flow(root: Path, group: str, version: str, flow_id: str, **extra: object) -> Path:
-    path = root / "capability-groups/domain" / group / version / "flows" / f"{flow_id}.flow.json"
+def _write_flow(root: Path, group: str, flow_id: str, **extra: object) -> Path:
+    path = root / "capability-groups/domain" / group / "flows" / f"{flow_id}.flow.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {
         "schemaVersion": 2,
@@ -32,9 +32,9 @@ def _write_flow(root: Path, group: str, version: str, flow_id: str, **extra: obj
 
 
 def test_dependency_flows_are_visible_to_dependents(repo: Path, project: Path) -> None:
-    _write_flow(repo, "base", "1.0.0", "base-check")
-    _write_flow(repo, "data", "1.0.0", "data-report")
-    init_stack(project, GroupRef("core", "0.1.0"))
+    _write_flow(repo, "base", "base-check")
+    _write_flow(repo, "data", "data-report")
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("data", ""), repo)
 
     plan = resolve_project(repo, project)
@@ -45,8 +45,8 @@ def test_dependency_flows_are_visible_to_dependents(repo: Path, project: Path) -
 
 
 def test_flow_is_part_of_preview(repo: Path, project: Path) -> None:
-    _write_flow(repo, "base", "1.0.0", "base-check")
-    init_stack(project, GroupRef("core", "0.1.0"))
+    _write_flow(repo, "base", "base-check")
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("data", ""), repo)
 
     view = build_session(repo, project)
@@ -56,11 +56,11 @@ def test_flow_is_part_of_preview(repo: Path, project: Path) -> None:
 
 
 def test_invalid_flow_is_a_warning(repo: Path, project: Path) -> None:
-    path = _write_flow(repo, "base", "1.0.0", "broken")
+    path = _write_flow(repo, "base", "broken")
     data = json.loads(path.read_text(encoding="utf-8"))
     data["schemaVersion"] = 1
     path.write_text(json.dumps(data), encoding="utf-8")
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("data", ""), repo)
 
     plan = resolve_project(repo, project)
@@ -70,8 +70,8 @@ def test_invalid_flow_is_a_warning(repo: Path, project: Path) -> None:
 
 
 def test_lock_records_flows(repo: Path, project: Path) -> None:
-    _write_flow(repo, "data", "1.0.0", "data-report")
-    init_stack(project, GroupRef("core", "0.1.0"))
+    _write_flow(repo, "data", "data-report")
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("data", ""), repo)
     stack = read_stack(project)
     assert stack is not None
@@ -83,12 +83,12 @@ def test_lock_records_flows(repo: Path, project: Path) -> None:
     assert data["flows"] == ["flows/data-report.flow.json"]
 
 
-def test_resolve_order_supports_pinned_dependency(repo: Path, project: Path) -> None:
-    group_path = repo / "capability-groups/domain/data/1.0.0/group.json"
+def test_extends_reference_by_group_name(repo: Path, project: Path) -> None:
+    group_path = repo / "capability-groups/domain/data/group.json"
     data = json.loads(group_path.read_text(encoding="utf-8"))
-    data["extends"] = ["base@1.0.0"]
+    data["extends"] = ["base"]
     group_path.write_text(json.dumps(data), encoding="utf-8")
-    init_stack(project, GroupRef("core", "0.1.0"))
+    init_stack(project, GroupRef("core"))
     activate(project, GroupRef("data", ""), repo)
     stack = read_stack(project)
     assert stack is not None
@@ -96,4 +96,4 @@ def test_resolve_order_supports_pinned_dependency(repo: Path, project: Path) -> 
     order = resolve_order(repo, stack)
 
     assert [group.name for group in order] == ["core", "base", "data"]
-    assert order[1].version == "1.0.0"
+    assert order[1].version == ""

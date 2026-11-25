@@ -184,11 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     init = sub.add_parser("init", help="create .hnflow/stack.json")
-    init.add_argument("--core", default="", help="core group as name@version")
+    init.add_argument("--core", default="", help="core group name (default: core)")
 
     info = sub.add_parser("info", help="show capability group details")
     info.add_argument("group")
-    info.add_argument("--group-version", default="")
+    info.add_argument("--group-version", default="", help="ignored; kept for older scripts")
 
     groups_parser = sub.add_parser(
         "groups", help="list every capability group with its activation state"
@@ -203,7 +203,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     activate_parser = sub.add_parser("activate", help="activate capability groups")
-    activate_parser.add_argument("groups", nargs="+", metavar="group[@version]")
+    activate_parser.add_argument("groups", nargs="+", metavar="group")
 
     deactivate_parser = sub.add_parser("deactivate", help="deactivate capability groups")
     deactivate_parser.add_argument("groups", nargs="+")
@@ -405,7 +405,7 @@ def _remember_repository(repo: Path, core: GroupRef | None = None) -> None:
         config["schema_version"] = 1
         config["repository"] = str(repo.resolve())
         if core is not None:
-            config["core"] = {"name": core.name, "version": core.version}
+            config["core"] = {"name": core.name}
         write_global_config(config)
     except OSError as exc:
         print(

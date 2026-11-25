@@ -33,7 +33,7 @@ async function setup(definition, options = {}) {
     runner: options.runner,
     questions: options.questions,
     now: options.now,
-    config: { libraryRoot: seeded.library, ...(options.config ?? {}) },
+    config: { ...(options.config ?? {}) },
   })
   return { service, seeded }
 }
@@ -201,7 +201,7 @@ test('the pass starts a run from .hnflow/triggers.json once per minute', async (
   const stateDir = path.join(seeded.root, 'state')
   const service = await makeService({
     script: { draft: [{ status: 'done', output: { points: ['a'] } }] },
-    config: { libraryRoot: seeded.library, stateDir },
+    config: { stateDir },
   })
   try {
     await mkdir(path.join(seeded.workspace, '.hnflow'), { recursive: true })

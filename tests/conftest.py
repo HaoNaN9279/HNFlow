@@ -35,11 +35,10 @@ def repo(tmp_path: Path) -> Path:
     """Build a minimal HNFlow repository fixture."""
     root = tmp_path / "repo"
     _write_json(
-        root / "capability-groups/core/0.1.0/group.json",
+        root / "capability-groups/core/group.json",
         {
             "guid": "a" * 32,
             "name": "core",
-            "version": "0.1.0",
             "description": "core",
             "permissions": ["fs"],
             "extends": [],
@@ -47,24 +46,23 @@ def repo(tmp_path: Path) -> Path:
         },
     )
     _write(
-        root / "capability-groups/core/0.1.0/rules/00-global.md",
+        root / "capability-groups/core/rules/00-global.md",
         "---\nname: global\ndescription: global rules\n---\n\n# global\n",
     )
     _write(
-        root / "capability-groups/core/0.1.0/agents/helper.md",
+        root / "capability-groups/core/agents/helper.md",
         "---\nname: Helper\ndescription: helper agent\nmode: subagent\n---\n\n# Helper\n",
     )
     _write(
-        root / "capability-groups/core/0.1.0/skills/core-skill/SKILL.md",
+        root / "capability-groups/core/skills/core-skill/SKILL.md",
         "---\nname: core-skill\ndescription: core skill\n---\n\n# Core skill\n",
     )
 
     _write_json(
-        root / "capability-groups/domain/data/1.0.0/group.json",
+        root / "capability-groups/domain/data/group.json",
         {
             "guid": "c" * 32,
             "name": "data",
-            "version": "1.0.0",
             "description": "data group",
             "permissions": ["fs"],
             "extends": ["base"],
@@ -72,16 +70,15 @@ def repo(tmp_path: Path) -> Path:
         },
     )
     _write(
-        root / "capability-groups/domain/data/1.0.0/rules/data.md",
+        root / "capability-groups/domain/data/rules/data.md",
         "---\nname: data\ndescription: data rules\n---\n\n# data\n",
     )
 
     _write_json(
-        root / "capability-groups/domain/base/1.0.0/group.json",
+        root / "capability-groups/domain/base/group.json",
         {
             "guid": "e" * 32,
             "name": "base",
-            "version": "1.0.0",
             "description": "base group",
             "permissions": ["fs"],
             "extends": [],
@@ -89,7 +86,7 @@ def repo(tmp_path: Path) -> Path:
         },
     )
     _write(
-        root / "capability-groups/domain/base/1.0.0/rules/base.md",
+        root / "capability-groups/domain/base/rules/base.md",
         "---\nname: base\ndescription: base rules\n---\n\n# base\n",
     )
 

@@ -35,7 +35,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 ## 工作流属于能力组
 
-- 组根流程：`capability-groups/<layer>/<name>/<version>/flows/<id>.flow.json`
+- 组根流程：`capability-groups/<layer>/<name>/flows/<id>.flow.json`
 - 对外的键：`<group>/<id>`；子组为 `<group>/<child>/<id>`
 - 组内层级：组根下与内容目录同级、含 `group.json` 的普通目录即子组，可继续嵌套；子组的规则/技能/Agent/命令/流程与祖先组一起加载
 - 项目内新建：`hnflow_author create` 写 `<workspace>/.hnflow/groups/<group>/flows/<id>.flow.json`
@@ -44,7 +44,23 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 没有独立资产库，没有 `list_library` / `add_ref` / `pin` / `publish` / `rollback` /
 `promote` / `import`，也没有独立的 revision 文件。`.hnflow/lock.json` 只记录能力组解析闭包，
 不参与运行；每次运行会在 run 记录里冻结定义、内容哈希与模型路由。修改流程就是修改能力组
-文件；是否共享由版本与仓库决定。
+文件；是否共享只由仓库与组目录决定。
+
+## 通用项目开发工作流
+
+core 自带一套与具体项目无关的开发闭环，任何工作区都能直接用：
+
+| 人设 | 用途 |
+| --- | --- |
+| `Athena`（默认） | 小型与一次性任务，直接动手 |
+| `Metis` | 设计顾问：用提问打磨方案、指出错误与不足、落盘 `docs/` 与 ADR |
+| `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核 |
+| `Daedalus` | 能力组与流程的唯一制作者 |
+
+工作流本身是 `capability-groups/core/rules/30-project-protocol.md`（**删掉该文件即关闭**），细则在
+`capability-groups/core/references/project-truth.md`，操作手册是技能 `design-review` 与
+`task-loop`。项目侧的真相层是 `AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、
+`docs/decisions/`、`docs/specs/` 与 `.tasks/`。
 
 ## 工具
 
@@ -56,6 +72,10 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 `hnflow_author`：
 
 `schema` · `validate` · `create` · `draft` · `delete` · `rename`
+
+`mcp_tools` / `mcp_call`：按需使用能力组声明的 MCP server。服务器**不挂载**，每次调用
+临时连接、用完关闭，所以工具表里只有这两个入口，而不是每个 server 的每个工具。
+先 `mcp_tools` 看名字，再 `mcp_call({server, tool, arguments})`。
 
 Agent 不能裁决门禁或替人交付；也没有发布/回滚动作。
 
@@ -73,14 +93,14 @@ Agent 不能裁决门禁或替人交付；也没有发布/回滚动作。
 <repo>/capability-groups/.../<child>/group.json
 <repo>/capability-groups/.../flows/<id>.flow.json
 <workspace>/.hnflow/stack.json                 显式激活的能力组路径
-<workspace>/.hnflow/groups/<name>/             项目本地能力组（无版本目录，可含子组目录）
+<workspace>/.hnflow/groups/<name>/             项目本地能力组（可含子组目录）
 <workspace>/.hnflow/groups/<name>/flows/       项目本地工作流
 <workspace>/.hnflow/triggers.json              触发器（由人维护）
 $DSH_HOME/hnflow/runs                          运行状态（storage 不可用时的降级文件）
 ```
 
-激活子组时只写该子组路径，例如 `{"name": "game-dev/unity/framework", "version": "0.1.0"}`；
-祖先 `game-dev` 与 `game-dev/unity` 在解析时自动加载，不写入 `stack.json`。子组声明的版本必须等于根版本。
+激活子组时只写该子组路径，例如 `{"name": "game-dev/unity/framework"}`；
+祖先 `game-dev` 与 `game-dev/unity` 在解析时自动加载，不写入 `stack.json`。
 
 ## 页面
 
@@ -102,5 +122,5 @@ Python 解析器测试：
 python -m pytest tests -q
 ```
 
-详细架构见 [`docs/architecture.md`](../../docs/architecture.md)，解析契约见
-[`docs/resolve-api.md`](../../docs/resolve-api.md)。
+详细架构见 [`ARCHITECTURE.md`](../../ARCHITECTURE.md)，解析契约见
+[`docs/specs/resolve-api.md`](../../docs/specs/resolve-api.md)。
