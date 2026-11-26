@@ -52,10 +52,10 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 
 | 人设 | 用途 |
 | --- | --- |
-| `Athena`（默认） | 小型与一次性任务，直接动手 |
-| `Metis` | 设计顾问：用提问打磨方案、指出错误与不足、落盘 `docs/` 与决策台账 |
+| `Athena`（默认） | 小型与一次性任务，直接动手；识别到中大型任务只提醒并询问，不自行切换人设 |
+| `Metis` | 设计顾问：持续提问直到需求清楚，落盘 `docs/` 与决策台账 |
 | `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核 |
-| `Daedalus` | 能力组与流程的唯一制作者 |
+| `Daedalus` | 能力组与流程的唯一制作者：先问清需求、整体方案经用户同意后再制作 |
 
 工作流本身是 `capability-groups/core/rules/project-protocol.md`（**删掉该文件即关闭**），细则在
 `capability-groups/core/references/project-truth.md`，操作手册是技能 `design-review` 与

@@ -10,8 +10,8 @@ model: strong
 
 ## 步骤
 
-1. **采集**（`flow-authoring`，references/intake.md）：补齐关键信息，最多 3 轮；其余标“假设”。
-2. **拆分**（`flow-authoring`，references/boundary.md）：先给出边界表，明确哪些进流程、哪些进能力组、哪些留项目文件。
+1. **采集**（`flow-authoring`，references/intake.md）：补齐关键信息，不设轮数上限；不清楚的不擅自决定，不用假设填空。
+2. **拆分与方案**（`flow-authoring`，references/boundary.md）：先给出边界表、能力组清单与流程清单；整体方案经用户明确同意后再进入第 3 步。
 3. **写定义**（`flow-authoring`，references/author.md）：
    - 从三套骨架里选一套（线性+门禁收尾 / gate 三分支汇合 / request+verify+judge）。
    - 每个节点写清 `instruction`、`input`、`output`；边写 `when`，必要时写 `accepts`、`onFail`。

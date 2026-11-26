@@ -12,7 +12,7 @@ license: MIT
 
 | 阶段 | 产出 | 参考 |
 | --- | --- | --- |
-| 采集需求 | 需求摘要 + 假设清单 + 待确认 | `references/intake.md` |
+| 采集需求 | 需求摘要 + 用户授权选择 + 待确认 | `references/intake.md` |
 | 拆分边界 | 边界表 + 流程清单 + 能力组清单 | `references/boundary.md` |
 | 写定义 | 可校验的 `*.flow.json` | `references/author.md` |
 | 配能力组 | 领域组目录与内容分工 | `references/capability.md` |
@@ -59,6 +59,8 @@ hnflow_author validate { "definition": ... }                # 宿主权威
 两条不一致时以宿主为准（离线不知道 preset allowlist 与本机模型层）。按错误码逐条修，不凭感觉交付。
 
 ## 5. 落地动作序列
+
+先按 `references/boundary.md` 出整体方案（边界表 + 能力组清单 + 流程清单），用户明确同意后再执行下表；方案有变动先回到方案确认。
 
 | 目标 | 动作 |
 | --- | --- |
