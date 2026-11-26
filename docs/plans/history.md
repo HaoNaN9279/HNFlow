@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0016 | code-intel 收敛 | 删 code-intel 与 codegraph；grep.app MCP 与技能进 core；删 git-master/agents | 84509bf | HaoNaN 2026-11-26 |
 | T0015 | 人设边界与澄清流程收紧 | Athena 只提醒不切换；Metis/Daedalus 不设提问上限；Metis 授权才落盘；Daedalus 方案确认后制作；design-review 补落盘判据 | ba53702 | HaoNaN 2026-11-26 |
 | T0014 | 工作流 v2：簿记按风险分级 | 三档任务、台账、plan 只在里程碑升版、删任务板；协议不再绑死本仓库 | dd84754 | HaoNaN 2026-11-26 |
 | T0013 | 评审卡与验收字段 | 三类交付统一附卡；契约增 `reviewed_by`/`reviewed_at`；四条机械前置 | 7de02d2 | HaoNaN 2026-11-25 |
