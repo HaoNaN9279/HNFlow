@@ -11,7 +11,8 @@
   "tools": [
     "tool:927d3ae4489f5edc92a74fcfd3acf7ee@v0.1.6",
     "tool:79a8092f06b841a594899f346eae285b@v0.1.0",
-    "tool:b737332bb0a728e1401cc116ff5107c8@v0.1.0"
+    "tool:b737332bb0a728e1401cc116ff5107c8@v0.1.0",
+    "tool:b906f036f7fb5ef0a858ffea70a735f3@v1.0.0"
   ],
   "tool_permissions": {
     "tool:927d3ae4489f5edc92a74fcfd3acf7ee@v0.1.6": [
@@ -23,6 +24,9 @@
     ],
     "tool:b737332bb0a728e1401cc116ff5107c8@v0.1.0": [
       "fs"
+    ],
+    "tool:b906f036f7fb5ef0a858ffea70a735f3@v1.0.0": [
+      "net"
     ]
   }
 }

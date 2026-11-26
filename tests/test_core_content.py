@@ -15,6 +15,7 @@ AUTHORING_SKILLS = {
     "design-review",
     "flow-authoring",
     "git-master",
+    "grep-app",
     "group-authoring",
     "markitdown",
     "task-loop",
@@ -42,6 +43,7 @@ def test_core_ships_the_authoring_content() -> None:
     assert (group.root / "references/project-truth.md").is_file()
     assert (group.root / "skills/design-review/SKILL.md").is_file()
     assert (group.root / "skills/task-loop/SKILL.md").is_file()
+    assert (group.root / "skills/grep-app/SKILL.md").is_file()
     assert not (group.root / "rules/group-authoring.md").exists()
     assert not (group.root / "rules/hnflow-forge.md").exists()
     assert (group.root / "commands/group-new.md").is_file()

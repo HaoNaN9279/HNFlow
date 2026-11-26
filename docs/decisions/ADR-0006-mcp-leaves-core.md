@@ -1,6 +1,6 @@
 # ADR-0006 MCP 移出 core，砍掉与宿主重叠的两个 server
 
-- 状态：已采纳
+- 状态：已采纳（core 不声明 MCP 一条由 ADR-0013 部分取代）
 - 日期：2026-11-25
 - 决策者：HaoNaN
 - 影响范围：`capability-groups/core/`、`capability-groups/domain/`、`plugins/dsh/`（L2 薄网关）
