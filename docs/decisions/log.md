@@ -19,6 +19,7 @@
 | ADR-0011 | 2026-11-26 | 簿记按风险分级 | 任务三档、决策台账、plan 只在里程碑升版、删任务板 |
 | ADR-0012 | 2026-11-26 | Agent 的提问、确认与切换边界 | 切换由人；澄清不设上限；授权才落盘；先方案后制作 |
 | ADR-0013 | 2026-11-26 | code-intel 收敛 | 删 codegraph 与 code-intel；grep.app 与技能进 core |
+| ADR-0014 | 2026-11-26 | 项目登记表 | 仓库根 gitignored 的 `projects.local.json`；激活时 upsert；只读 CLI 反查 |
 
 ## 台账
 

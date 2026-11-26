@@ -42,6 +42,12 @@ from hnflow_stack.project import (
     write_lock,
     write_stack,
 )
+from hnflow_stack.projects import (
+    projects_document,
+    record_project,
+    registry_path,
+    render_projects,
+)
 from hnflow_stack.preview import (
     DEFAULT_RULES_BYTES,
     DEFAULT_TEXT_BYTES,
@@ -203,6 +209,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="project root containing .hnflow (default: cwd)",
     )
 
+    projects_parser = sub.add_parser(
+        "projects", help="list projects that activated HNFlow"
+    )
+    projects_parser.add_argument("--json", action="store_true", help="write JSON")
+
     activate_parser = sub.add_parser("activate", help="activate capability groups")
     activate_parser.add_argument("groups", nargs="+", metavar="group")
 
@@ -310,6 +321,8 @@ def _dispatch(args: argparse.Namespace, repo: Path) -> int:
         return _info(repo, project, args.group, args.group_version)
     if args.command == "groups":
         return _groups(repo, project, bool(getattr(args, "json", False)))
+    if args.command == "projects":
+        return _projects(repo, bool(getattr(args, "json", False)))
     if args.command == "activate":
         return _activate(repo, project, args.groups)
     if args.command == "deactivate":
@@ -372,6 +385,15 @@ def _groups(repo: Path, project: Path, as_json: bool) -> int:
     return 0
 
 
+def _projects(repo: Path, as_json: bool) -> int:
+    document = projects_document(repo)
+    if as_json:
+        _write_json(document)
+    else:
+        print(render_projects(document))
+    return 0
+
+
 def _status(project: Path) -> int:
     stack = read_stack(project)
     if stack is None:
@@ -401,11 +423,20 @@ def _init(repo: Path, project: Path, core_value: str) -> int:
     core = parse_ref(core_value) if core_value else default_core()
     stack = init_stack(project, core)
     _remember_repository(repo, core)
+    _record_registry(repo, project)
     path = stack_path(project)
     print(f"created {path}")
     if stack.groups:
         print(f"existing groups: {len(stack.groups)}")
     return 0
+
+
+def _record_registry(repo: Path, project: Path) -> None:
+    """Upsert the project registry; a write failure must not abort activation."""
+    try:
+        record_project(repo, project)
+    except (HNFlowError, OSError) as exc:
+        print(f"warning: cannot update {registry_path(repo)}: {exc}", file=sys.stderr)
 
 
 def _remember_repository(repo: Path, core: GroupRef | None = None) -> None:
@@ -473,6 +504,7 @@ def _activate(repo: Path, project: Path, values: list[str]) -> int:
         for item in missing:
             print(f"  warning: missing tool {item}", file=sys.stderr)
         print(f"  stack: {stack_path(project)} ({len(stack.groups)} groups)")
+    _record_registry(repo, project)
     return 0
 
 

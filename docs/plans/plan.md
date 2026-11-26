@@ -1,13 +1,13 @@
 # HNFlow 开发计划
 
-- revision：17
+- revision：18
 - 更新：2026-11-26
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2 与 Agent 控制点已落地（ADR-0011、ADR-0012）；core 收敛到 8 个技能，code-intel 组退场（ADR-0013）。
-- 进行中：M12 核心技能与 MCP 收敛（T0016）。
+- 工作流 v2、Agent 控制点与 code-intel 收敛已落地（ADR-0011、ADR-0012、ADR-0013）。
+- 进行中：M13 项目登记表（T0017）。
 - 下一步候选：M6 常驻 super agent 设计（未启动）；M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 3630B、技能索引 493 字（§3）。
@@ -32,10 +32,12 @@
 - M9 评审卡（T0013）
 - M10 工作流 v2（T0014，ADR-0011）
 - M11 人设边界与澄清流程（T0015，ADR-0012）
+- M12 核心技能与 MCP 收敛（T0016，ADR-0013）
 
 进行中：
 
-- M12 核心技能与 MCP 收敛（T0016）：删 code-intel 与 codegraph，grep.app 与技能进 core，删 git-master/agents（ADR-0013）。
+- M13 项目登记表（T0017）：仓库根 `projects.local.json`（gitignored）记录激活过的项目；DSH 与
+  `hnflow-stack init` / `activate` 自动 upsert；新增 `hnflow-stack projects` 反查（ADR-0014）。
 
 未启动：
 
@@ -64,3 +66,4 @@
 | 15 | 2026-11-26 | 工作流 v2（ADR-0011）：三档任务、决策台账、删任务板、读序缩短；已完成里程碑压成一行，变更记录交 git |
 | 16 | 2026-11-26 | 人设与制作边界（ADR-0012）：Athena 只提醒不切换、Metis/Daedalus 不设提问上限、Daedalus 方案确认后制作、落盘判据细化；T0014 并入 history |
 | 17 | 2026-11-26 | code-intel 收敛（ADR-0013）：删 codegraph 与 code-intel，grep.app 与技能进 core；删 git-master/agents；T0015 并入 history |
+| 18 | 2026-11-26 | 项目登记表（ADR-0014）：仓库根 gitignored `projects.local.json`，激活时 upsert；新增 `hnflow-stack projects`；AGENTS 加查询规则 |

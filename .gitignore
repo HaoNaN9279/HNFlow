@@ -9,6 +9,7 @@ plugins/dsh/dist/
 # Local runtime state, test harnesses and logs
 .hnflow/tmp/
 .hnflow/lock.json
+/projects.local.json
 .vibestack/
 logs/
 log/

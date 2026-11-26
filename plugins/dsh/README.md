@@ -30,8 +30,23 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 | 模型层 | 平台层 `fast` / `standard` / `strong` / `vision`，项目与全局绑定由 Python Core 读取；HNFlow 模式下接管输入框右下角的模型位 |
 | 上下文预览 | 输入框左下角 `▤` 按钮，与 Agent 选择器、`⚙` 能力组开关同排；查看本次会话实际注入的人设、规则、技能、命令、Agent、MCP 与工作流 |
 | 工作区 | 切到 HNFlow 时立刻按当前工作区初始化 `.hnflow/stack.json` 并解析一次，预览与模型层不必等首轮对话 |
+| 项目登记 | 激活成功后把项目路径写到仓库根 `projects.local.json`（不提交）；`hnflow-stack projects` 反查 |
 | 运行 | 左栏流程/运行/收件箱，人工门禁与交付在收件箱 |
 | 会话标签 | 会话标签行里的 `HNFlow` 标签，列出当前会话的 HNFlow 运行；只有当前显示的会话处于 HNFlow 模式时这个标签才出现 |
+
+## 项目登记表
+
+HNFlow 在会话激活或 `hnflow-stack init` / `activate` 成功后，把项目绝对路径、名称、仓库路径
+与首末激活时间写入仓库根 `projects.local.json`；该文件在 `.gitignore` 中，不随仓库分发。写入
+失败只告警，不阻断激活。
+
+```sh
+hnflow-stack projects           # 按最后激活时间倒序列出
+hnflow-stack projects --json    # 给脚本/Agent；附 exists 与 has_stack
+```
+
+它是本机索引，不是激活状态的真相：路径可能已移动，条目不会自动删除。改能力组或架构前用它
+定位项目，再逐个读目标项目的 `.hnflow/stack.json`。
 
 ## 工作流属于能力组
 

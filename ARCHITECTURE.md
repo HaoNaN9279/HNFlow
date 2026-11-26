@@ -166,7 +166,8 @@ DSH 宿主名：`capability-<slug(group-path)>-<name>`。
 
 `preset-hnflow` 同时承担能力组注入职责：解析 → 规则消息 → skills
 provider → commands → agents 投影 → MCP → 模型层应用。客户端同一 bundle 注册页面、
-上下文预览、Agent 选择器与模型层选择。
+上下文预览、Agent 选择器与模型层选择。激活成功（计划可用）后，插件把
+`plan.project` 与 `plan.repository` 写入仓库根 `projects.local.json`（gitignored）；写失败只告警。
 
 preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本），因为预设没有继承。任一子条目
 解析失败时 registry 把该 preset 标成 `broken`，而新建会话的模式列表只列出健康 preset：HNFlow
@@ -187,7 +188,7 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 
 ## 8. 边界
 
-- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口。
+- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
 - **能力组拥有**：可复用知识、规则、人设、命令、技能、工具引用与工作流。
 - **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`。
   `tmp` 是开发过程的草稿区，可随时整目录删除，删除不影响任何验收结论（ADR-0008）——凡是
@@ -211,5 +212,6 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 | `docs/specs/resolve-api.md` | 解析输出契约与 CLI 参数 |
 | `docs/specs/model-layers.md` | 模型层与路由配置 |
 | `docs/specs/session-preview.md` | 上下文预览与注入顺序 |
+| `docs/specs/projects-registry.md` | 项目登记表格式、写入时机与 `projects` 命令 |
 | `docs/specs/game-dev-unity-framework.md` | `game-dev/unity/framework` 层级、边界与每层知识规范 |
 | `plugins/dsh/README.md` | 插件使用手册 |

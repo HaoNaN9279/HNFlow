@@ -14,6 +14,21 @@
 
 读到的事实互相矛盾时，先问人，不擅自改文档去对齐代码。
 
+## 项目登记表
+
+`projects.local.json`（仓库根，已 gitignore）记录激活过 HNFlow 的项目，格式与写入规则见
+[`docs/specs/projects-registry.md`](docs/specs/projects-registry.md)。它是机器本地索引，不是
+激活状态的真相。
+
+- **什么时候查**：改 `capability-groups/`、`ARCHITECTURE.md` 或会影响项目 `.hnflow` 的配置与
+  契约前，先跑 `hnflow-stack projects --json`；普通编码、文档和单项目任务不必读。
+- **怎么用**：按 `last_seen` 从新到旧逐个检查；`exists=false` 只标为失联，不据此删条目；对仍
+  存在的项目读其 `.hnflow/stack.json` 和本地覆盖，再决定改什么。
+- **不要**：手改登记表、把登记表当激活状态、把 `last_seen` 当项目仍在使用的证明、因写入失败
+  阻断激活。
+- 写入由 DSH 会话激活与 `hnflow-stack init` / `activate` 自动完成；只读命令是
+  `hnflow-stack projects`。
+
 ## 修改约定
 
 - 插件是单包 ESM，测试在 `plugins/dsh/test/`，入口 `node test/run.mjs`；Python 测试 `python -m pytest tests -q`（Windows 沙箱下用仓根的 `pytest-sandbox.py`，它把临时目录权限修正为可写）。
@@ -61,7 +76,7 @@ updated: 2026-11-26
 - ADR 只增不改：推翻旧决策时新开一份，旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `plan.md` 的「待决策」，不写 ADR。
 - 能力组规范文档命名 `docs/specs/<组名>-<主题>.md`；同目录互链用相对路径，跨目录用仓库相对路径，指向的必须是现存文件。
 - 组内容（规则/技能/流程/工具）住在 `capability-groups/` 与 `tools/`，`docs/` 只放计划、决策与规范，不复制组内容。
-- 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`。
+- 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`、项目登记表 `docs/specs/projects-registry.md`。
 
 ## 文档地图
 
@@ -71,6 +86,6 @@ updated: 2026-11-26
 | `docs/plans/plan.md` | 当前版本计划与待决策 |
 | `docs/plans/history.md` | 已完成任务一行一条 |
 | `docs/decisions/log.md` | ADR 索引与决策台账 |
-| `docs/specs/` | 解析契约、模型层、上下文预览、Unity 框架规范 |
+| `docs/specs/` | 解析契约、模型层、上下文预览、Unity 框架规范、项目登记表 |
 | `.tasks/` | 进行中的任务契约 |
 | `plugins/dsh/README.md` | 使用手册 |

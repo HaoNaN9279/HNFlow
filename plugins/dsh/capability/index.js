@@ -41,7 +41,8 @@ import { normalizeMcpEntries, syncMcpServers } from './lib/mcp.js'
 import { createModelsRoute } from './lib/models-route.js'
 import { planUsable, unusablePlanReason } from './lib/plan.js'
 import { PlanCache } from './lib/plans.js'
-import { resolvePlan as resolveProjectPlan } from './lib/resolve.js'
+import { recordProject } from './lib/projects.js'
+import { repoFor, resolvePlan as resolveProjectPlan } from './lib/resolve.js'
 import { createGroupsRoutes } from './lib/groups-route.js'
 import { createInventoryRoutes } from './lib/inventory-route.js'
 import { createPrepareRoute } from './lib/prepare-route.js'
@@ -822,6 +823,36 @@ export function apply(ctx, rawConfig, deps = {}) {
     }
   }
 
+  /** Sessions whose activation has already been written to the project registry. */
+  const recordedSessions = new WeakSet()
+
+  /**
+   * Upsert the project behind one session, at most once per session.
+   *
+   * The registry is a reverse lookup for maintainers, so a failed write only
+   * warns: activation, rules, skills and commands must still come up.
+   * @param {object} session - session handle.
+   * @param {Record<string, unknown>} plan - usable resolve plan.
+   * @param {string} cwd - session working directory.
+   * @returns {Promise<void>} resolves after the attempt.
+   */
+  const recordActivation = async (session, plan, cwd) => {
+    if (session === null || typeof session !== 'object' || recordedSessions.has(session)) return
+    const projectDir =
+      typeof plan.project === 'string' && plan.project.length > 0 ? plan.project : cwd
+    const repo =
+      typeof plan.repository === 'string' && plan.repository.length > 0
+        ? plan.repository
+        : repoFor(projectDir)
+    if (typeof repo !== 'string' || repo.length === 0) return
+    recordedSessions.add(session)
+    try {
+      await recordProject({ repo, projectDir })
+    } catch (error) {
+      warn('capability: cannot record the project: %o', error)
+    }
+  }
+
   /**
    * Resolve the mode's work for one agent step.
    * @param {object} agent - agent handle.
@@ -838,6 +869,9 @@ export function apply(ctx, rawConfig, deps = {}) {
     logWarnings(result.warnings)
     const plan = result.plan
     if (!planUsable(plan)) return null
+    if (agent?.session !== null && typeof agent?.session === 'object') {
+      await recordActivation(agent.session, plan, cwd)
+    }
     syncCommands(plan)
     try {
       await syncMcp(plan, agent)
@@ -855,7 +889,8 @@ export function apply(ctx, rawConfig, deps = {}) {
   const priming = new WeakSet()
 
   /**
-   * Resolve the plan and register commands when the preset is bound.
+   * Resolve the plan, record the project and register commands when the preset
+   * is bound.
    *
    * This deliberately writes nothing to the session: a surface event appended
    * before the harness's first `system/message` violates the stored session
@@ -865,7 +900,7 @@ export function apply(ctx, rawConfig, deps = {}) {
    * @returns {Promise<void>} resolves after the attempt.
    */
   const prime = (session, sessionId) => {
-    if (!config.agents || session === undefined || session === null) return Promise.resolve()
+    if (session === undefined || session === null) return Promise.resolve()
     if (priming.has(session)) return Promise.resolve()
     priming.add(session)
     return (async () => {
@@ -888,7 +923,8 @@ export function apply(ctx, rawConfig, deps = {}) {
         logWarnings(result.warnings)
         const plan = result.plan
         if (!planUsable(plan)) return
-        syncCommands(plan)
+        await recordActivation(session, plan, cwd)
+        if (config.agents) syncCommands(plan)
       } catch (error) {
         warn('capability: cannot prime the preset: %o', error)
       } finally {
@@ -931,15 +967,14 @@ export function apply(ctx, rawConfig, deps = {}) {
 
   ctx.on('agent-preset/selected', onPresetSelected)
   ctx.on('session/event', (session, event) => {
-    if (!config.agents || event?.type !== 'agent-preset/selected') return undefined
+    if (event?.type !== 'agent-preset/selected') return undefined
     if (event.data?.agentPreset !== PRESET_ID) return undefined
     return prime(session, session?.id)
   })
   ctx.on('agent/created', (payload) => {
-    if (!config.agents) return undefined
     const session = sessionFrom(payload?.agent)
     if (session === null) return undefined
-    void prime(session)
+    void prime(session, session?.id)
     return undefined
   })
 
