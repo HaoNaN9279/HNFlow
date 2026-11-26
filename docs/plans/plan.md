@@ -1,13 +1,13 @@
 # HNFlow 开发计划
 
-- revision：18
+- revision：19
 - 更新：2026-11-26
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点与 code-intel 收敛已落地（ADR-0011、ADR-0012、ADR-0013）。
-- 进行中：M13 项目登记表（T0017）。
+- 工作流 v2、Agent 控制点、code-intel 收敛与项目登记表已落地（ADR-0011 至 ADR-0014）。
+- 进行中：无。
 - 下一步候选：M6 常驻 super agent 设计（未启动）；M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 3630B、技能索引 493 字（§3）。
@@ -33,11 +33,11 @@
 - M10 工作流 v2（T0014，ADR-0011）
 - M11 人设边界与澄清流程（T0015，ADR-0012）
 - M12 核心技能与 MCP 收敛（T0016，ADR-0013）
+- M13 项目登记表（T0017，ADR-0014）
 
 进行中：
 
-- M13 项目登记表（T0017）：仓库根 `projects.local.json`（gitignored）记录激活过的项目；DSH 与
-  `hnflow-stack init` / `activate` 自动 upsert；新增 `hnflow-stack projects` 反查（ADR-0014）。
+- （无）
 
 未启动：
 
@@ -67,3 +67,4 @@
 | 16 | 2026-11-26 | 人设与制作边界（ADR-0012）：Athena 只提醒不切换、Metis/Daedalus 不设提问上限、Daedalus 方案确认后制作、落盘判据细化；T0014 并入 history |
 | 17 | 2026-11-26 | code-intel 收敛（ADR-0013）：删 codegraph 与 code-intel，grep.app 与技能进 core；删 git-master/agents；T0015 并入 history |
 | 18 | 2026-11-26 | 项目登记表（ADR-0014）：仓库根 gitignored `projects.local.json`，激活时 upsert；新增 `hnflow-stack projects`；AGENTS 加查询规则 |
+| 19 | 2026-11-26 | T0017 验收归档：项目登记表与 `hnflow-stack projects` 落地，M13 完成；T0017 并入 history |
