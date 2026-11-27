@@ -201,6 +201,7 @@ test("the bundle registers the resident task tab and its pane", () => {
   const names = entryNames(entries);
   assert.ok(names.includes("sidebar.right.pane.tab:resident.tasks"), "the resident pane is missing");
   assert.ok(names.includes("sidebar.right.pane.tab.title:resident.tasks"), "the resident pane title is missing");
+  assert.ok(names.includes("settings.section:resident"), "the resident settings page is missing");
 });
 
 test("the bundle registers the capability surface in the composer", () => {
@@ -257,6 +258,22 @@ test("the bundle exposes pure layout helpers", () => {
     ["waiting", "worker s-2", "未读", "待批", "worker needs an approval"],
   );
   assert.equal(exports.internals.residentWorkerId({ worker: { sessionId: "s-3" } }), "s-3");
+  assert.deepEqual(
+    exports.internals.residentSettingsSummary({
+      memoryDirEffective: "C:\\memory",
+      residentDir: "C:\\resident",
+      memoryDirSource: "settings",
+      envOverride: false,
+    }),
+    [
+      { label: "生效记忆目录", value: "C:\\memory（设置页）" },
+      { label: "常驻目录（只读）", value: "C:\\resident" },
+    ],
+  );
+  assert.match(
+    exports.internals.residentSettingsSummary({ memoryDirEffective: "D:\\env", envOverride: true })[0].value,
+    /环境变量/u,
+  );
 });
 
 test("the client injects every service the two halves read", () => {

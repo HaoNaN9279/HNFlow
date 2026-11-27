@@ -13,6 +13,7 @@
  *   wake?: (input: {task: Record<string, any>, text: string, sessionId?: string}) => Promise<boolean | {woke?: boolean, reason?: string}> | boolean | {woke?: boolean, reason?: string},
  *   dispatch?: Record<string, any>,
  *   memory?: Record<string, any>,
+ *   settings?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -23,12 +24,36 @@ export function createResidentService(options) {
   const wake = options.wake
   const dispatcher = options.dispatch
   const memory = options.memory
+  const settings = options.settings
   /** @type {Promise<void> | null} */
   let opening = null
 
   return {
     /** The memory surface, when the P2 row is wired. */
     memory,
+    /** The persisted user choices, when the settings row is wired. */
+    settings,
+    /**
+     * Read the settings page document.
+     * @returns {Promise<Record<string, any>>} view.
+     */
+    async readSettings() {
+      if (settings === undefined || settings === null) {
+        throw Object.assign(new Error('the resident settings seam is not wired'), { code: 'settings-unavailable' })
+      }
+      return settings.current()
+    },
+    /**
+     * Persist and apply settings changes.
+     * @param {Record<string, any>} patch - memoryDir/allowInRepo.
+     * @returns {Promise<Record<string, any>>} view.
+     */
+    async saveSettings(patch) {
+      if (settings === undefined || settings === null) {
+        throw Object.assign(new Error('the resident settings seam is not wired'), { code: 'settings-unavailable' })
+      }
+      return settings.save(patch)
+    },
     /**
      * Open the ledger and recover workers left running by a previous process.
      * @returns {Promise<void>} resolves once readable.

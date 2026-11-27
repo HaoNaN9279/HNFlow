@@ -28,13 +28,14 @@ import { createService } from './lib/service.js'
 import { readSkillFile } from './lib/skill.js'
 import { createMcpTools } from './lib/mcp-tools.js'
 import { createFlowTool } from './lib/tools.js'
-import { memoryRoot, residentRoot } from './lib/resident/config.js'
+import { residentRoot } from './lib/resident/config.js'
 import { createResidentCapabilityTool } from './lib/resident/capability-tool.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
 import { createResidentMemory } from './lib/resident/memory.js'
 import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
+import { createResidentSettings } from './lib/resident/settings.js'
 import { createResidentStore } from './lib/resident/store.js'
 import { createResidentTool } from './lib/resident/tool.js'
 import { RESIDENT_PROMPT } from './lib/resident/prompt.js'
@@ -226,7 +227,13 @@ export function applyPass(ctx, config) {
 export function applyResident(ctx, config) {
   const logger = ctx.logger
   const store = createResidentStore({ root: residentRoot(config), logger })
-  const memory = createResidentMemory({ root: memoryRoot(config), logger })
+  const settings = createResidentSettings({
+    root: residentRoot(config),
+    fallbackMemoryDir: config.memoryDir,
+    logger,
+  })
+  const memory = createResidentMemory({ root: settings.memoryDir(), logger })
+  settings.attach(memory)
   /**
    * Import the harness message factory through the Loader when possible.
    * @returns {Promise<Function>} `createUserMessage`.
@@ -257,7 +264,7 @@ export function applyResident(ctx, config) {
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, memory, logger })
+  const service = createResidentService({ store, wake, dispatch, memory, settings, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')

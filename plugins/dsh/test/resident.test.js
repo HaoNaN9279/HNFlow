@@ -184,7 +184,7 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
   const routes = createResidentRoutes({ service })
   assert.deepEqual(
     routes.map((entry) => entry.path),
-    [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply],
+    [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply, RESIDENT_ROUTES.config],
   )
   for (const entry of routes) {
     assert.equal(entry.requestBody, 'buffered')
@@ -438,7 +438,7 @@ test('dispatch reports readable errors for a missing seam and an invalid task', 
   )
 })
 
-test('the resident row provides ctx.resident and registers its three routes', async (t) => {
+test('the resident row provides ctx.resident and registers its four routes', async (t) => {
   const { root } = await temporaryRoot(t)
   /** @type {Record<string, any>} */
   const services = {}
@@ -460,10 +460,15 @@ test('the resident row provides ctx.resident and registers its three routes', as
   }
   apply(ctx, { role: 'resident', residentDir: root })
   assert.notEqual(services.resident, undefined)
-  assert.deepEqual(routes.map((entry) => entry.path), [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply])
+  assert.deepEqual(routes.map((entry) => entry.path), [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply, RESIDENT_ROUTES.config])
   assert.equal(effects.length, 1)
   await services.resident.open()
   const created = await services.resident.createTask({ title: 'plugin row' })
   assert.equal(created.id, 'RT-0001')
+  assert.equal(services.resident.memory.rootPath(), path.join(root, 'memory'))
+  const next = path.join(root, 'other-memory')
+  const saved = await services.resident.saveSettings({ memoryDir: next })
+  assert.equal(saved.memoryDirEffective, next)
+  assert.equal(services.resident.memory.rootPath(), next)
   for (const dispose of effects) await dispose()
 })

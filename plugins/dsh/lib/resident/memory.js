@@ -56,7 +56,7 @@ const SEEDS = Object.freeze({
  * @returns {Record<string, any>} memory API.
  */
 export function createResidentMemory(options) {
-  const root = path.resolve(options.root)
+  let root = path.resolve(options.root)
   const now = options.now ?? (() => new Date().toISOString())
   const logger = options.logger ?? {}
   const maxReadBytes = RESIDENT_DEFAULTS.memoryReadBytes
@@ -431,7 +431,28 @@ export function createResidentMemory(options) {
     }
   }
 
-  return { root, open, listFiles, rebuildIndex, search, read, summary, summarySync }
+  /**
+   * Move the memory tree and re-seed it. Existing files stay where they are;
+   * the settings page never migrates a tree behind the human's back.
+   * @param {string} next - absolute directory.
+   * @returns {Promise<void>} resolves once the new tree is ready.
+   */
+  const setRoot = async (next) => {
+    root = path.resolve(next)
+    await open()
+  }
+
+  return {
+    rootPath: () => root,
+    setRoot,
+    open,
+    listFiles,
+    rebuildIndex,
+    search,
+    read,
+    summary,
+    summarySync,
+  }
 }
 
 /**

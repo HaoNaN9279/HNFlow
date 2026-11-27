@@ -3696,9 +3696,147 @@ function createHnflowModule(require) {
     /** Resident ledger routes. */
     const RESIDENT_TASKS_PATH = "/api/resident/tasks";
     const RESIDENT_REPLY_PATH = "/api/resident/reply";
+    const RESIDENT_CONFIG_PATH = "/api/resident/config";
 
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
+
+    /**
+     * Read the resident settings document.
+     * @returns {Promise<Record<string, any>>} config payload.
+     */
+    async function readResidentConfig() {
+      const response = await fetch(RESIDENT_CONFIG_PATH, { credentials: "same-origin", cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.ok === false) {
+        throw new Error(payload.message ?? payload.code ?? `HTTP ${response.status}`);
+      }
+      return payload.config;
+    }
+
+    /**
+     * Write the resident settings document.
+     * @param {{memoryDir: string, allowInRepo: boolean}} patch - changes.
+     * @returns {Promise<Record<string, any>>} config payload.
+     */
+    async function writeResidentConfig(patch) {
+      const response = await fetch(RESIDENT_CONFIG_PATH, {
+        method: "PUT",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.ok === false) {
+        throw new Error(payload.message ?? payload.code ?? `HTTP ${response.status}`);
+      }
+      return payload.config;
+    }
+
+    /**
+     * Display rows for the resident settings page.
+     * @param {Record<string, any>} config - settings payload.
+     * @returns {{label: string, value: string}[]} rows.
+     */
+    function residentSettingsSummary(config) {
+      const value = config ?? {};
+      const source = value.envOverride === true
+        ? "环境变量 DSH_RESIDENT_MEMORY_DIR 优先"
+        : (value.memoryDirSource === "settings" ? "设置页" : "默认");
+      return [
+        { label: "生效记忆目录", value: `${value.memoryDirEffective ?? "unknown"}（${source}）` },
+        { label: "常驻目录（只读）", value: value.residentDir ?? "unknown" }
+      ];
+    }
+
+    /**
+     * Settings page for the resident: memory location and repository opt-in.
+     * @returns {unknown} React element.
+     */
+    function ResidentSettings() {
+      const [config, setConfig] = react.useState(null);
+      const [memoryDir, setMemoryDir] = react.useState("");
+      const [allowInRepo, setAllowInRepo] = react.useState(false);
+      const [busy, setBusy] = react.useState(false);
+      const [message, setMessage] = react.useState("");
+
+      /**
+       * Load the current settings.
+       * @returns {Promise<void>} resolves once rendered.
+       */
+      const load = async () => {
+        try {
+          const next = await readResidentConfig();
+          setConfig(next);
+          setMemoryDir(typeof next.memoryDir === "string" ? next.memoryDir : "");
+          setAllowInRepo(next.allowInRepo === true);
+          setMessage("");
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+        }
+      };
+
+      react.useEffect(() => { void load(); }, []);
+
+      /**
+       * Save the draft and show the effective result.
+       * @returns {Promise<void>} resolves once saved.
+       */
+      const save = async () => {
+        setBusy(true);
+        try {
+          const next = await writeResidentConfig({ memoryDir, allowInRepo });
+          setConfig(next);
+          setMemoryDir(typeof next.memoryDir === "string" ? next.memoryDir : "");
+          setMessage(next.envOverride === true ? "已保存；环境变量仍覆盖生效目录" : "已保存");
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      if (config === null) {
+        return h("div", { className: "hnflow-resident-settings" }, [
+          h("h3", { key: "title" }, "常驻 Agent"),
+          h("p", { key: "message" }, message.length > 0 ? message : "读取设置…")
+        ]);
+      }
+
+      return h("div", { className: "hnflow-resident-settings" }, [
+        h("h3", { key: "title" }, "常驻 Agent"),
+        h("p", { key: "hint" }, "记忆目录留空则用默认位置。切换后新记忆写入新目录，旧文件不迁移。"),
+        h("label", { key: "path", style: { display: "block", marginTop: "8px" } }, [
+          h("span", { key: "label" }, "记忆目录（绝对路径）"),
+          h("input", {
+            key: "input",
+            type: "text",
+            value: memoryDir,
+            placeholder: config.memoryDirEffective ?? "",
+            onChange: (event) => setMemoryDir(event.target.value),
+            style: { width: "100%", marginTop: "4px" }
+          })
+        ]),
+        h("label", { key: "repo", style: { display: "flex", gap: "6px", marginTop: "8px", alignItems: "center" } }, [
+          h("input", {
+            key: "check",
+            type: "checkbox",
+            checked: allowInRepo,
+            onChange: (event) => setAllowInRepo(event.target.checked)
+          }),
+          h("span", { key: "text" }, "允许把记忆放在代码仓库内")
+        ]),
+        ...residentSettingsSummary(config).map((row) => h("p", {
+          key: row.label,
+          style: { margin: "4px 0", fontSize: "12px", opacity: 0.8 }
+        }, `${row.label}：${row.value}`)),
+        h("div", { key: "actions", style: { marginTop: "8px" } }, [
+          h("button", { key: "save", type: "button", disabled: busy, onClick: () => { void save(); } }, busy ? "保存中…" : "保存"),
+          h("span", { key: "message", style: { marginLeft: "8px" } }, message)
+        ])
+      ]);
+    }
 
     /**
      * Render the resident task ledger as cards.
@@ -4068,13 +4206,31 @@ function createHnflowModule(require) {
         // this profile has no right sidebar; the page still shows the inbox
       }
 
+      // The settings section is independent of the right sidebar: a profile can
+      // expose settings without the task tab, and vice versa.
+      try {
+        ctx.slots.inject("settings.section", () =>
+          ctx.slots.register(
+            {
+              name: "settings.section",
+              id: "resident",
+              order: 45,
+              label: () => "常驻 Agent"
+            },
+            ResidentSettings
+          )
+        );
+      } catch {
+        // profiles without a settings page still keep the task tab
+      }
+
       registerSlot(ctx, "shell.overlay", (slots) => slots.register({ name: "shell.overlay", id: NOTICE_ID }, Notifier));
     }
 
     exports.apply = apply;
     exports.inject = inject;
     /** Pure helpers, exported for the contract tests. */
-    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, runLabel };
+    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, runLabel };
     return module.exports;
 }
 

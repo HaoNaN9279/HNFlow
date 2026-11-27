@@ -11,6 +11,7 @@ export const RESIDENT_ROUTES = Object.freeze({
   tasks: '/api/resident/tasks',
   task: '/api/resident/task',
   reply: '/api/resident/reply',
+  config: '/api/resident/config',
 })
 
 /**
@@ -71,7 +72,24 @@ export function createResidentRoutes(options) {
     },
   }
 
-  return [tasksRoute, taskRoute, replyRoute]
+  const configRoute = {
+    path: RESIDENT_ROUTES.config,
+    methods: ['GET', 'PUT'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        if (request.method === 'GET') return json({ ok: true, config: await service.readSettings() })
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        return json({ ok: true, config: await service.saveSettings(body) })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  return [tasksRoute, taskRoute, replyRoute, configRoute]
 }
 
 /**
@@ -120,7 +138,16 @@ function json(value, status = 200) {
  */
 function failure(error) {
   const code = /** @type {any} */ (error)?.code
-  const badRequest = typeof code === 'string' && ['invalid-json', 'field-required', 'status-invalid', 'brief-too-long'].includes(code)
+  const badRequest = typeof code === 'string' && [
+    'invalid-json',
+    'field-required',
+    'status-invalid',
+    'brief-too-long',
+    'settings-invalid',
+    'memory-dir-invalid',
+    'memory-dir-not-writable',
+    'repo-opt-in-required',
+  ].includes(code)
   const status = badRequest ? 400 : typeof code === 'string' && code.endsWith('-missing') ? 404 : 500
   return json(
     {
