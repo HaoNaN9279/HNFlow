@@ -29,6 +29,7 @@ import { readSkillFile } from './lib/skill.js'
 import { createMcpTools } from './lib/mcp-tools.js'
 import { createFlowTool } from './lib/tools.js'
 import { residentRoot } from './lib/resident/config.js'
+import { createResidentDispatch } from './lib/resident/dispatch.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
 import { createResidentStore } from './lib/resident/store.js'
@@ -212,7 +213,8 @@ export function applyPass(ctx, config) {
  *
  * It is deliberately independent of `hnflow-core`: disabling this row removes
  * the resident surface while HNFlow keeps working, and nothing here imports the
- * orchestrator. P0 only records tasks and replies; dispatch arrives later.
+ * orchestrator. It records tasks, replies, dispatches workers and settles them
+ * through the subagent seam.
  * @param {Record<string, any>} ctx - Cordis plugin context.
  * @param {ReturnType<typeof resolveConfig>} config - resolved config.
  * @returns {Record<string, any>} the resident service.
@@ -244,7 +246,13 @@ export function applyResident(ctx, config) {
     return presets.presetForSession(agent.session) === 'resident'
   }
   const wake = createResidentWake({ agents: () => ctx.get?.('agents'), isWakeTarget, loadUserMessage, logger })
-  const service = createResidentService({ store, wake, logger })
+  const dispatch = createResidentDispatch({
+    subagents: () => ctx.get?.('subagents'),
+    store,
+    wake,
+    logger,
+  })
+  const service = createResidentService({ store, wake, dispatch, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')

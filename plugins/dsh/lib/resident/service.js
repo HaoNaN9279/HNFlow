@@ -11,6 +11,7 @@
  * @param {{
  *   store: Record<string, any>,
  *   wake?: (input: {task: Record<string, any>, text: string, sessionId?: string}) => Promise<boolean | {woke?: boolean, reason?: string}> | boolean | {woke?: boolean, reason?: string},
+ *   dispatch?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -19,21 +20,25 @@ export function createResidentService(options) {
   const store = options.store
   const logger = options.logger ?? {}
   const wake = options.wake
+  const dispatcher = options.dispatch
 
   return {
     /**
-     * Open the ledger.
+     * Open the ledger and recover workers left running by a previous process.
      * @returns {Promise<void>} resolves once readable.
      */
-    open() {
-      return store.open()
+    async open() {
+      await store.open()
+      await dispatcher?.recover?.()
     },
 
     /**
-     * Release resources; the file store keeps nothing open.
+     * Dispose live workers; the file store keeps nothing open.
      * @returns {Promise<void>} resolves always.
      */
-    async close() {},
+    async close() {
+      await dispatcher?.close?.()
+    },
 
     /**
      * Every task, newest activity first.
@@ -88,6 +93,31 @@ export function createResidentService(options) {
      */
     markRead(id) {
       return store.markRead(id)
+    },
+
+    /**
+     * Start one worker for a queued task.
+     * @param {string} id - task id.
+     * @param {{parent?: unknown, sessionId?: string, cwd?: string}} input - resident context.
+     * @returns {Promise<Record<string, any>>} running task.
+     */
+    dispatch(id, input) {
+      if (dispatcher === undefined) {
+        throw Object.assign(new Error('the resident dispatch seam is not wired'), { code: 'dispatch-unavailable' })
+      }
+      return dispatcher.dispatch(id, input)
+    },
+
+    /**
+     * Cancel a task and release its worker.
+     * @param {string} id - task id.
+     * @returns {Promise<Record<string, any>>} cancelled task.
+     */
+    cancel(id) {
+      if (dispatcher === undefined) {
+        throw Object.assign(new Error('the resident dispatch seam is not wired'), { code: 'dispatch-unavailable' })
+      }
+      return dispatcher.cancel(id)
     },
 
     /**

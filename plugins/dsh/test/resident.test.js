@@ -12,6 +12,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply } from '../index.js'
+import { createResidentDispatch } from '../lib/resident/dispatch.js'
 import { createResidentRoutes, RESIDENT_ROUTES } from '../lib/resident/routes.js'
 import { createResidentService } from '../lib/resident/service.js'
 import { createResidentStore, parseLedger } from '../lib/resident/store.js'
@@ -281,6 +282,160 @@ test('a reply passes the resident session to the wake seam and exposes its reaso
   assert.equal(result.wakeReason, null)
   assert.equal(wakes[0].sessionId, 'resident-1')
   assert.equal(wakes[0].task.id, created.id)
+})
+
+/**
+ * Wait until a condition holds.
+ * @param {() => boolean | Promise<boolean>} check - condition.
+ * @returns {Promise<void>} resolves when true.
+ */
+async function waitFor(check) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  assert.fail('condition did not settle')
+}
+
+/**
+ * Build a dispatch seam with controllable activations.
+ * @param {import('node:test').TestContext} t - test context.
+ * @param {{timeoutMs?: number}} [options] - timeout.
+ * @returns {Promise<{store: any, service: any, wakes: any[], acts: any[], dispatch: any}>} wiring.
+ */
+async function dispatchHarness(t, options = {}) {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const wakes = []
+  const acts = []
+  const wake = async (input) => {
+    wakes.push(input)
+    return true
+  }
+  const dispatch = createResidentDispatch({
+    subagents: () => ({
+      async startActivation(spec) {
+        assert.equal(spec.request, undefined, 'activation spec is flat')
+        assert.equal(spec.delivery, 'caller')
+        assert.equal(spec.maxDepth, 1)
+        assert.equal(spec.agentPreset, 'hnflow')
+        assert.notEqual(spec.parent, undefined)
+        assert.equal(spec.prompt[0].type, 'text')
+        /** @type {(value: any) => void} */
+        let resolve
+        const result = new Promise((settle) => { resolve = settle })
+        const record = {
+          childId: `s-${acts.length + 1}`,
+          result,
+          disposed: false,
+          resolve,
+          async dispose() { record.disposed = true },
+        }
+        acts.push(record)
+        return record
+      },
+    }),
+    store,
+    wake,
+    timeoutMs: options.timeoutMs ?? 5_000,
+  })
+  const service = createResidentService({ store, wake, dispatch })
+  t.after(async () => { await dispatch.close() })
+  return { store, service, wakes, acts, dispatch }
+}
+
+test('dispatch runs a worker, settles success silently and wakes on failure', async (t) => {
+  const { store, service, wakes, acts } = await dispatchHarness(t)
+  const success = await service.createTask({ title: 'ok', brief: 'do it', cwd: '/w' })
+  const running = await service.dispatch(success.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  assert.equal(running.status, 'running')
+  assert.equal(running.worker.sessionId, 's-1')
+  assert.equal(acts[0].childId, 's-1')
+  acts[0].resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'one\ntwo' }] })
+  await waitFor(async () => (await store.getTask(success.id)).status === 'done')
+  assert.equal(wakes.length, 0, 'a successful worker must stay silent')
+
+  const failure = await service.createTask({ title: 'bad', brief: 'fail', cwd: '/w' })
+  await service.dispatch(failure.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  acts[1].resolve({ stopReason: 'error', output: [] })
+  await waitFor(async () => (await store.getTask(failure.id)).status === 'failed')
+  assert.equal(wakes.length, 1)
+  assert.equal(wakes[0].sessionId, 's-res')
+  assert.match(wakes[0].text, /failed/u)
+})
+
+test('dispatch caps concurrency and cancel frees the slot', async (t) => {
+  const { store, service, acts } = await dispatchHarness(t)
+  const tasks = []
+  for (let index = 0; index < 4; index += 1) {
+    tasks.push(await service.createTask({ title: `t${index}`, brief: 'work', cwd: '/w' }))
+  }
+  for (let index = 0; index < 3; index += 1) {
+    await service.dispatch(tasks[index].id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  }
+  await assert.rejects(
+    service.dispatch(tasks[3].id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    (error) => error.code === 'too-many-running',
+  )
+  await service.cancel(tasks[0].id)
+  assert.equal((await store.getTask(tasks[0].id)).status, 'cancelled')
+  assert.equal(acts[0].disposed, true)
+  await assert.rejects(
+    async () => service.cancel(tasks[0].id),
+    (error) => error.code === 'task-not-cancellable',
+  )
+  await service.dispatch(tasks[3].id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  assert.equal((await store.getTask(tasks[3].id)).status, 'running')
+})
+
+test('a worker that never settles times out and wakes the resident', async (t) => {
+  const { store, service, wakes } = await dispatchHarness(t, { timeoutMs: 10 })
+  const task = await service.createTask({ title: 'slow', brief: 'wait', cwd: '/w' })
+  await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  await waitFor(async () => (await store.getTask(task.id)).status === 'blocked')
+  assert.equal(wakes.length, 1)
+  assert.match(wakes[0].text, /timed out/u)
+})
+
+test('open marks a worker left running by a previous process as interrupted', async (t) => {
+  const { store, service } = await dispatchHarness(t)
+  const task = await service.createTask({ title: 'stale', brief: 'x', cwd: '/w' })
+  await store.updateTask(task.id, { status: 'running', worker: { sessionId: 's-9' } })
+  await service.open()
+  const recovered = await store.getTask(task.id)
+  assert.equal(recovered.status, 'blocked')
+  assert.equal(recovered.unread, true)
+  assert.equal(recovered.events.at(-1).kind, 'interrupted')
+})
+
+test('dispatch reports a missing host subagent service and keeps the task queued', async (t) => {
+  const { root } = await temporaryRoot(t)
+  const store = createResidentStore({ root })
+  await store.open()
+  const dispatch = createResidentDispatch({ subagents: () => ({}), store })
+  const service = createResidentService({ store, dispatch })
+  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: '/w' })
+  await assert.rejects(
+    async () => service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    (error) => error.code === 'subagents-unavailable',
+  )
+  assert.equal((await store.getTask(task.id)).status, 'queued')
+})
+
+test('dispatch reports readable errors for a missing seam and an invalid task', async (t) => {
+  const { service, store } = await dispatchHarness(t)
+  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: '/w' })
+  const bare = createResidentService({ store })
+  await assert.rejects(
+    async () => bare.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    (error) => error.code === 'dispatch-unavailable',
+  )
+  await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  await assert.rejects(
+    async () => service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    (error) => error.code === 'task-not-dispatchable',
+  )
 })
 
 test('the resident row provides ctx.resident and registers its three routes', async (t) => {

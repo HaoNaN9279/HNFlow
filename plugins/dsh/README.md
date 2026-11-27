@@ -47,6 +47,8 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 `preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具和基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
 
+`resident_task dispatch` 把 queued/blocked 任务派给一个工作会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。派发用 `delivery: 'caller'`：成功完成只写账本，不打断常驻会话；失败、超时与非完成停止原因标记卡片未读并唤醒常驻会话。`cancel` 停掉 worker 并释放并发位；审批仍由人在 worker 会话里回答。
+
 ## 项目登记表
 
 HNFlow 在会话激活或 `hnflow-stack init` / `activate` 成功后，把项目绝对路径、名称、仓库路径

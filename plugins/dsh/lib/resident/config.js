@@ -19,6 +19,8 @@ export const RESIDENT_DEFAULTS = Object.freeze({
   reportMaxLines: 5,
   /** One wake per task per debounce window. */
   debounceMs: 60_000,
+  /** A worker that never settles is reported instead of occupying a slot forever. */
+  dispatchTimeoutMs: 30 * 60_000,
   /** Ledger events retained per task. */
   maxEvents: 50,
 })

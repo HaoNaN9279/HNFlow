@@ -2,15 +2,15 @@
  * The `resident_task` tool: the resident agent's only write surface on its task
  * ledger.
  *
- * It creates and updates RT records and appends events. It never dispatches a
- * worker, answers an approval, or decides a gate — those are P1/UI or human
- * actions. The UI reads the same ledger through `/api/resident/tasks`.
+ * It creates and updates RT records, appends events and dispatches/cancels the
+ * working session. It never answers an approval or decides a gate — those stay
+ * with the human. The UI reads the same ledger through `/api/resident/tasks`.
  */
 
 import { defineTool } from '../tool-schema.js'
 
 /** Actions the tool accepts. */
-export const RESIDENT_ACTIONS = Object.freeze(['list', 'get', 'create', 'update', 'event', 'mark_read'])
+export const RESIDENT_ACTIONS = Object.freeze(['list', 'get', 'create', 'update', 'event', 'mark_read', 'dispatch', 'cancel'])
 
 /** Statuses accepted by `update`. */
 const STATUSES = Object.freeze(['queued', 'running', 'waiting', 'blocked', 'done', 'failed', 'cancelled'])
@@ -92,6 +92,17 @@ export function createResidentTool(options) {
           const task = await service.markRead(requireTaskId(args))
           return `read ${formatResidentTask(task)}`
         }
+        case 'dispatch': {
+          const id = requireTaskId(args)
+          const sessionId = sessionIdOf(exec?.agent)
+          const cwd = optional(args, 'cwd') ?? cwdOf(exec?.agent) ?? undefined
+          const task = await service.dispatch(id, { parent: exec?.agent, sessionId, cwd })
+          return `dispatched ${formatResidentTask(task)}`
+        }
+        case 'cancel': {
+          const task = await service.cancel(requireTaskId(args))
+          return `cancelled ${formatResidentTask(task)}`
+        }
         default:
           return `error invalid-action: expected one of ${RESIDENT_ACTIONS.join(', ')}`
       }
@@ -103,14 +114,14 @@ export function createResidentTool(options) {
   return defineTool({
     name: 'resident_task',
     description:
-      'Read and write the resident task ledger. `create` opens an RT record with title/brief/preset/cwd; `update` changes status/report/worker/pendingApproval/unread; `event` appends a note; `mark_read` clears the unread flag; `list`/`get` read. This tool never dispatches a worker, answers an approval, or decides a gate — those stay with the human or P1.',
+      'Read and write the resident task ledger. `create` opens an RT record with title/brief/preset/cwd; `update` changes status/report/worker/pendingApproval/unread; `event` appends a note; `mark_read` clears the unread flag; `dispatch` starts the worker session; `cancel` stops it; `list`/`get` read. This tool never answers an approval or decides a gate — those stay with the human.',
     parameters: {
       action: { type: 'string', required: true, enum: RESIDENT_ACTIONS, description: 'Operation to perform.' },
-      task_id: { type: 'string', description: 'RT id; required by get/update/event/mark_read.' },
+      task_id: { type: 'string', description: 'RT id; required by get/update/event/mark_read/dispatch/cancel.' },
       title: { type: 'string', description: 'Task title; required by create.' },
       brief: { type: 'string', description: 'Worker brief, ≤2000 characters (create only).' },
       preset: { type: 'string', description: 'Worker preset for create; defaults to hnflow.' },
-      cwd: { type: 'string', description: 'Worker working directory for create; defaults to this session cwd.' },
+      cwd: { type: 'string', description: 'Worker working directory for create/dispatch; defaults to this session cwd.' },
       status: { type: 'string', enum: [...STATUSES], description: 'New status (update only).' },
       report: { type: 'string', description: 'Worker report, ≤5 lines (update only).' },
       worker: { type: 'string', description: 'Worker session id (update only).' },
@@ -150,6 +161,16 @@ export function workerSessionId(task) {
   if (typeof task?.worker === 'string') return task.worker
   if (typeof task?.worker?.sessionId === 'string') return task.worker.sessionId
   return ''
+}
+
+/**
+ * Session id of the resident agent.
+ * @param {Record<string, any> | undefined} agent - execution agent.
+ * @returns {string | undefined} session id.
+ */
+function sessionIdOf(agent) {
+  const value = agent?.session?.id ?? agent?.id ?? agent?.session
+  return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
 /**

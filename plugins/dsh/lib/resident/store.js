@@ -230,6 +230,7 @@ export function createResidentStore(options) {
           preset: typeof input?.preset === 'string' && input.preset.trim().length > 0 ? input.preset.trim() : 'hnflow',
           cwd: typeof input?.cwd === 'string' ? input.cwd.trim() : '',
           worker: null,
+          residentSessionId: null,
           report: null,
           pendingApproval: false,
           unread: false,
@@ -249,7 +250,7 @@ export function createResidentStore(options) {
     /**
      * Patch card-level fields.
      * @param {string} id - task id.
-     * @param {{status?: string, worker?: Record<string, any> | null, report?: string | null, pendingApproval?: boolean, unread?: boolean}} patch - fields.
+     * @param {{status?: string, worker?: Record<string, any> | null, residentSessionId?: string | null, report?: string | null, pendingApproval?: boolean, unread?: boolean}} patch - fields.
      * @returns {Promise<Record<string, any>>} updated task.
      */
     updateTask(id, patch) {
@@ -261,6 +262,9 @@ export function createResidentStore(options) {
           task.status = patch.status
         }
         if (patch?.worker !== undefined) task.worker = patch.worker === null ? null : clone(patch.worker)
+        if (patch?.residentSessionId !== undefined) {
+          task.residentSessionId = patch.residentSessionId === null ? null : String(patch.residentSessionId)
+        }
         if (patch?.report !== undefined) task.report = patch.report === null ? null : clampReport(patch.report)
         if (patch?.pendingApproval !== undefined) task.pendingApproval = patch.pendingApproval === true
         if (patch?.unread !== undefined) task.unread = patch.unread === true
