@@ -12,6 +12,9 @@ export const RESIDENT_ROUTES = Object.freeze({
   task: '/api/resident/task',
   reply: '/api/resident/reply',
   config: '/api/resident/config',
+  epochs: '/api/resident/epochs',
+  epoch: '/api/resident/epoch',
+  archive: '/api/resident/archive',
 })
 
 /**
@@ -89,7 +92,78 @@ export function createResidentRoutes(options) {
     },
   }
 
-  return [tasksRoute, taskRoute, replyRoute, configRoute]
+  const epochsRoute = {
+    path: RESIDENT_ROUTES.epochs,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const limit = integerParam(new URL(request.url).searchParams, 'limit')
+        return json({ ok: true, epochs: await service.listEpochs(limit) })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const epochRoute = {
+    path: RESIDENT_ROUTES.epoch,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const params = new URL(request.url).searchParams
+        const raw = params.get('id')
+        if (raw === null || !/^\d+$/u.test(raw.trim()) || Number(raw) <= 0) {
+          return json({ ok: false, code: 'field-required', message: 'id must be a positive integer' }, 400)
+        }
+        const id = Number(raw)
+        if (!Number.isSafeInteger(id)) return json({ ok: false, code: 'field-required', message: 'id must be a positive integer' }, 400)
+        const offset = integerParam(params, 'offset', { allowZero: true })
+        const limit = integerParam(params, 'limit')
+        return json({ ok: true, epoch: await service.readEpoch(id, { offset, limit }) })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const archiveRoute = {
+    path: RESIDENT_ROUTES.archive,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const sessionId = required(body, 'sessionId')
+        return json({ ok: true, epoch: await service.archive(sessionId) })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  return [tasksRoute, taskRoute, replyRoute, configRoute, epochsRoute, epochRoute, archiveRoute]
+}
+
+/**
+ * Read an optional non-negative integer query parameter.
+ * @param {URLSearchParams} params - query.
+ * @param {string} name - parameter name.
+ * @returns {number | undefined} value.
+ */
+function integerParam(params, name, options = {}) {
+  const raw = params.get(name)
+  if (raw === null || raw.trim().length === 0) return undefined
+  if (!/^\d+$/u.test(raw.trim())) throw coded('field-required', `${name} must be a non-negative integer`)
+  const value = Number(raw)
+  const minimum = options.allowZero === true ? 0 : 1
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw coded('field-required', `${name} must be a ${minimum === 0 ? 'non-negative' : 'positive'} integer`)
+  }
+  return value
 }
 
 /**
@@ -147,8 +221,11 @@ function failure(error) {
     'memory-dir-invalid',
     'memory-dir-not-writable',
     'repo-opt-in-required',
+    'epoch-invalid',
+    'session-empty',
   ].includes(code)
-  const status = badRequest ? 400 : typeof code === 'string' && code.endsWith('-missing') ? 404 : 500
+  const notFound = code === 'session-not-found' || (typeof code === 'string' && code.endsWith('-missing'))
+  const status = badRequest ? 400 : notFound ? 404 : 500
   return json(
     {
       ok: false,

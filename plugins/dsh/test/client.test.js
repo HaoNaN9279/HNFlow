@@ -376,3 +376,13 @@ test("a session outside the HNFlow mode never registers the tab", () => {
   const unknown = applyBundle();
   assert.ok(!entryNames(unknown.entries).includes("conversation.view:hnflow"), "an unknown preset shows no tab");
 });
+
+test("the history tab exists only while the displayed session is resident", () => {
+  const bundle = applyBundle({ mode: "resident" });
+  const hasTab = () => entryNames(bundle.entries).includes("conversation.view:resident.history");
+  assert.ok(hasTab(), "a resident session must carry the history tab");
+  bundle.setMode("hnflow");
+  assert.ok(!hasTab(), "switching away must remove the history tab");
+  bundle.setMode("resident");
+  assert.ok(hasTab(), "switching back must restore the history tab");
+});

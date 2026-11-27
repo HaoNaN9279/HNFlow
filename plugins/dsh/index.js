@@ -31,6 +31,7 @@ import { createFlowTool } from './lib/tools.js'
 import { residentRoot } from './lib/resident/config.js'
 import { createResidentCapabilityTool } from './lib/resident/capability-tool.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
+import { createResidentEpochs } from './lib/resident/epochs.js'
 import { createResidentMemory } from './lib/resident/memory.js'
 import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
@@ -234,6 +235,11 @@ export function applyResident(ctx, config) {
   })
   const memory = createResidentMemory({ root: settings.memoryDir(), logger })
   settings.attach(memory)
+  const epochs = createResidentEpochs({
+    root: residentRoot(config),
+    sessions: () => ctx.get?.('sessions'),
+    logger,
+  })
   /**
    * Import the harness message factory through the Loader when possible.
    * @returns {Promise<Function>} `createUserMessage`.
@@ -264,7 +270,7 @@ export function applyResident(ctx, config) {
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, memory, settings, logger })
+  const service = createResidentService({ store, wake, dispatch, memory, settings, epochs, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')

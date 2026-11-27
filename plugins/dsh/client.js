@@ -3693,10 +3693,16 @@ function createHnflowModule(require) {
     /** Resident task page type. */
     const RESIDENT_KIND = "resident.tasks";
 
+    /** Resident history tab id. */
+    const RESIDENT_HISTORY_VIEW = "resident.history";
+
     /** Resident ledger routes. */
     const RESIDENT_TASKS_PATH = "/api/resident/tasks";
     const RESIDENT_REPLY_PATH = "/api/resident/reply";
     const RESIDENT_CONFIG_PATH = "/api/resident/config";
+    const RESIDENT_EPOCHS_PATH = "/api/resident/epochs";
+    const RESIDENT_EPOCH_PATH = "/api/resident/epoch";
+    const RESIDENT_ARCHIVE_PATH = "/api/resident/archive";
 
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
@@ -3732,6 +3738,21 @@ function createHnflowModule(require) {
         throw new Error(payload.message ?? payload.code ?? `HTTP ${response.status}`);
       }
       return payload.config;
+    }
+
+    /**
+     * Fetch one resident JSON endpoint.
+     * @param {string} path - URL.
+     * @param {RequestInit} [init] - fetch options.
+     * @returns {Promise<Record<string, any>>} payload.
+     */
+    async function requestResident(path, init) {
+      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...init });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.ok === false) {
+        throw new Error(payload.message ?? payload.code ?? `HTTP ${response.status}`);
+      }
+      return payload;
     }
 
     /**
@@ -3834,6 +3855,135 @@ function createHnflowModule(require) {
         h("div", { key: "actions", style: { marginTop: "8px" } }, [
           h("button", { key: "save", type: "button", disabled: busy, onClick: () => { void save(); } }, busy ? "保存中…" : "保存"),
           h("span", { key: "message", style: { marginLeft: "8px" } }, message)
+        ])
+      ]);
+    }
+
+    /**
+     * Archived-segment list and reader for the resident conversation.
+     * @param {Record<string, any>} props - `sessionId` of the displayed resident.
+     * @returns {unknown} React element.
+     */
+    function ResidentHistory(props) {
+      const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
+      const [epochs, setEpochs] = react.useState([]);
+      const [selected, setSelected] = react.useState(0);
+      const [epoch, setEpoch] = react.useState(null);
+      const [busy, setBusy] = react.useState(false);
+      const [message, setMessage] = react.useState("");
+
+      /**
+       * Refresh the segment list.
+       * @returns {Promise<void>} resolves once rendered.
+       */
+      const load = async () => {
+        try {
+          const payload = await requestResident(`${RESIDENT_EPOCHS_PATH}?limit=50`);
+          setEpochs(Array.isArray(payload.epochs) ? payload.epochs : []);
+          setMessage("");
+          return true;
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+          return false;
+        }
+      };
+
+      react.useEffect(() => {
+        setSelected(0);
+        setEpoch(null);
+        setMessage("");
+        void load();
+      }, [sessionId]);
+
+      /**
+       * Read one page of a segment.
+       * @param {number} id - epoch id.
+       * @param {number} offset - item offset.
+       * @returns {Promise<void>} resolves once rendered.
+       */
+      const open = async (id, offset = 0) => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          const payload = await requestResident(`${RESIDENT_EPOCH_PATH}?id=${id}&offset=${offset}&limit=20`);
+          setSelected(id);
+          setEpoch(payload.epoch ?? null);
+          setMessage("");
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      /**
+       * Archive the displayed segment, then refresh.
+       * @returns {Promise<void>} resolves once archived.
+       */
+      const archive = async () => {
+        if (sessionId.length === 0 || busy) return;
+        setBusy(true);
+        try {
+          await requestResident(RESIDENT_ARCHIVE_PATH, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId })
+          });
+          const refreshed = await load();
+          if (refreshed) setMessage("已归档");
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const rows = epochs.map((item) => h("button", {
+        key: item.id,
+        type: "button",
+        onClick: () => { void open(item.id); },
+        style: {
+          display: "block",
+          width: "100%",
+          textAlign: "left",
+          marginTop: "4px",
+          padding: "6px",
+          border: item.id === selected ? "1px solid currentColor" : "1px solid transparent",
+          background: "transparent",
+          cursor: "pointer"
+        }
+      }, [
+        h("strong", { key: "time" }, item.createdAt),
+        h("span", { key: "count", style: { opacity: 0.7, marginLeft: "8px" } }, `${item.messages} 条`),
+        h("div", { key: "summary", style: { fontSize: "12px", opacity: 0.8 } }, item.summary)
+      ]));
+
+      const items = Array.isArray(epoch?.items) ? epoch.items : [];
+      const messages = items.map((item, index) => h("div", {
+        key: `${index}-${item.role}`,
+        style: { marginTop: "8px" }
+      }, [
+        h("strong", { key: "role" }, item.role === "user" ? "你" : "常驻"),
+        h("div", { key: "text", style: { whiteSpace: "pre-wrap", marginTop: "2px" } }, item.text)
+      ]));
+
+      return h("div", { className: "hnflow-resident-history", style: { padding: "12px" } }, [
+        h("div", { key: "head", style: { display: "flex", gap: "8px", alignItems: "center" } }, [
+          h("h3", { key: "title", style: { margin: 0 } }, "历史"),
+          h("button", { key: "archive", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void archive(); } }, busy ? "归档中…" : "归档当前段")
+        ]),
+        h("p", { key: "hint", style: { fontSize: "12px", opacity: 0.7 } }, "归档是当前段的快照，不切换会话，也不迁移记忆。"),
+        message.length > 0 ? h("p", { key: "message" }, message) : null,
+        rows.length === 0 ? h("p", { key: "empty" }, "还没有归档段。") : h("div", { key: "rows" }, rows),
+        epoch === null ? null : h("div", { key: "reader", style: { marginTop: "12px", borderTop: "1px solid rgba(127,127,127,0.3)", paddingTop: "8px" } }, [
+          h("div", { key: "meta", style: { fontSize: "12px", opacity: 0.7 } }, `${epoch.createdAt} · ${epoch.messages} 条`),
+          ...messages,
+          epoch.nextOffset === null ? null : h("button", {
+            key: "more",
+            type: "button",
+            style: { marginTop: "8px" },
+            onClick: () => { void open(epoch.id, epoch.nextOffset); }
+          }, "下一批")
         ])
       ]);
     }
@@ -4126,6 +4276,7 @@ function createHnflowModule(require) {
       registerSlot(ctx, "main", (slots) => slots.register({ name: "main", key: PANEL_ID, inject: () => ({ ctx }) }, HnflowPage));
 
       let disposeView = null;
+      let disposeHistory = null;
       try {
         ctx.inject(["sessions", "uiSession"], (scope) => {
           /** Session whose mode decides whether the tab exists. */
@@ -4143,6 +4294,16 @@ function createHnflowModule(require) {
             } else if (!wanted && disposeView !== null) {
               disposeView();
               disposeView = null;
+            }
+            const history = watched !== null && sessionPreset(scope, watched) === "resident";
+            if (history && disposeHistory === null) {
+              const dispose = ctx.slots.inject("conversation.view", () =>
+                ctx.slots.register({ name: "conversation.view", id: RESIDENT_HISTORY_VIEW, order: 30, label: () => "历史", inject: (sessionId) => ({ ctx, sessionId }) }, ResidentHistory),
+              );
+              disposeHistory = typeof dispose === "function" ? dispose : () => {};
+            } else if (!history && disposeHistory !== null) {
+              disposeHistory();
+              disposeHistory = null;
             }
           };
           /** Follow the displayed session and the projection that names its mode. */
@@ -4166,11 +4327,16 @@ function createHnflowModule(require) {
             syncView();
           };
           sync();
+          const stops = [];
           for (const store of [scope.sessions?.list, scope.uiSession?.adapter?.current]) {
-            if (store && typeof store.subscribe === "function") store.subscribe(sync);
+            if (store && typeof store.subscribe === "function") {
+              const stop = store.subscribe(sync);
+              if (typeof stop === "function") stops.push(stop);
+            }
           }
           if (typeof scope.effect === "function") {
             scope.effect(() => () => {
+              while (stops.length > 0) stops.pop()();
               if (stopPreset !== null) {
                 stopPreset();
                 stopPreset = null;
@@ -4178,6 +4344,10 @@ function createHnflowModule(require) {
               if (disposeView !== null) {
                 disposeView();
                 disposeView = null;
+              }
+              if (disposeHistory !== null) {
+                disposeHistory();
+                disposeHistory = null;
               }
             }, "hnflow: session view");
           }

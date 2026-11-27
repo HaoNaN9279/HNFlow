@@ -14,6 +14,7 @@
  *   dispatch?: Record<string, any>,
  *   memory?: Record<string, any>,
  *   settings?: Record<string, any>,
+ *   epochs?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -25,6 +26,7 @@ export function createResidentService(options) {
   const dispatcher = options.dispatch
   const memory = options.memory
   const settings = options.settings
+  const epochs = options.epochs
   /** @type {Promise<void> | null} */
   let opening = null
 
@@ -33,6 +35,8 @@ export function createResidentService(options) {
     memory,
     /** The persisted user choices, when the settings row is wired. */
     settings,
+    /** The archived segment surface, when the history row is wired. */
+    epochs,
     /**
      * Read the settings page document.
      * @returns {Promise<Record<string, any>>} view.
@@ -64,6 +68,7 @@ export function createResidentService(options) {
           await store.open()
           await dispatcher?.recover?.()
           await memory?.open?.()
+          await epochs?.open?.()
         })().catch((error) => {
           opening = null
           throw error
@@ -159,6 +164,43 @@ export function createResidentService(options) {
         throw Object.assign(new Error('the resident dispatch seam is not wired'), { code: 'dispatch-unavailable' })
       }
       return dispatcher.cancel(id)
+    },
+
+    /**
+     * Archive one resident session segment as an epoch file.
+     * @param {string} sessionId - resident session to snapshot.
+     * @returns {Promise<Record<string, any>>} archived epoch.
+     */
+    archive(sessionId) {
+      if (epochs === undefined || epochs === null) {
+        throw Object.assign(new Error('the resident history seam is not wired'), { code: 'history-unavailable' })
+      }
+      return epochs.archive(sessionId)
+    },
+
+    /**
+     * List archived segments, newest first.
+     * @param {number} [limit] - page size.
+     * @returns {Promise<Record<string, any>[]>} epochs.
+     */
+    listEpochs(limit) {
+      if (epochs === undefined || epochs === null) {
+        throw Object.assign(new Error('the resident history seam is not wired'), { code: 'history-unavailable' })
+      }
+      return epochs.list(limit)
+    },
+
+    /**
+     * Read one archived segment.
+     * @param {number} id - epoch id.
+     * @param {{offset?: number, limit?: number}} [page] - page window.
+     * @returns {Promise<Record<string, any>>} epoch with messages.
+     */
+    readEpoch(id, page) {
+      if (epochs === undefined || epochs === null) {
+        throw Object.assign(new Error('the resident history seam is not wired'), { code: 'history-unavailable' })
+      }
+      return epochs.read(id, page)
     },
 
     /**

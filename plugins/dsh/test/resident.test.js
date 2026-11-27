@@ -184,7 +184,15 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
   const routes = createResidentRoutes({ service })
   assert.deepEqual(
     routes.map((entry) => entry.path),
-    [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply, RESIDENT_ROUTES.config],
+    [
+      RESIDENT_ROUTES.tasks,
+      RESIDENT_ROUTES.task,
+      RESIDENT_ROUTES.reply,
+      RESIDENT_ROUTES.config,
+      RESIDENT_ROUTES.epochs,
+      RESIDENT_ROUTES.epoch,
+      RESIDENT_ROUTES.archive,
+    ],
   )
   for (const entry of routes) {
     assert.equal(entry.requestBody, 'buffered')
@@ -390,7 +398,7 @@ test('dispatch caps concurrency and cancel frees the slot', async (t) => {
 })
 
 test('a worker that never settles times out and wakes the resident', async (t) => {
-  const { store, service, wakes } = await dispatchHarness(t, { timeoutMs: 10 })
+  const { store, service, wakes } = await dispatchHarness(t, { timeoutMs: 100 })
   const task = await service.createTask({ title: 'slow', brief: 'wait', cwd: '/w' })
   await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
   await waitFor(async () => (await store.getTask(task.id)).status === 'blocked')
@@ -438,7 +446,7 @@ test('dispatch reports readable errors for a missing seam and an invalid task', 
   )
 })
 
-test('the resident row provides ctx.resident and registers its four routes', async (t) => {
+test('the resident row provides ctx.resident and registers its seven routes', async (t) => {
   const { root } = await temporaryRoot(t)
   /** @type {Record<string, any>} */
   const services = {}
@@ -460,7 +468,15 @@ test('the resident row provides ctx.resident and registers its four routes', asy
   }
   apply(ctx, { role: 'resident', residentDir: root })
   assert.notEqual(services.resident, undefined)
-  assert.deepEqual(routes.map((entry) => entry.path), [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply, RESIDENT_ROUTES.config])
+  assert.deepEqual(routes.map((entry) => entry.path), [
+    RESIDENT_ROUTES.tasks,
+    RESIDENT_ROUTES.task,
+    RESIDENT_ROUTES.reply,
+    RESIDENT_ROUTES.config,
+    RESIDENT_ROUTES.epochs,
+    RESIDENT_ROUTES.epoch,
+    RESIDENT_ROUTES.archive,
+  ])
   assert.equal(effects.length, 1)
   await services.resident.open()
   const created = await services.resident.createTask({ title: 'plugin row' })
