@@ -28,7 +28,7 @@ related: [ADR-0010, ADR-0018]
 - ADR-0010 的“验收后提交一次”被本设计部分取代：实现完成即提交待验收，验收只归档；见 §4.4。
 - ADR-0016 的设计草案规则不变；本设计是 `decided` 草案，实现依据是后续任务契约。
 - `AGENTS.md` 是人写文件；Agent 只能起草，项目策略写入前要让用户确认。
-- 当前 `.tasks/T0022-resident-dispatch.md` 处于 `doing`；审核策略的实现排在其后，不与常驻 Agent 的改动混在一起。
+- 当前 `.tasks/T0022-resident-dispatch.md` 处于 `review`（实现完成待验收）；审核策略的实现只改提示词，不与常驻 Agent 的代码改动混在一起。
 
 ## 3. 方案与取舍
 
@@ -133,8 +133,8 @@ HNFlow 门禁裁决、人工交付、resident 审批仍由人答；`done` 除了
 
 ## 6. 下一步与恢复入口
 
-1. 建 L 档任务 `T0023-review-policy`（`adr: [ADR-0018]`，`depends_on: [T0022]`，`status: todo`）。
-2. 同步提示词：`capability-groups/core/references/project-truth.md` §2–§4、`capability-groups/core/rules/project-protocol.md` 第 3/8/9 条、`capability-groups/core/agents/hephaestus.md`、`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/skills/design-review/SKILL.md`、根 `AGENTS.md`。
+1. T0023 `review-policy` 已建并 `status: doing`；完成后按 §4.4 提交待验收，验收后本草案转 `implemented`（spec/ARCHITECTURE 未涉及则只留结论与链接）。
+2. 同步提示词：`capability-groups/core/references/project-truth.md` §2–§4、`capability-groups/core/rules/project-protocol.md` 第 2/3/8/9/12 条、`capability-groups/core/agents/hephaestus.md`、`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/skills/design-review/SKILL.md`、根 `AGENTS.md`、`plugins/dsh/README.md` 的审核策略段。
 3. 不改插件代码；不改 resident 的审批边界。
-4. 验证：`hnflow-stack validate`、`pytest-sandbox.py tests -q`、`cd plugins/dsh && node test/run.mjs`；再用 `grep` 确认旧“所有任务都看 diff”的绝对表述已清除。
+4. 验证：`hnflow-stack validate`、`pytest-sandbox.py tests -q`、`cd plugins/dsh && node test/run.mjs`；新增 `tests/test_review_policy.py` 断言策略字段、路由、六条件与旧绝对句清除。
 5. 新会话恢复：`AGENTS.md` → `plan.md` 前 40 行 → 本草案 §5/§6 → `grep -l '^status: doing' .tasks/*.md`。

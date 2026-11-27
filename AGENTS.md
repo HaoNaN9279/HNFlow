@@ -15,6 +15,16 @@
 
 读到的事实互相矛盾时，先问人，不擅自改文档去对齐代码。新会话只靠这些文件恢复，不靠会话记忆。
 
+## 开发协议
+
+```yaml
+code_review: skip
+auto_done_refactor: false
+```
+
+`skip` 表示默认不看 code diff；功能验收仍由人做。字段、任务覆盖与批量验收见
+[`docs/designs/review-policy.md`](docs/designs/review-policy.md)。
+
 ## 项目登记表
 
 `projects.local.json`（仓库根，已 gitignore）记录激活过 HNFlow 的项目，格式与写入规则见
@@ -54,7 +64,7 @@ python -m pytest tests -q
 
 ## 任务
 
-三档由 Agent 判断（ADR-0011）：**S 档**不建契约，做完直接提交（信息前缀 `small:`）；**M 档**一份 ≤30 行契约；**L 档**（改架构或公共契约）加 `adr`、`depends_on` 与可选 `## 阻塞`，≤50 行。
+三档由 Agent 判断（ADR-0011）：**S 档**不建契约，做完直接提交（信息前缀 `small:`），但改用户可见面（UI/CLI/公开 API/用户文档/配置迁移）升 M，提交前用 `git diff --name-only` 自查；**M 档**一份 ≤30 行契约；**L 档**（改架构或公共契约）加 `adr`、`depends_on` 与可选 `## 阻塞`，≤50 行。
 
 ```yaml
 ---
@@ -67,7 +77,9 @@ updated: 2026-11-26
 ---
 ```
 
-正文三段：做什么 / 做完是什么样 / 验收。`review` 前写 ≤8 行评审卡（结论、看这三处、复现、没碰、建议）；`done` 由人定，验收后按协议提交一次（`T####:` 开头）。
+正文三段：做什么 / 做完是什么样 / 验收。M/L 契约可加 `code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done`，含义见 [`docs/designs/review-policy.md`](docs/designs/review-policy.md) §4；未写 `user_surface` 按 `true` 处理。
+
+`review` 前写 ≤8 行评审卡（结论、看这三处、复现、没碰、建议）；`review` 可以有多条，按里程碑批量人验。实现完成即提交 `T####: 实现（待验收）`，验收只归档；`done` 由人定，唯一例外是满足 [`docs/designs/review-policy.md`](docs/designs/review-policy.md) §4.5 的纯重构 `auto_done: refactor`。
 
 ## 文档规则
 

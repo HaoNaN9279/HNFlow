@@ -34,6 +34,8 @@ updated: 2026-11-26
 
 L 档另加 `adr: [ADR-0011]`、`depends_on: [T0012]`。正文三段，上限 M 30 行、L 50 行：`## 做什么`（一句话目标与动机）／`## 做完是什么样`（改了哪些文件、verify 输出、顺手发现）／`## 验收`（卡见 §4）。阻塞时加 `## 阻塞`：卡在哪、需要谁定什么；解除后回 `todo`。
 
+按 ADR-0018，M/L 契约可加 `code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done: refactor`；未写 `user_surface` 按 `true` 处理。字段含义与路由见 `docs/designs/review-policy.md` §4。
+
 ## 3. 状态机
 
 ```
@@ -41,7 +43,7 @@ todo → doing → review → done
          ↘ blocked ↗
 ```
 
-只有人能定 `done`；`review` 是「实现完成，等人验收」；同一时刻只有一个 `doing`。查状态不靠总览文件：`grep -l '^status: doing' .tasks/*.md`；没有就取 `todo` 里依赖已满足的第一条。改状态只改契约一处。
+同一时刻只有一个 `doing`；`review` 是「实现完成，等人验收」，可以有多条，用于里程碑批量验收；批量通过时逐条改 `done`，不合并任务状态。只有人能定 `done`；唯一例外是纯重构 `auto_done: refactor`（ADR-0018）。下游依赖指其他 `.tasks/` 契约的 `depends_on` 含本任务 id；用 `task=T0023; grep -rl "depends_on:.*$task" .tasks/` 查（把 T0023 换成当前任务号），有依赖先人验，无依赖才批量。依赖已满足：`depends_on` 中每个任务都已是 `review` 或 `done`（实现完成），不是 `todo`/`doing`/`blocked`。查状态不靠总览文件：`grep -l '^status: doing' .tasks/*.md`；没有就取 `todo` 里依赖已满足的第一条。改状态只改契约一处。
 
 ## 4. 评审卡
 
@@ -55,9 +57,11 @@ todo → doing → review → done
 **建议**：接受（证据：verify 输出）／退回请指出哪一行
 ```
 
+卡里写明 `code_review`/`user_surface`/`change_kind`；`diff` 模式人看本次完整 diff，不是只看三处锚点；`skip` 模式不得把“没看 diff”写成“已审核”；批量验收时卡与测试证据一起看。
+
 四条前置，任一不满足不许进 `review`：`verify` 实跑且输出已进卡；工作树无与本次无关的文件；锚点都能打开命中；「没碰」与 `git diff --name-only` 一致。
 
-`done` 永远是人的决定；没有证据的建议视为无效；不把 diff 甩给人；范围不隐藏。
+`done` 默认由人定，唯一例外是 `docs/designs/review-policy.md` §4.5 的 auto_done；没有证据的建议视为无效；`skip` 模式不要求人看 diff，`diff` 模式给完整 diff、不替人看；范围不隐藏。
 
 ## 5. 决策
 

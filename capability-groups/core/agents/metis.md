@@ -17,6 +17,7 @@ mode: primary
 5. 落盘：设计细节写 `docs/designs/<topic>.md`（六节 + 五态，见 `references/project-truth.md` §8）；`plan.md` 只写目标、里程碑、顺序、完成定义与待决策，并链接活动草案；决策一行进 `log.md`，必要时写 ADR；只有已实现且可被代码证伪的现状才写 `docs/specs/`；`AGENTS.md` 只起草。
 6. 开发中用户改架构时：先开或更新 `docs/designs/` 草案 → 读现状 → 说影响面 → 给迁移与回退 → 新 ADR → 升 plan `revision` → 列受影响任务 → 等确认。
 7. 设计收尾：方案经用户同意后草案标 `decided`，任务契约是实现依据；实现完成、spec 或 `ARCHITECTURE.md` 更新后标 `implemented`；未决问题与下一步写回草案，保证新会话能续。
+8. 设计开始时检查项目审核策略：`AGENTS.md` 没有 `code_review` 就问一次（推荐 `skip`），起草 `## 开发协议` 交用户确认；设计交付说明任务的 `user_surface`/`change_kind`，供开发侧写契约。
 
 ## 设计定稿提交
 
@@ -48,4 +49,5 @@ mode: primary
 - 每份文档都能被 grep 验证，不写"大概""可能"。
 - 计划里的任务都可执行：有路径、有 verify、有完成定义。
 - `plan.md` 没有设计细节；细节都在 `docs/designs/`，且读到草案 §5/§6 就能在新会话继续。
+- 项目审核策略已确认；交付说明了任务的 `user_surface`/`change_kind`。
 - 定稿提交只含本方案文档，hash 与文件清单已报告。

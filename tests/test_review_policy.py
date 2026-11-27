@@ -1,0 +1,85 @@
+"""审核策略提示词的机械检查（ADR-0018 / T0023）。"""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def test_agents_project_policy() -> None:
+    text = read("AGENTS.md")
+    for phrase in (
+        "code_review: skip",
+        "auto_done_refactor: false",
+        "T####: 实现（待验收）",
+        "user_surface",
+        "change_kind",
+        "按里程碑批量人验",
+        "验收只归档",
+    ):
+        assert phrase in text, phrase
+
+
+def test_protocol_route_and_downstream() -> None:
+    text = read("capability-groups/core/rules/project-protocol.md")
+    for phrase in (
+        "code_review",
+        "下游依赖",
+        "task=T0023",
+        'grep -rl "depends_on:.*$task" .tasks/',
+        "user_surface",
+        "批量",
+        "验收只归档",
+        "docs/designs/review-policy.md` §4",
+    ):
+        assert phrase in text, phrase
+    assert "验收后提交" not in text
+
+
+def test_six_conditions_in_prompts() -> None:
+    for rel in (
+        "capability-groups/core/agents/hephaestus.md",
+        "capability-groups/core/skills/task-loop/SKILL.md",
+    ):
+        text = read(rel)
+        for phrase in (
+            "不改行为、公开 API、CLI/UI、配置、依赖或迁移",
+            "user_surface: false",
+            "测试覆盖",
+            "独立复核",
+            "项目开关或用户授权",
+            "accepted_by: policy:refactor",
+        ):
+            assert phrase in text, (rel, phrase)
+
+
+def test_batch_and_diff_route_are_written() -> None:
+    design = read("docs/designs/review-policy.md")
+    for phrase in (
+        "code_review: skip",
+        "user_surface",
+        "change_kind",
+        "diff",
+        "里程碑",
+        "验收只归档",
+    ):
+        assert phrase in design, phrase
+
+    task_loop = read("capability-groups/core/skills/task-loop/SKILL.md")
+    for phrase in ("里程碑批量", "验收只归档", "diff"):
+        assert phrase in task_loop, phrase
+
+
+def test_no_absolute_done_or_card_claim() -> None:
+    assert "done 永远是人的决定" not in read("capability-groups/core/references/project-truth.md")
+    assert "不把 diff 甩给人" not in read("capability-groups/core/references/project-truth.md")
+
+    readme = read("plugins/dsh/README.md")
+    assert "验收只看一张评审卡" not in readme
+    assert "done 由人决定后由 Agent 记录" not in readme
+
+    task_loop = read("capability-groups/core/skills/task-loop/SKILL.md")
+    assert "按五条挑问题" not in task_loop
