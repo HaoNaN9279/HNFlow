@@ -29,6 +29,7 @@ import { readSkillFile } from './lib/skill.js'
 import { createMcpTools } from './lib/mcp-tools.js'
 import { createFlowTool } from './lib/tools.js'
 import { memoryRoot, residentRoot } from './lib/resident/config.js'
+import { createResidentCapabilityTool } from './lib/resident/capability-tool.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
 import { createResidentMemory } from './lib/resident/memory.js'
 import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
@@ -319,6 +320,16 @@ export function applyResidentPreset(ctx, config) {
     if (scope.resident?.memory !== undefined && scope.resident?.memory !== null) {
       tools.push(...createResidentMemoryTools({ memory: scope.resident.memory }))
     }
+    tools.push(createResidentCapabilityTool({
+      capability: () => {
+        try {
+          return ctx.get?.('capability')
+        } catch {
+          return undefined
+        }
+      },
+      cwdOf,
+    }))
     for (const tool of tools) {
       try {
         scope.tools.register(tool)

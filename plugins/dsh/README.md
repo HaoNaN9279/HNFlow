@@ -45,11 +45,13 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
-`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
+`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`resident_capability` 能力地图、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
 
 `resident_task dispatch` 把 queued/blocked 任务派给一个工作会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。派发用 `delivery: 'caller'`：成功完成只写账本，不打断常驻会话；失败、超时与非完成停止原因标记卡片未读并唤醒常驻会话。`cancel` 停掉 worker 并释放并发位；审批仍由人在 worker 会话里回答。
 
 记忆默认在 `$DSH_HOME/resident/memory/`，`DSH_RESIDENT_MEMORY_DIR` 或配置 `memoryDir` 可覆盖。首次打开建 `user.md`、`machine.md`、`projects/`、`episodes/`、`procedures/` 与生成的 `index.md`；`memory_search` 先查索引、未命中再 grep，最多返回 8 条指针；`memory_read` 只读命中段，正文单次 ≤2 KB。索引在文件新增/删除后自动重建，写入走 preset 自带的 fs 工具；根目录 `index.md` 不接受读取。段首只注入 `user.md` 摘要（≤1.5 KB），不整库进上下文。
+
+`resident_capability` 只读查询目标项目的能力计划：`overview` 返回激活组、Agent、流程、模型层与告警，`project` 可指定绝对路径，缺省用当前会话 cwd。它只渲染摘要，不注入规则正文、不激活组、不改文件；项目缺 `.hnflow/stack.json` 直接报 `project-not-initialized`，不触发初始化。`ctx.capability` 缺失或解析失败返回可读错误。
 
 ## 项目登记表
 

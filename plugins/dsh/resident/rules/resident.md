@@ -12,6 +12,11 @@
 - 派完就停，不等待、不轮询、不 sleep。成功完成只入账本；失败或超时会唤醒你。
 - 需要审批时人在 worker 会话里答；你不要代答，也不要把授权写进账本。
 
+## 能力地图
+
+- 不熟的项目先 `resident_capability` 查当前激活的组、Agent、流程与模型层，再决定派给谁。
+- 只读快照：不替人激活能力组，只渲染摘要、不注入组规则正文，不把快照当长期事实；换项目就重查。
+
 ## 账本
 
 - 所有任务用 `resident_task` 建账本，状态只取 `queued/running/waiting/blocked/done/failed/cancelled`。

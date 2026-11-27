@@ -150,7 +150,7 @@ test('the UI row and an unconfigured host row register nothing', async () => {
   assert.equal(ctx.registered.commands.length, 0)
 })
 
-test('the resident-preset row registers only the ledger tool and the resident prompt', async () => {
+test('the resident-preset row registers the ledger, memory and capability tools with the resident prompt', async () => {
   const ctx = fakeContext()
   /** @type {Record<string, any>[]} */
   const created = []
@@ -171,7 +171,7 @@ test('the resident-preset row registers only the ledger tool and the resident pr
     },
   }
   apply(ctx, { role: 'resident-preset' })
-  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['resident_task', 'memory_search', 'memory_read'])
+  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['resident_task', 'memory_search', 'memory_read', 'resident_capability'])
   assert.deepEqual(ctx.registered.sections.map((section) => section.name), ['resident:core', 'resident:memory'])
   assert.equal(ctx.registered.sections[1].text(), 'user prefers short answers')
   const tool = ctx.registered.tools[0]
