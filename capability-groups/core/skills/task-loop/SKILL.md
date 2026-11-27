@@ -18,7 +18,7 @@ license: MIT
 
 ## 3. 实现
 
-一次一个可验证的改动，改完立刻验证。优先小而集中、修根因。不重构计划外的代码；顺手发现的问题记一行，另开任务。提交前跑 `hnflow-stack guard --staged`，路径越界、`done` 契约被改或 plan/history 不合规都会被拒绝。
+一次一个可验证的改动，改完立刻验证。优先小而集中、修根因。不重构计划外的代码；顺手发现的问题记一行，另开任务。提交/amend 用 `hnflow-stack commit`，它先跑 guard；路径越界、`done` 契约被改或 plan/history 不合规都会被拒绝。
 
 ## 4. 自检
 
@@ -42,7 +42,7 @@ license: MIT
 1. 写卡（≤8 行，见 `references/project-truth.md` §4）；写明 `code_review`/`user_surface`/`change_kind`、草案状态与是否该 promotion。
 2. 逐条核对四条前置。
 3. 清掉本次 `.hnflow/tmp/<任务号>/`。
-4. 实现完成提交 `T####: 实现（待验收）`，只含本次范围；提交前跑 `hnflow-stack guard --staged`，不要用 `--no-verify`；验收只归档，不补实现提交；不 push。
+4. 实现完成用 `hnflow-stack commit -m "T####: 实现（待验收）"`，只含本次范围；它先跑 guard 再以 `--no-verify` 提交，不裸 `git commit`、不手写 `--no-verify`；验收只归档，不补实现提交；不 push。
 5. 契约 `status: review`，不要自己改 `done`（唯一例外见 §7 的 auto_done）；`review` 可以有多条，按里程碑批量验收。
 6. 交付只发卡与建议，不重述 diff。
 

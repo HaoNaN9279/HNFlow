@@ -128,7 +128,9 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 `commit-msg` 薄壳并设置 `core.hooksPath`；之后 `git commit` 会校验活动任务、暂存路径、`done`
 契约、plan revision、history 追加与提交信息。手动检查用 `hnflow-stack guard --staged`（全树
 `--all`），`hnflow-stack doctor` 同时查 hook 与全树，`hnflow-stack archive T####` 负责归档。
-hook 是防误改，不是安全边界，不要用 `--no-verify` 绕过。
+hook 是防误改，不是安全边界，不要手写 `--no-verify` 绕过。提交/amend 用
+`hnflow-stack commit`（`--amend` 复用 HEAD 信息），它先在 Python 里跑 guard，再执行
+`git commit --no-verify`；这样不会触发 DSH 沙箱下会失败的 sh hook，但 guard 仍被执行。
 
 ## 工具
 

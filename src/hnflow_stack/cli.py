@@ -9,6 +9,7 @@ from pathlib import Path
 
 from hnflow_stack import __version__
 from hnflow_stack.archive import archive as archive_task
+from hnflow_stack.commit import commit as commit_changes
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
     bind_layer,
@@ -301,6 +302,15 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument("--root", type=Path, default=None, help="project root")
     doctor_parser.add_argument("--json", action="store_true")
 
+    commit_parser = sub.add_parser(
+        "commit", help="run the staged guard, then commit without the shell hook"
+    )
+    commit_parser.add_argument("-m", "--message", default="", help="commit message")
+    commit_parser.add_argument("--amend", action="store_true", help="amend HEAD")
+    commit_parser.add_argument(
+        "--no-edit", action="store_true", help="reuse HEAD message (only with --amend)"
+    )
+
     archive_parser = sub.add_parser("archive", help="archive a done task")
     archive_parser.add_argument("task_id")
     archive_parser.add_argument("--accepted-by", default="", help="acceptance label")
@@ -353,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "models":
             return _models(args)
-        if args.command in {"guard", "hooks", "doctor", "archive", "task"}:
+        if args.command in {"guard", "hooks", "doctor", "commit", "archive", "task"}:
             return _workflow(args)
         repo = find_repo(getattr(args, "resolve_repo", None) or args.repo)
         if getattr(args, "resolve_project", None) is not None:
@@ -450,6 +460,13 @@ def _workflow(args: argparse.Namespace) -> int:
             for issue in state["issues"]:
                 print(f"  - {issue['path']}: {issue['message']}")
         return 0 if state["ok"] else 1
+    if args.command == "commit":
+        return commit_changes(
+            root,
+            message=str(getattr(args, "message", "") or ""),
+            amend=bool(getattr(args, "amend", False)),
+            no_edit=bool(getattr(args, "no_edit", False)),
+        )
     if args.command == "archive":
         data = archive_task(
             root,

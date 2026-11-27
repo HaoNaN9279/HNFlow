@@ -67,6 +67,17 @@ import `hnflow_stack` 的 `python`；都找不到时报错退出。
 `status` 返回 `{root, hooks_path, version, installed, problems}`；任一 shim 缺失、不是 HNFlow
 shim 或 `core.hooksPath` 不是 `.githooks` 都算未安装。退出码 `0` 已安装，`1` 未安装。
 
+## `commit`
+
+```sh
+hnflow-stack [--project <root>] commit [-m <message>] [--amend] [--no-edit]
+```
+
+先跑 `guard --staged`，通过后执行 `git commit --no-verify`；`--amend` 时执行
+`git commit --amend --no-verify`。`--amend` 不带 `-m` 时读取 HEAD 的提交信息并加 `--no-edit`；
+`--amend -m` 改写信息；`--no-edit` 只能与 `--amend` 同用。它只绕过项目的 sh hook，不绕过
+guard；普通提交没有暂存文件会直接报错。
+
 ## `doctor`
 
 ```sh
@@ -101,5 +112,5 @@ hnflow-stack [--project <root>] task new --title <title> --kind <kind> \
 
 ## 边界
 
-hook 是防误改，不是安全边界；`git commit --no-verify` 可以绕过，绕过视为流程违规。`guard`
+hook 是防误改，不是安全边界；手写 `git commit --no-verify` 可以绕过，绕过视为流程违规；工作流提交/amend 用 `hnflow-stack commit`。`guard`
 不检查代码风格、测试是否真的覆盖，也不替代人验收。

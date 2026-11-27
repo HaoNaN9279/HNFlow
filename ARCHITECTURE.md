@@ -162,7 +162,9 @@ DSH 宿主名：`capability-<slug(group-path)>-<name>`。
 契约不可改，`plan.md` 只允许活动任务或归档提交改且 `revision` 递增，`history.md` 只允许追加，
 `T####:` 提交信息必须对应活动/归档任务。`hnflow-stack hooks install` 把
 `.githooks/pre-commit`、`commit-msg` 薄壳写进项目、设置 `core.hooksPath`；薄壳只定位
-`hnflow-stack` 并调用 `guard`，规则不复制进项目。`archive` 写 history、删契约、升 plan；
+`hnflow-stack` 并调用 `guard`，规则不复制进项目。`hnflow-stack commit` 先在 Python 跑
+`guard`，再执行 `git commit --no-verify`（`--amend` 走 `--amend --no-verify`），只绕过会因
+DSH 沙箱失败的本机 sh hook，不绕过 guard。`archive` 写 history、删契约、升 plan；
 `task new` 生成契约骨架。hook 可被 `--no-verify` 绕过，不是安全边界（ADR-0019）。
 
 ## 7. 插件装配
@@ -207,7 +209,7 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 
 ## 8. 边界
 
-- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、提交门引擎（`guard`/`hooks`/`archive`/`task new`，ADR-0019）、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
+- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、提交门引擎（`guard`/`hooks`/`commit`/`archive`/`task new`，ADR-0019）、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
 - **常驻模块拥有**：常驻会话的任务账本、派发/回收、记忆、历史与设置；它不是能力组，存储独立在 `$DSH_HOME/resident/`。它不裁决门禁/交付、不代替人审批、不激活能力组。
 - **能力组拥有**：可复用知识、规则、人设、命令、技能、工具引用与工作流。
 - **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`、
