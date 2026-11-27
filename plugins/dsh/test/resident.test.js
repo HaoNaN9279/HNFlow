@@ -1,0 +1,240 @@
+/**
+ * The resident P0 surface: the ledger, the reply path and the Fetch routes.
+ *
+ * The ledger is exercised through the real file store in a temporary directory;
+ * the routes take plain `Request` objects, so no HTTP server is involved.
+ */
+
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+
+import { apply } from '../index.js'
+import { createResidentRoutes, RESIDENT_ROUTES } from '../lib/resident/routes.js'
+import { createResidentService } from '../lib/resident/service.js'
+import { createResidentStore, parseLedger } from '../lib/resident/store.js'
+
+/**
+ * Create a temporary resident root and a clock that advances one second.
+ * @param {import('node:test').TestContext} t - test context.
+ * @returns {{root: string, now: () => string}} wiring.
+ */
+async function temporaryRoot(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-resident-'))
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+  let tick = 0
+  return {
+    root,
+    now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, tick++)).toISOString(),
+  }
+}
+
+/**
+ * Find one route.
+ * @param {Record<string, any>[]} routes - routes.
+ * @param {string} routePath - path.
+ * @returns {Record<string, any>} route.
+ */
+function route(routes, routePath) {
+  const found = routes.find((entry) => entry.path === routePath)
+  assert.notEqual(found, undefined, `no route ${routePath}`)
+  return found
+}
+
+/**
+ * Run one GET route.
+ * @param {Record<string, any>} entry - route.
+ * @param {string} url - URL.
+ * @returns {Promise<{status: number, body: Record<string, any>}>} response.
+ */
+async function get(entry, url) {
+  const response = await entry.fetch(new Request(url))
+  return { status: response.status, body: await response.json() }
+}
+
+/**
+ * Run one POST route.
+ * @param {Record<string, any>} entry - route.
+ * @param {Record<string, any>} body - body.
+ * @returns {Promise<{status: number, body: Record<string, any>}>} response.
+ */
+async function post(entry, body) {
+  const response = await entry.fetch(
+    new Request(`http://host${entry.path}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+test('the ledger allocates ordered ids and lists the latest activity first', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const first = await store.createTask({ title: 'first', brief: 'one', cwd: '/p' })
+  const second = await store.createTask({ title: 'second', brief: 'two' })
+  assert.equal(first.id, 'RT-0001')
+  assert.equal(second.id, 'RT-0002')
+  assert.equal(first.status, 'queued')
+  assert.equal(second.preset, 'hnflow')
+  await store.updateTask(first.id, { status: 'running' })
+  const tasks = await store.listTasks()
+  assert.deepEqual(tasks.map((task) => task.id), ['RT-0001', 'RT-0002'])
+  assert.equal(tasks[0].status, 'running')
+})
+
+test('a reply is stored, marks the card unread, and reports whether it woke the resident', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const created = await store.createTask({ title: 'reply me' })
+  /** @type {Record<string, any>[]} */
+  const wakes = []
+  const service = createResidentService({
+    store,
+    wake: async (input) => {
+      wakes.push(input)
+      return false
+    },
+  })
+  const result = await service.reply(created.id, 'please continue')
+  assert.equal(result.woke, false)
+  assert.equal(result.task.unread, true)
+  assert.equal(result.task.lastEvent.kind, 'reply')
+  assert.equal(result.task.lastEvent.text, 'please continue')
+  assert.equal(wakes.length, 1)
+  const stored = await store.getTask(created.id)
+  assert.equal(stored.events.length, 1)
+})
+
+test('a failed wake keeps the reply on the card', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const created = await store.createTask({ title: 'wake failure' })
+  const service = createResidentService({
+    store,
+    wake: async () => {
+      throw new Error('no idle session')
+    },
+  })
+  const result = await service.reply(created.id, 'still here?')
+  assert.equal(result.woke, false)
+  assert.equal(result.task.unread, true)
+  const stored = await store.getTask(created.id)
+  assert.equal(stored.lastEvent.text, 'still here?')
+})
+
+test('the ledger rejects unknown statuses and oversized briefs', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  await assert.rejects(store.createTask({ title: 'too long', brief: 'x'.repeat(2001) }), (error) => error.code === 'brief-too-long')
+  const created = await store.createTask({ title: 'valid' })
+  await assert.rejects(store.updateTask(created.id, { status: 'paused' }), (error) => error.code === 'status-invalid')
+  await assert.rejects(store.reply('RT-9999', 'x'), (error) => error.code === 'task-missing')
+})
+
+test('a ledger whose next counter lags behind still allocates a fresh id', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  await store.createTask({ title: 'first' })
+  const file = path.join(root, 'tasks.json')
+  const ledger = JSON.parse(await readFile(file, 'utf8'))
+  ledger.next = 1
+  await writeFile(file, JSON.stringify(ledger))
+  const reopened = createResidentStore({ root, now })
+  await reopened.open()
+  const second = await reopened.createTask({ title: 'second' })
+  assert.equal(second.id, 'RT-0002')
+  assert.deepEqual((await reopened.listTasks()).map((task) => task.title), ['second', 'first'])
+})
+
+test('a future ledger version and a task without events are rejected', async () => {
+  assert.throws(() => parseLedger({ version: 9, next: 1, tasks: {} }), (error) => error.code === 'ledger-invalid')
+  assert.throws(
+    () => parseLedger({ version: 1, next: 1, tasks: { 'RT-0001': { status: 'queued' } } }),
+    (error) => error.code === 'ledger-invalid',
+  )
+})
+
+test('the routes expose the ledger, validate ids and map a missing task to 404', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const service = createResidentService({ store })
+  const routes = createResidentRoutes({ service })
+  assert.deepEqual(
+    routes.map((entry) => entry.path),
+    [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply],
+  )
+  for (const entry of routes) {
+    assert.equal(entry.requestBody, 'buffered')
+    assert.ok(Array.isArray(entry.methods))
+  }
+  const created = await service.createTask({ title: 'route me', brief: 'brief' })
+  const listed = await get(route(routes, RESIDENT_ROUTES.tasks), `http://host${RESIDENT_ROUTES.tasks}`)
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.tasks.length, 1)
+  const one = await get(route(routes, RESIDENT_ROUTES.task), `http://host${RESIDENT_ROUTES.task}?id=${created.id}`)
+  assert.equal(one.status, 200)
+  assert.equal(one.body.task.id, created.id)
+  const missingId = await get(route(routes, RESIDENT_ROUTES.task), `http://host${RESIDENT_ROUTES.task}`)
+  assert.equal(missingId.status, 400)
+  const unknown = await get(route(routes, RESIDENT_ROUTES.task), `http://host${RESIDENT_ROUTES.task}?id=RT-9999`)
+  assert.equal(unknown.status, 404)
+  assert.equal(unknown.body.code, 'task-missing')
+  const spaced = await get(route(routes, RESIDENT_ROUTES.task), `http://host${RESIDENT_ROUTES.task}?id=%20${created.id}%20`)
+  assert.equal(spaced.status, 200)
+  const unknownReply = await post(route(routes, RESIDENT_ROUTES.reply), { taskId: 'RT-9999', text: 'x' })
+  assert.equal(unknownReply.status, 404)
+  const missingText = await post(route(routes, RESIDENT_ROUTES.reply), { taskId: created.id })
+  assert.equal(missingText.status, 400)
+  assert.equal(missingText.body.code, 'field-required')
+  const notJson = await route(routes, RESIDENT_ROUTES.reply).fetch(
+    new Request('http://host/api/resident/reply', { method: 'POST', body: 'not json' }),
+  )
+  assert.equal(notJson.status, 400)
+  assert.equal((await notJson.json()).code, 'invalid-json')
+  const replied = await post(route(routes, RESIDENT_ROUTES.reply), { taskId: created.id, text: 'go' })
+  assert.equal(replied.status, 200)
+  assert.equal(replied.body.woke, false)
+  assert.equal(replied.body.task.unread, true)
+})
+
+test('the resident row provides ctx.resident and registers its three routes', async (t) => {
+  const { root } = await temporaryRoot(t)
+  /** @type {Record<string, any>} */
+  const services = {}
+  /** @type {Record<string, any>[]} */
+  const routes = []
+  /** @type {Function[]} */
+  const effects = []
+  const ctx = {
+    logger: { warn() {}, info() {}, error() {} },
+    provide(name, value) {
+      services[name] = value
+    },
+    inject(_deps, callback) {
+      callback({ connection: { fetch: { register(entry) { routes.push(entry) } } } })
+    },
+    effect(fn) {
+      effects.push(fn)
+    },
+  }
+  apply(ctx, { role: 'resident', residentDir: root })
+  assert.notEqual(services.resident, undefined)
+  assert.deepEqual(routes.map((entry) => entry.path), [RESIDENT_ROUTES.tasks, RESIDENT_ROUTES.task, RESIDENT_ROUTES.reply])
+  assert.equal(effects.length, 1)
+  await services.resident.open()
+  const created = await services.resident.createTask({ title: 'plugin row' })
+  assert.equal(created.id, 'RT-0001')
+  for (const dispose of effects) await dispose()
+})

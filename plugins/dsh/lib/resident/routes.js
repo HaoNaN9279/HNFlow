@@ -1,0 +1,128 @@
+/**
+ * Fetch routes for the resident task page.
+ *
+ * Exact paths with query parameters, matching the rest of the plugin: the
+ * host's fetch registry registers exact paths, so `:id` segments cannot be
+ * routed here.
+ */
+
+/** Route paths registered on the Connection fetch registry. */
+export const RESIDENT_ROUTES = Object.freeze({
+  tasks: '/api/resident/tasks',
+  task: '/api/resident/task',
+  reply: '/api/resident/reply',
+})
+
+/**
+ * Build the resident route list.
+ * @param {{service: Record<string, any>}} options - wiring.
+ * @returns {Record<string, any>[]} route definitions.
+ */
+export function createResidentRoutes(options) {
+  const { service } = options
+
+  const tasksRoute = {
+    path: RESIDENT_ROUTES.tasks,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async () => {
+      try {
+        return json({ ok: true, tasks: await service.listTasks() })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const taskRoute = {
+    path: RESIDENT_ROUTES.task,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const id = (new URL(request.url).searchParams.get('id') ?? '').trim()
+        if (id.trim().length === 0) return json({ ok: false, code: 'field-required', message: 'id is required' }, 400)
+        const task = await service.getTask(id)
+        if (task === null) return json({ ok: false, code: 'task-missing', message: `no resident task ${id}` }, 404)
+        return json({ ok: true, task })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const replyRoute = {
+    path: RESIDENT_ROUTES.reply,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const id = required(body, 'taskId')
+        const text = required(body, 'text')
+        const result = await service.reply(id, text)
+        return json({ ok: true, task: result.task, woke: result.woke })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  return [tasksRoute, taskRoute, replyRoute]
+}
+
+/**
+ * Require a non-empty string field.
+ * @param {Record<string, any>} body - request body.
+ * @param {string} name - field name.
+ * @returns {string} value.
+ */
+function required(body, name) {
+  const value = body?.[name]
+  if (typeof value !== 'string' || value.trim().length === 0) throw coded('field-required', `${name} is required`)
+  return value.trim()
+}
+
+/**
+ * JSON response with no caching.
+ * @param {unknown} value - body.
+ * @param {number} [status] - status code.
+ * @returns {Response} response.
+ */
+function json(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  })
+}
+
+/**
+ * Translate a service failure into a JSON response.
+ * @param {unknown} error - thrown value.
+ * @returns {Response} response.
+ */
+function failure(error) {
+  const code = /** @type {any} */ (error)?.code
+  const badRequest = typeof code === 'string' && ['invalid-json', 'field-required', 'status-invalid', 'brief-too-long'].includes(code)
+  const status = badRequest ? 400 : typeof code === 'string' && code.endsWith('-missing') ? 404 : 500
+  return json(
+    {
+      ok: false,
+      code: typeof code === 'string' ? code : 'internal',
+      message: String(error?.message ?? error),
+    },
+    status,
+  )
+}
+
+/**
+ * Build a coded error.
+ * @param {string} code - stable code.
+ * @param {string} message - human message.
+ * @returns {Error} error.
+ */
+function coded(code, message) {
+  return Object.assign(new Error(message), { code })
+}

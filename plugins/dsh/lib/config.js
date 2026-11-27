@@ -84,11 +84,13 @@ export const DEFAULT_CONFIG = Object.freeze({
   inventoryTextBytes: 65536,
   /** Preferred default agent name; empty falls back to the plan default. */
   defaultAgent: '',
+  /** Resident ledger root; empty means `$DSH_HOME/resident`. */
+  residentDir: '',
 })
 
 /** Keys whose value is a list of strings rather than a scalar. */
 const STRING_LISTS = new Set(['presetAllowlist'])
-const ROLES = new Set(['core', 'preset', 'pass', 'ui'])
+const ROLES = new Set(['core', 'preset', 'pass', 'ui', 'resident'])
 
 /**
  * Coerce a raw row config into the plugin's shape.

@@ -30,6 +30,14 @@
       config:
         role: core
 
+    # Optional resident super-agent row: the task ledger and the card routes.
+    # It never imports the orchestrator, so disabling this row removes the
+    # resident surface and keeps HNFlow fully usable (ADR-0015).
+    - id: resident-core
+      name: dsh-hnflow
+      config:
+        role: resident
+
     # Client half. It registers the sidebar page, the session tab, the right
     # sidebar page and the notice; it renders nothing outside its own surfaces.
     - id: hnflow-ui

@@ -1,0 +1,105 @@
+/**
+ * The resident service.
+ *
+ * It is the only writer of the ledger and the only place that knows how a card
+ * reply becomes a wake-up. The store owns bytes; this layer owns the contract
+ * the page and the resident prompt share.
+ */
+
+/**
+ * Create the resident service.
+ * @param {{
+ *   store: Record<string, any>,
+ *   wake?: (input: {task: Record<string, any>, text: string}) => Promise<boolean> | boolean,
+ *   logger?: Record<string, any>,
+ * }} options - wiring.
+ * @returns {Record<string, any>} service.
+ */
+export function createResidentService(options) {
+  const store = options.store
+  const logger = options.logger ?? {}
+  const wake = options.wake
+
+  return {
+    /**
+     * Open the ledger.
+     * @returns {Promise<void>} resolves once readable.
+     */
+    open() {
+      return store.open()
+    },
+
+    /**
+     * Release resources; the file store keeps nothing open.
+     * @returns {Promise<void>} resolves always.
+     */
+    async close() {},
+
+    /**
+     * Every task, newest activity first.
+     * @returns {Promise<Record<string, any>[]>} tasks.
+     */
+    listTasks() {
+      return store.listTasks()
+    },
+
+    /**
+     * One task, or null.
+     * @param {string} id - task id.
+     * @returns {Promise<Record<string, any> | null>} task.
+     */
+    getTask(id) {
+      return store.getTask(id)
+    },
+
+    /**
+     * Create a task.
+     * @param {Record<string, any>} input - title/brief/preset/cwd.
+     * @returns {Promise<Record<string, any>>} task.
+     */
+    createTask(input) {
+      return store.createTask(input)
+    },
+
+    /**
+     * Record a dispatch or worker event.
+     * @param {string} id - task id.
+     * @param {{kind: string, text: string, unread?: boolean}} event - event.
+     * @returns {Promise<Record<string, any>>} task.
+     */
+    recordEvent(id, event) {
+      return store.appendEvent(id, event)
+    },
+
+    /**
+     * Clear the card's unread flag.
+     * @param {string} id - task id.
+     * @returns {Promise<Record<string, any>>} task.
+     */
+    markRead(id) {
+      return store.markRead(id)
+    },
+
+    /**
+     * Store a human reply, then try to wake the resident session.
+     *
+     * The write happens even when no wake seam exists or the wake fails: the
+     * message is never lost, and the card stays unread for the next human turn.
+     * @param {string} id - task id.
+     * @param {string} text - reply text.
+     * @returns {Promise<{task: Record<string, any>, woke: boolean}>} result.
+     */
+    async reply(id, text) {
+      const task = await store.reply(id, text)
+      let woke = false
+      if (typeof wake === 'function') {
+        try {
+          woke = (await wake({ task, text })) === true
+        } catch (error) {
+          logger.warn?.('resident: the wake-up failed; the reply stays on the card: %o', error)
+        }
+      }
+      return { task, woke }
+    },
+  }
+}

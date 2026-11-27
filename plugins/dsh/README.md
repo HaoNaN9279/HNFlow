@@ -34,6 +34,18 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 | 运行 | 左栏流程/运行/收件箱，人工门禁与交付在收件箱 |
 | 会话标签 | 会话标签行里的 `HNFlow` 标签，列出当前会话的 HNFlow 运行；只有当前显示的会话处于 HNFlow 模式时这个标签才出现 |
 
+## 常驻 Agent（可选）
+
+`cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
+`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。P0 只开三条只读/回复接口：
+
+- `GET /api/resident/tasks`
+- `GET /api/resident/task?id=RT-0001`
+- `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"..."}`
+
+回复先写账本；唤醒常驻会话的宿主接线仍在验证，未接通时消息留在卡片并标未读。禁用该行不影响
+HNFlow 其余功能。
+
 ## 项目登记表
 
 HNFlow 在会话激活或 `hnflow-stack init` / `activate` 成功后，把项目绝对路径、名称、仓库路径
