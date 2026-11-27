@@ -150,6 +150,38 @@ test('the UI row and an unconfigured host row register nothing', async () => {
   assert.equal(ctx.registered.commands.length, 0)
 })
 
+test('the resident-preset row registers only the ledger tool and the resident prompt', async () => {
+  const ctx = fakeContext()
+  /** @type {Record<string, any>[]} */
+  const created = []
+  const events = []
+  const updates = []
+  const read = []
+  ctx.services.resident = {
+    async listTasks() { return [] },
+    async getTask(id) { return id === 'RT-9999' ? null : { id, title: 't', status: 'queued', events: [] } },
+    async createTask(input) { created.push(input); return { id: 'RT-0001', ...input, status: 'queued', events: [] } },
+    async updateTask(id, patch) { updates.push({ id, patch }); return { id, title: 't', status: patch.status ?? 'queued', events: [] } },
+    async recordEvent(id, input) { events.push(input); return { id, title: 't', status: 'queued', events: [] } },
+    async markRead(id) { read.push(id); return { id, title: 't', status: 'queued', events: [] } },
+  }
+  apply(ctx, { role: 'resident-preset' })
+  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['resident_task'])
+  assert.deepEqual(ctx.registered.sections.map((section) => section.name), ['resident:core'])
+  const tool = ctx.registered.tools[0]
+  await tool.execute({ action: 'create', title: 'dispatch later', brief: 'do it' }, { agent: { session: { id: 's' } } })
+  assert.equal(created[0].preset, 'hnflow')
+  assert.equal(created[0].cwd, '/w')
+  await tool.execute({ action: 'event', task_id: 'RT-0001', message: 'worker needs a human' }, { agent: { session: { id: 's' } } })
+  assert.equal(events[0].text, 'worker needs a human')
+  await tool.execute({ action: 'update', task_id: 'RT-0001', status: 'running', pendingApproval: true }, { agent: { session: { id: 's' } } })
+  assert.deepEqual(updates[0].patch, { status: 'running', pendingApproval: true })
+  await tool.execute({ action: 'mark_read', task_id: 'RT-0001' }, { agent: { session: { id: 's' } } })
+  assert.deepEqual(read, ['RT-0001'])
+  assert.match(await tool.execute({ action: 'list' }, { agent: { session: { id: 's' } } }), /no tasks/u)
+  assert.match(await tool.execute({ action: 'get', task_id: 'RT-9999' }, {}), /error task-missing/u)
+})
+
 test('the config schema exists when schemastery resolves, and defaults are safe', () => {
   // Under plain Node the harness package is absent; the plugin must still load.
   assert.equal(Config === undefined || Config.type === 'object', true)

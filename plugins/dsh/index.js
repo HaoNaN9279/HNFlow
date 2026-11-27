@@ -32,6 +32,9 @@ import { residentRoot } from './lib/resident/config.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
 import { createResidentStore } from './lib/resident/store.js'
+import { createResidentTool } from './lib/resident/tool.js'
+import { RESIDENT_PROMPT } from './lib/resident/prompt.js'
+import { createResidentWake } from './lib/resident/wake.js'
 import { apply as applyCapability } from './capability/index.js'
 
 /** Plugin name shown in Loader diagnostics. */
@@ -136,6 +139,10 @@ export function apply(ctx, rawConfig) {
     applyResident(ctx, config)
     return
   }
+  if (config.role === 'resident-preset') {
+    applyResidentPreset(ctx, config)
+    return
+  }
   if (config.role !== 'preset') return
   applyPreset(ctx, config)
   try {
@@ -213,7 +220,31 @@ export function applyPass(ctx, config) {
 export function applyResident(ctx, config) {
   const logger = ctx.logger
   const store = createResidentStore({ root: residentRoot(config), logger })
-  const service = createResidentService({ store, logger })
+  /**
+   * Import the harness message factory through the Loader when possible.
+   * @returns {Promise<Function>} `createUserMessage`.
+   */
+  const loadUserMessage = async () => {
+    const internal = ctx.get?.('loader')?.internal
+    const module = typeof internal?.import === 'function'
+      ? await internal.import('@deepseek-ai/dsh-llm', new URL('./', import.meta.url).href, {})
+      : await import('@deepseek-ai/dsh-llm')
+    return module.createUserMessage
+  }
+  /**
+   * Only the resident preset may be woken from a task card. Agent ids are not
+   * secrets, so without this guard any caller of the reply route could inject a
+   * user turn into an unrelated worker.
+   * @param {Record<string, any>} agent - a live agent from the registry.
+   * @returns {boolean} whether it runs the resident preset.
+   */
+  const isWakeTarget = (agent) => {
+    const presets = ctx.get?.('agentPresets')
+    if (presets === undefined || presets === null || typeof presets.presetForSession !== 'function') return false
+    return presets.presetForSession(agent.session) === 'resident'
+  }
+  const wake = createResidentWake({ agents: () => ctx.get?.('agents'), isWakeTarget, loadUserMessage, logger })
+  const service = createResidentService({ store, wake, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')
@@ -243,6 +274,59 @@ export function applyResident(ctx, config) {
     'hnflow: close the resident ledger',
   )
   return service
+}
+
+/**
+ * Preset row: the resident persona, rules and ledger tool.
+ *
+ * It intentionally does not mount capability groups, HNFlow skills or the flow
+ * tools. The resident talks, dispatches and records; it does not execute work.
+ * @param {Record<string, any>} ctx - Cordis plugin context.
+ * @param {ReturnType<typeof resolveConfig>} config - resolved config.
+ * @returns {void}
+ */
+export function applyResidentPreset(ctx, config) {
+  const logger = ctx.logger
+  /**
+   * Effective working directory of this session.
+   * @param {unknown} agent - agent handle.
+   * @returns {string | null} absolute path, or null.
+   */
+  const cwdOf = (agent) => {
+    const handle = /** @type {{session?: object} | undefined} */ (agent ?? undefined)
+    if (handle?.session === undefined) return null
+    try {
+      const cwd = ctx.get('workingDirectory')?.get?.(handle.session)
+      return typeof cwd === 'string' && cwd.length > 0 ? cwd : null
+    } catch {
+      return null
+    }
+  }
+  ctx.inject(['resident', 'tools'], (scope) => {
+    try {
+      scope.tools.register(createResidentTool({ service: scope.resident, cwdOf }))
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot register resident_task: %o', error)
+    }
+  })
+  ctx.inject(['tools'], (scope) => {
+    let missing = true
+    try {
+      missing = scope.get?.('resident') === undefined
+    } catch {
+      missing = true
+    }
+    if (missing) {
+      logger?.warn?.('hnflow: resident preset needs the resident-core row; resident_task is not registered')
+    }
+  })
+  ctx.inject(['systemPrompt'], (promptScope) => {
+    try {
+      promptScope.systemPrompt.section({ name: 'resident:core', order: SECTION_ORDER, text: RESIDENT_PROMPT })
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot register the resident prompt: %o', error)
+    }
+  })
 }
 
 /**

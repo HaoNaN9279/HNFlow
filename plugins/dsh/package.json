@@ -15,6 +15,7 @@
     "client.js",
     "lib/",
     "capability/",
+    "resident/",
     "skills/",
     "examples/",
     "cordis.patch.yml"

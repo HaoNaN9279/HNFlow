@@ -15,6 +15,7 @@ import { apply } from '../index.js'
 import { createResidentRoutes, RESIDENT_ROUTES } from '../lib/resident/routes.js'
 import { createResidentService } from '../lib/resident/service.js'
 import { createResidentStore, parseLedger } from '../lib/resident/store.js'
+import { createResidentWake } from '../lib/resident/wake.js'
 
 /**
  * Create a temporary resident root and a clock that advances one second.
@@ -141,6 +142,15 @@ test('the ledger rejects unknown statuses and oversized briefs', async (t) => {
   await assert.rejects(store.reply('RT-9999', 'x'), (error) => error.code === 'task-missing')
 })
 
+test('a report is clamped to the card budget', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const created = await store.createTask({ title: 'report' })
+  const updated = await store.updateTask(created.id, { report: '1\n2\n3\n4\n5\n6\n7' })
+  assert.equal(updated.report, '1\n2\n3\n4\n5')
+})
+
 test('a ledger whose next counter lags behind still allocates a fresh id', async (t) => {
   const { root, now } = await temporaryRoot(t)
   const store = createResidentStore({ root, now })
@@ -206,7 +216,71 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
   const replied = await post(route(routes, RESIDENT_ROUTES.reply), { taskId: created.id, text: 'go' })
   assert.equal(replied.status, 200)
   assert.equal(replied.body.woke, false)
+  assert.equal(replied.body.wakeReason, 'no-wake')
   assert.equal(replied.body.task.unread, true)
+  const badSession = await post(route(routes, RESIDENT_ROUTES.reply), { taskId: created.id, text: 'go', sessionId: 7 })
+  assert.equal(badSession.status, 400)
+  assert.equal(badSession.body.code, 'field-required')
+  /** @type {Record<string, any>[]} */
+  const captured = []
+  const wakingService = createResidentService({
+    store,
+    wake: async (input) => { captured.push(input); return { woke: true } },
+  })
+  const wakingRoutes = createResidentRoutes({ service: wakingService })
+  const woken = await post(route(wakingRoutes, RESIDENT_ROUTES.reply), { taskId: created.id, text: 'go', sessionId: 'resident-1' })
+  assert.equal(woken.status, 200)
+  assert.equal(woken.body.woke, true)
+  assert.equal(woken.body.wakeReason, null)
+  assert.equal(captured[0].sessionId, 'resident-1')
+})
+
+test('the wake seam follows up on an idle agent and degrades without one', async () => {
+  /** @type {Record<string, any>[]} */
+  const followed = []
+  const wake = createResidentWake({
+    agents: {
+      get(id) {
+        return id === 'resident-1'
+          ? { session: { id }, followup(message) { followed.push(message) } }
+          : id === 'worker-1' ? { session: { id }, followup(message) { followed.push(message) } } : undefined
+      },
+    },
+    isWakeTarget: (agent) => agent.session.id === 'resident-1',
+    loadUserMessage: () => ({ content, source }) => ({ content, source }),
+  })
+  const missedSession = await wake({ task: { id: 'RT-0001' }, text: 'go' })
+  assert.deepEqual(missedSession, { woke: false, reason: 'no-session' })
+  const missedAgent = await wake({ task: { id: 'RT-0001' }, text: 'go', sessionId: 'other' })
+  assert.deepEqual(missedAgent, { woke: false, reason: 'no-agent' })
+  const missedPreset = await wake({ task: { id: 'RT-0001' }, text: 'go', sessionId: 'worker-1' })
+  assert.deepEqual(missedPreset, { woke: false, reason: 'not-resident' })
+  const woke = await wake({ task: { id: 'RT-0001' }, text: 'go', sessionId: 'resident-1' })
+  assert.deepEqual(woke, { woke: true, reason: null })
+  assert.equal(followed.length, 1)
+  assert.equal(followed[0].source.kind, 'user')
+  assert.match(followed[0].content[0].text, /RT-0001.*go/u)
+})
+
+test('a reply passes the resident session to the wake seam and exposes its reason', async (t) => {
+  const { root, now } = await temporaryRoot(t)
+  const store = createResidentStore({ root, now })
+  await store.open()
+  const created = await store.createTask({ title: 'session wake' })
+  /** @type {Record<string, any>[]} */
+  const wakes = []
+  const service = createResidentService({
+    store,
+    wake: async (input) => {
+      wakes.push(input)
+      return { woke: true }
+    },
+  })
+  const result = await service.reply(created.id, 'go', { sessionId: 'resident-1' })
+  assert.equal(result.woke, true)
+  assert.equal(result.wakeReason, null)
+  assert.equal(wakes[0].sessionId, 'resident-1')
+  assert.equal(wakes[0].task.id, created.id)
 })
 
 test('the resident row provides ctx.resident and registers its three routes', async (t) => {

@@ -68,6 +68,8 @@ function applyBundle(options = {}) {
   const injected = [];
   /** @type {Record<string, any>[]} */
   const menus = [];
+  /** @type {Record<string, any>[]} */
+  const rightTabs = [];
   const currentSession = options.currentSession ?? "session-1";
   // The session's own agent-preset projection: the live source the standard
   // `useProjection` hook and this bundle both read.
@@ -122,6 +124,13 @@ function applyBundle(options = {}) {
             select: async () => {},
           }),
         },
+        sidebarRightTabs: {
+          register: (definition) => {
+            rightTabs.push(definition);
+            return () => {};
+          },
+        },
+        sidebarRight: {},
         sessions: {
           subagentAddress: () => undefined,
           binding: (sessionId) =>
@@ -154,7 +163,7 @@ function applyBundle(options = {}) {
     },
   };
   exports.apply(ctx);
-  return { entries, exports, injected, menus, setMode: mode.set };
+  return { entries, exports, injected, menus, rightTabs, setMode: mode.set };
 }
 
 /** Registered `slot:id-or-key` names, for readable assertions. */
@@ -181,6 +190,17 @@ test("the bundle registers the sidebar entry, the page and the notice", () => {
   assert.ok(names.includes("sidebar.panellist:hnflow"));
   assert.ok(names.includes("main:hnflow"));
   assert.ok(names.includes("shell.overlay:hnflow.notice"));
+});
+
+test("the bundle registers the resident task tab and its pane", () => {
+  const { entries, rightTabs } = applyBundle();
+  assert.ok(
+    rightTabs.some((definition) => definition.kind === "resident.tasks"),
+    "the resident tab type is missing",
+  );
+  const names = entryNames(entries);
+  assert.ok(names.includes("sidebar.right.pane.tab:resident.tasks"), "the resident pane is missing");
+  assert.ok(names.includes("sidebar.right.pane.tab.title:resident.tasks"), "the resident pane title is missing");
 });
 
 test("the bundle registers the capability surface in the composer", () => {
@@ -225,6 +245,18 @@ test("the bundle exposes pure layout helpers", () => {
   assert.equal(exports.internals.shortPath("D:\\work\\demo"), "work/demo");
   assert.equal(exports.internals.runLabel({ flowName: "f", status: "succeeded" }), "f · succeeded");
   assert.equal(exports.internals.rightTabDefinition().kind, "hnflow.inbox");
+  assert.equal(exports.internals.residentTabDefinition().kind, "resident.tasks");
+  assert.deepEqual(
+    exports.internals.residentCardLines({
+      status: "waiting",
+      worker: "s-2",
+      unread: true,
+      pendingApproval: true,
+      lastEvent: { text: "worker needs an approval" },
+    }),
+    ["waiting", "worker s-2", "未读", "待批", "worker needs an approval"],
+  );
+  assert.equal(exports.internals.residentWorkerId({ worker: { sessionId: "s-3" } }), "s-3");
 });
 
 test("the client injects every service the two halves read", () => {

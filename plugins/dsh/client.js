@@ -3690,8 +3690,233 @@ function createHnflowModule(require) {
     /** Right-sidebar page type. */
     const RIGHT_KIND = "hnflow.inbox";
 
+    /** Resident task page type. */
+    const RESIDENT_KIND = "resident.tasks";
+
+    /** Resident ledger routes. */
+    const RESIDENT_TASKS_PATH = "/api/resident/tasks";
+    const RESIDENT_REPLY_PATH = "/api/resident/reply";
+
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
+
+    /**
+     * Render the resident task ledger as cards.
+     *
+     * The page is read/reply only: dispatch, approvals and worker transcripts
+     * stay in their own surfaces. It polls the ledger instead of holding a
+     * model turn open.
+     * @param {Record<string, any>} props - slot props.
+     * @returns {unknown} React element.
+     */
+    function ResidentPage(props) {
+      const ctx = props.ctx;
+      const scope = residentSessionScope(ctx);
+      const sessionId = typeof props.sessionId === "string" && props.sessionId.length > 0
+        ? props.sessionId
+        : (mainSessionId(scope) ?? "");
+      const preset = typeof props.useProjection === "function"
+        ? props.useProjection("agentPreset")
+        : (sessionId.length > 0 ? sessionPreset(scope, sessionId) : null);
+      const [tasks, setTasks] = react.useState([]);
+      const [error, setError] = react.useState("");
+      const [note, setNote] = react.useState("");
+      const [selected, setSelected] = react.useState("");
+      const [draft, setDraft] = react.useState("");
+      const [busy, setBusy] = react.useState(false);
+
+      /**
+       * Reload the ledger.
+       * @returns {Promise<void>} resolves once rendered.
+       */
+      const reload = async () => {
+        if (preset !== null && preset !== "resident") return;
+        try {
+          const payload = await requestJson(RESIDENT_TASKS_PATH);
+          setTasks(Array.isArray(payload.tasks) ? payload.tasks : []);
+          setError("");
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      };
+
+      react.useEffect(() => {
+        if (preset !== null && preset !== "resident") return undefined;
+        void reload();
+        const timer = window.setInterval(() => { void reload(); }, 4000);
+        return () => { window.clearInterval(timer); };
+      }, [preset]);
+
+      /**
+       * Send the human reply to one card.
+       * @param {Record<string, any>} task - selected task.
+       * @returns {Promise<void>} resolves once sent.
+       */
+      const sendReply = async (task) => {
+        const text = draft.trim();
+        if (text.length === 0) return;
+        setBusy(true);
+        try {
+          const result = await requestJson(RESIDENT_REPLY_PATH, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ taskId: task.id, text, ...(sessionId.length > 0 ? { sessionId } : {}) }),
+          });
+          setDraft("");
+          setNote(result.woke === true ? "已回复并唤醒常驻会话" : `已回复（未唤醒：${result.wakeReason ?? "unknown"}）`);
+          await reload();
+        } catch (failure) {
+          setError(`${failure.code ?? "reply-failed"}: ${failure.message}`);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      const opener = residentWorkspace(ctx);
+
+      /**
+       * Switch the main view to a worker session when the host exposes it.
+       * @param {string} worker - worker session id.
+       * @returns {void}
+       */
+      const openWorker = (worker) => {
+        if (typeof opener?.openSession === "function") {
+          try {
+            opener.openSession(worker);
+          } catch (failure) {
+            setError(`打开会话失败：${String(failure?.message ?? failure)}`);
+          }
+          return;
+        }
+        setError("宿主没有打开会话的接口；请到会话列表打开该 worker。");
+      };
+
+      if (preset !== null && preset !== "resident") {
+        return h("div", { style: styles.empty }, "只在常驻（resident）会话显示任务。");
+      }
+
+      return h("div", { style: styles.page },
+        h("div", { style: styles.tabbar },
+          h("span", { style: { fontSize: "13px", fontWeight: 600 } }, "任务"),
+          h("button", { style: styles.linkButton, onClick: () => { void reload(); } }, busy ? "刷新中…" : "刷新"),
+        ),
+        note.length > 0 ? h("div", { style: styles.okBox }, note) : null,
+        error.length > 0 ? h("div", { style: styles.errorBox }, error) : null,
+        h("div", { style: styles.pane },
+          tasks.length === 0
+            ? h("div", { style: styles.empty }, "还没有任务。常驻会话用 resident_task 建一条。")
+            : tasks.map((task) => h("div", { key: task.id, style: styles.card },
+              h("div", { style: styles.cardTitle }, `${task.id} ${task.title}`),
+              h("div", { style: styles.meta }, residentCardLines(task).join(" · ")),
+              typeof task.brief === "string" && task.brief.length > 0 ? h("div", { style: styles.meta }, task.brief) : null,
+              h("div", { style: { display: "flex", gap: "8px", alignItems: "center" } },
+                residentWorkerId(task) !== ""
+                  ? h("button", {
+                    style: { ...styles.button, opacity: typeof opener?.openSession === "function" ? 1 : 0.5 },
+                    disabled: typeof opener?.openSession !== "function",
+                    title: typeof opener?.openSession === "function" ? "在主机视图中打开该 worker" : "宿主没有打开会话的接口",
+                    onClick: () => { openWorker(residentWorkerId(task)); },
+                  }, "打开 worker")
+                  : null,
+                h("button", { style: styles.button, onClick: () => { setSelected(selected === task.id ? "" : task.id); setNote(""); } }, selected === task.id ? "收起" : "回复"),
+              ),
+              selected === task.id
+                ? h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+                  h("textarea", { style: styles.input, value: draft, placeholder: "回复这条任务…", onChange: (event) => { setDraft(event.target.value); } }),
+                  h("button", { style: styles.buttonPrimary, disabled: busy || draft.trim().length === 0, onClick: () => { void sendReply(task); } }, busy ? "发送中…" : "发送回复"),
+                )
+                : null,
+            )),
+        ),
+      );
+    }
+
+    /**
+     * Read the session services the right-pane tab does not inject directly.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {{sessions?: any, uiSession?: any}} available services.
+     */
+    function residentSessionScope(ctx) {
+      /**
+       * Read one service defensively.
+       * @param {string} name - service name.
+       * @returns {any} service or undefined.
+       */
+      const read = (name) => {
+        try {
+          const viaGet = typeof ctx.get === "function" ? ctx.get(name) : undefined;
+          if (viaGet !== undefined) return viaGet;
+        } catch {
+          // fall through to the injected property
+        }
+        try {
+          return ctx[name];
+        } catch {
+          return undefined;
+        }
+      };
+      return { sessions: read("sessions"), uiSession: read("uiSession") };
+    }
+
+    /**
+     * Read the host workspace opener without tripping Cordis' uninjected-access
+     * guard.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {Record<string, any> | undefined} service when present.
+     */
+    function residentWorkspace(ctx) {
+      try {
+        const viaGet = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : undefined;
+        if (viaGet !== undefined) return viaGet;
+      } catch {
+        // fall through to the injected property
+      }
+      try {
+        return ctx.uiWorkspace;
+      } catch {
+        return undefined;
+      }
+    }
+
+    /**
+     * One card's status flags.
+     * @param {Record<string, any>} task - ledger task.
+     * @returns {string[]} pieces.
+     */
+    function residentCardLines(task) {
+      const pieces = [String(task.status ?? "queued")];
+      const worker = residentWorkerId(task);
+      if (worker.length > 0) pieces.push(`worker ${worker}`);
+      if (task.unread === true) pieces.push("未读");
+      if (task.pendingApproval === true) pieces.push("待批");
+      if (task.lastEvent && typeof task.lastEvent.text === "string") pieces.push(task.lastEvent.text);
+      return pieces;
+    }
+
+    /**
+     * Read a worker session id from the P0 string or P1 object shape.
+     * @param {Record<string, any>} task - ledger task.
+     * @returns {string} session id or ''.
+     */
+    function residentWorkerId(task) {
+      if (typeof task?.worker === "string") return task.worker;
+      if (typeof task?.worker?.sessionId === "string") return task.worker.sessionId;
+      return "";
+    }
+
+    /**
+     * The resident task tab type registration.
+     * @returns {Record<string, any>} definition.
+     */
+    function residentTabDefinition() {
+      return {
+        id: RESIDENT_KIND,
+        kind: RESIDENT_KIND,
+        priority: "extension",
+        title: () => "任务",
+        guide: [{ id: "resident-tasks", order: 60, title: () => "常驻任务", description: () => "任务卡片、回复与 worker 入口" }],
+      };
+    }
 
     /**
      * The right-sidebar tab type registration.
@@ -3827,10 +4052,17 @@ function createHnflowModule(require) {
         ctx.inject(["sidebarRightTabs", "sidebarRight"], (scope) => {
           const tabs = scope.sidebarRightTabs;
           if (!tabs || typeof tabs.register !== "function") return;
-          if (typeof scope.effect === "function") scope.effect(() => tabs.register(rightTabDefinition()), "hnflow: right tab type");
-          else tabs.register(rightTabDefinition());
+          if (typeof scope.effect === "function") {
+            scope.effect(() => tabs.register(rightTabDefinition()), "hnflow: right tab type");
+            scope.effect(() => tabs.register(residentTabDefinition()), "resident: task tab type");
+          } else {
+            tabs.register(rightTabDefinition());
+            tabs.register(residentTabDefinition());
+          }
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RIGHT_KIND, inject: () => ({ ctx }) }, HnflowPage));
           registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RIGHT_KIND }, () => h("span", null, "HNFlow")));
+          registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RESIDENT_KIND, inject: () => ({ ctx }) }, ResidentPage));
+          registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RESIDENT_KIND }, () => h("span", null, "任务")));
         });
       } catch {
         // this profile has no right sidebar; the page still shows the inbox
@@ -3842,7 +4074,7 @@ function createHnflowModule(require) {
     exports.apply = apply;
     exports.inject = inject;
     /** Pure helpers, exported for the contract tests. */
-    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, runLabel };
+    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, runLabel };
     return module.exports;
 }
 

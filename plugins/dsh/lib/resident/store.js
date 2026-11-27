@@ -26,6 +26,16 @@ export const TASK_STATUSES = Object.freeze(['queued', 'running', 'waiting', 'blo
 const TASK_ID = /^RT-\d{4,}$/u
 
 /**
+ * Keep a report inside the card budget.
+ * @param {unknown} value - report text.
+ * @returns {string} at most `reportMaxLines` lines.
+ */
+function clampReport(value) {
+  const lines = String(value).split('\n')
+  return lines.slice(0, RESIDENT_DEFAULTS.reportMaxLines).join('\n')
+}
+
+/**
  * Build the empty ledger.
  * @returns {{version: number, next: number, tasks: Record<string, any>}} ledger.
  */
@@ -251,7 +261,7 @@ export function createResidentStore(options) {
           task.status = patch.status
         }
         if (patch?.worker !== undefined) task.worker = patch.worker === null ? null : clone(patch.worker)
-        if (patch?.report !== undefined) task.report = patch.report === null ? null : String(patch.report)
+        if (patch?.report !== undefined) task.report = patch.report === null ? null : clampReport(patch.report)
         if (patch?.pendingApproval !== undefined) task.pendingApproval = patch.pendingApproval === true
         if (patch?.unread !== undefined) task.unread = patch.unread === true
         task.updatedAt = now()

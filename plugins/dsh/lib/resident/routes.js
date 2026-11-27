@@ -62,8 +62,9 @@ export function createResidentRoutes(options) {
         })
         const id = required(body, 'taskId')
         const text = required(body, 'text')
-        const result = await service.reply(id, text)
-        return json({ ok: true, task: result.task, woke: result.woke })
+        const sessionId = optional(body, 'sessionId')
+        const result = await service.reply(id, text, { sessionId })
+        return json({ ok: true, task: result.task, woke: result.woke, wakeReason: result.wakeReason })
       } catch (error) {
         return failure(error)
       }
@@ -83,6 +84,20 @@ function required(body, name) {
   const value = body?.[name]
   if (typeof value !== 'string' || value.trim().length === 0) throw coded('field-required', `${name} is required`)
   return value.trim()
+}
+
+/**
+ * Read an optional trimmed string field.
+ * @param {Record<string, any>} body - request body.
+ * @param {string} name - field name.
+ * @returns {string | undefined} value.
+ */
+function optional(body, name) {
+  const value = body?.[name]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') throw coded('field-required', `${name} must be a string`)
+  const trimmed = value.trim()
+  return trimmed.length === 0 ? undefined : trimmed
 }
 
 /**

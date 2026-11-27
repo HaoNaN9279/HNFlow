@@ -90,7 +90,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 
 /** Keys whose value is a list of strings rather than a scalar. */
 const STRING_LISTS = new Set(['presetAllowlist'])
-const ROLES = new Set(['core', 'preset', 'pass', 'ui', 'resident'])
+const ROLES = new Set(['core', 'preset', 'pass', 'ui', 'resident', 'resident-preset'])
 
 /**
  * Coerce a raw row config into the plugin's shape.

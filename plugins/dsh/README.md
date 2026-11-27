@@ -41,10 +41,11 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`
-- `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"..."}`
+- `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"...","sessionId":"<常驻会话 id>"}`；`sessionId` 可省略
 
-回复先写账本；唤醒常驻会话的宿主接线仍在验证，未接通时消息留在卡片并标未读。禁用该行不影响
-HNFlow 其余功能。
+回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
+
+`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具和基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
 
 ## 项目登记表
 

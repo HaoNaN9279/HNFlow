@@ -10,7 +10,7 @@
  * Create the resident service.
  * @param {{
  *   store: Record<string, any>,
- *   wake?: (input: {task: Record<string, any>, text: string}) => Promise<boolean> | boolean,
+ *   wake?: (input: {task: Record<string, any>, text: string, sessionId?: string}) => Promise<boolean | {woke?: boolean, reason?: string}> | boolean | {woke?: boolean, reason?: string},
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -62,6 +62,16 @@ export function createResidentService(options) {
     },
 
     /**
+     * Patch card-level fields.
+     * @param {string} id - task id.
+     * @param {Record<string, any>} patch - status/report/worker/pendingApproval/unread.
+     * @returns {Promise<Record<string, any>>} task.
+     */
+    updateTask(id, patch) {
+      return store.updateTask(id, patch)
+    },
+
+    /**
      * Record a dispatch or worker event.
      * @param {string} id - task id.
      * @param {{kind: string, text: string, unread?: boolean}} event - event.
@@ -87,19 +97,24 @@ export function createResidentService(options) {
      * message is never lost, and the card stays unread for the next human turn.
      * @param {string} id - task id.
      * @param {string} text - reply text.
-     * @returns {Promise<{task: Record<string, any>, woke: boolean}>} result.
+     * @param {{sessionId?: string}} [options] - resident session to wake.
+     * @returns {Promise<{task: Record<string, any>, woke: boolean, wakeReason: string | null}>} result.
      */
-    async reply(id, text) {
+    async reply(id, text, options = {}) {
       const task = await store.reply(id, text)
       let woke = false
+      let wakeReason = wake === undefined ? 'no-wake' : null
       if (typeof wake === 'function') {
         try {
-          woke = (await wake({ task, text })) === true
+          const outcome = await wake({ task, text, sessionId: options.sessionId })
+          woke = outcome === true || outcome?.woke === true
+          wakeReason = woke ? null : String(outcome?.reason ?? 'wake-failed')
         } catch (error) {
+          wakeReason = 'wake-failed'
           logger.warn?.('resident: the wake-up failed; the reply stays on the card: %o', error)
         }
       }
-      return { task, woke }
+      return { task, woke, wakeReason }
     },
   }
 }
