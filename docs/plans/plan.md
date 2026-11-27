@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：34
+- revision：35
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -90,3 +90,4 @@
 | 32 | 2026-11-28 | 提交门与任务变更边界（ADR-0019）：`kind/scope` 声明范围；`guard` + 项目薄壳 hook；`archive` 写 history/plan；M16 进行中（T0029） |
 | 33 | 2026-11-28 | T0029 验收归档：提交门与任务变更边界 |
 | 34 | 2026-11-28 | 提交包装（T0030）：`hnflow-stack commit` 先 guard 再 `--no-verify`，避开 DSH 沙箱下会失败的 sh hook；M17 进行中 |
+| 35 | 2026-11-28 | T0030 验收归档：提交包装命令 |

@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0030 | 提交包装命令 | hnflow-stack commit 先跑 guard 再以 --no-verify 提交；支持 --amend/--no-edit；提示词与 spec 同步；现有 hook 仍可拦截裸 git commit。 | c141e42 | HaoNaN |
 | T0029 | 提交门与任务变更边界 | 任务契约支持 kind/scope/also 精确校验；guard/hooks/archive/task new 可用；项目薄壳 hook 可安装；plan/history 由代码维护；存量任务只补已有信息；三套验证绿。 | c965a2d | HaoNaN 2026-11-28 |
 | T0028 | 常驻归档并开新段 | 历史页归档当前段；新建带默认模型路由的 resident 会话；注入摘要/未结任务/最近消息；切主视图 | 5c784fe | HaoNaN 2026-11-27 |
 | T0027 | 常驻历史与手动归档 | `epochs/<seq>.md`、分页读取、历史 tab；归档是快照，不切会话 | e7a8222 | HaoNaN 2026-11-27 |
