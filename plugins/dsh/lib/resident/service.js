@@ -15,6 +15,7 @@
  *   memory?: Record<string, any>,
  *   settings?: Record<string, any>,
  *   epochs?: Record<string, any>,
+ *   segments?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -27,6 +28,7 @@ export function createResidentService(options) {
   const memory = options.memory
   const settings = options.settings
   const epochs = options.epochs
+  const segments = options.segments
   /** @type {Promise<void> | null} */
   let opening = null
 
@@ -201,6 +203,18 @@ export function createResidentService(options) {
         throw Object.assign(new Error('the resident history seam is not wired'), { code: 'history-unavailable' })
       }
       return epochs.read(id, page)
+    },
+
+    /**
+     * Archive the current segment and create its successor.
+     * @param {{sessionId: string, cwd?: string}} input - displayed session.
+     * @returns {Promise<Record<string, any>>} new segment and archived epoch.
+     */
+    createSegment(input) {
+      if (segments === undefined || segments === null) {
+        throw Object.assign(new Error('the resident segment seam is not wired'), { code: 'segment-unavailable' })
+      }
+      return segments.create(input)
     },
 
     /**

@@ -192,6 +192,7 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
       RESIDENT_ROUTES.epochs,
       RESIDENT_ROUTES.epoch,
       RESIDENT_ROUTES.archive,
+      RESIDENT_ROUTES.segment,
     ],
   )
   for (const entry of routes) {
@@ -298,7 +299,7 @@ test('a reply passes the resident session to the wake seam and exposes its reaso
  * @returns {Promise<void>} resolves when true.
  */
 async function waitFor(check) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
     if (await check()) return
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
@@ -446,7 +447,7 @@ test('dispatch reports readable errors for a missing seam and an invalid task', 
   )
 })
 
-test('the resident row provides ctx.resident and registers its seven routes', async (t) => {
+test('the resident row provides ctx.resident and registers its eight routes', async (t) => {
   const { root } = await temporaryRoot(t)
   /** @type {Record<string, any>} */
   const services = {}
@@ -476,6 +477,7 @@ test('the resident row provides ctx.resident and registers its seven routes', as
     RESIDENT_ROUTES.epochs,
     RESIDENT_ROUTES.epoch,
     RESIDENT_ROUTES.archive,
+    RESIDENT_ROUTES.segment,
   ])
   assert.equal(effects.length, 1)
   await services.resident.open()

@@ -3703,6 +3703,7 @@ function createHnflowModule(require) {
     const RESIDENT_EPOCHS_PATH = "/api/resident/epochs";
     const RESIDENT_EPOCH_PATH = "/api/resident/epoch";
     const RESIDENT_ARCHIVE_PATH = "/api/resident/archive";
+    const RESIDENT_SEGMENT_PATH = "/api/resident/segment";
 
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
@@ -3938,6 +3939,40 @@ function createHnflowModule(require) {
         }
       };
 
+      const segment = async () => {
+        if (sessionId.length === 0 || busy) return;
+        setBusy(true);
+        try {
+          const payload = await requestResident(RESIDENT_SEGMENT_PATH, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sessionId })
+          });
+          const next = typeof payload.sessionId === "string" ? payload.sessionId : "";
+          let opened = false;
+          try {
+            const workspace = typeof props.ctx?.get === "function"
+              ? (props.ctx.get("uiWorkspace") ?? props.ctx.uiWorkspace)
+              : props.ctx?.uiWorkspace;
+            if (typeof workspace?.openSession === "function" && next.length > 0) {
+              workspace.openSession(next);
+              opened = true;
+            }
+          } catch {
+            // the history page still reports the new session id below
+          }
+          if (opened) return;
+          const refreshed = await load();
+          if (refreshed) {
+            setMessage(payload.seeded === false ? `已归档，新段 ${next}；种子未注入` : `已归档，新段 ${next}`);
+          }
+        } catch (failure) {
+          setMessage(String(failure?.message ?? failure));
+        } finally {
+          setBusy(false);
+        }
+      };
+
       const rows = epochs.map((item) => h("button", {
         key: item.id,
         type: "button",
@@ -3970,9 +4005,10 @@ function createHnflowModule(require) {
       return h("div", { className: "hnflow-resident-history", style: { padding: "12px" } }, [
         h("div", { key: "head", style: { display: "flex", gap: "8px", alignItems: "center" } }, [
           h("h3", { key: "title", style: { margin: 0 } }, "历史"),
-          h("button", { key: "archive", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void archive(); } }, busy ? "归档中…" : "归档当前段")
+          h("button", { key: "archive", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void archive(); } }, busy ? "归档中…" : "归档当前段"),
+          h("button", { key: "segment", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void segment(); } }, "归档并开新段")
         ]),
-        h("p", { key: "hint", style: { fontSize: "12px", opacity: 0.7 } }, "归档是当前段的快照，不切换会话，也不迁移记忆。"),
+        h("p", { key: "hint", style: { fontSize: "12px", opacity: 0.7 } }, "归档是当前段的快照；开新段会新建 resident 会话并切过去。"),
         message.length > 0 ? h("p", { key: "message" }, message) : null,
         rows.length === 0 ? h("p", { key: "empty" }, "还没有归档段。") : h("div", { key: "rows" }, rows),
         epoch === null ? null : h("div", { key: "reader", style: { marginTop: "12px", borderTop: "1px solid rgba(127,127,127,0.3)", paddingTop: "8px" } }, [

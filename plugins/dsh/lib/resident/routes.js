@@ -15,6 +15,7 @@ export const RESIDENT_ROUTES = Object.freeze({
   epochs: '/api/resident/epochs',
   epoch: '/api/resident/epoch',
   archive: '/api/resident/archive',
+  segment: '/api/resident/segment',
 })
 
 /**
@@ -145,7 +146,26 @@ export function createResidentRoutes(options) {
     },
   }
 
-  return [tasksRoute, taskRoute, replyRoute, configRoute, epochsRoute, epochRoute, archiveRoute]
+  const segmentRoute = {
+    path: RESIDENT_ROUTES.segment,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const sessionId = required(body, 'sessionId')
+        const cwd = optional(body, 'cwd')
+        const result = await service.createSegment({ sessionId, cwd })
+        return json({ ok: true, epoch: result.epoch, sessionId: result.sessionId, seeded: result.seeded })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  return [tasksRoute, taskRoute, replyRoute, configRoute, epochsRoute, epochRoute, archiveRoute, segmentRoute]
 }
 
 /**
@@ -223,9 +243,11 @@ function failure(error) {
     'repo-opt-in-required',
     'epoch-invalid',
     'session-empty',
+    'cwd-missing',
   ].includes(code)
   const notFound = code === 'session-not-found' || (typeof code === 'string' && code.endsWith('-missing'))
-  const status = badRequest ? 400 : notFound ? 404 : 500
+  const unavailable = typeof code === 'string' && code.endsWith('-unavailable')
+  const status = badRequest ? 400 : notFound ? 404 : unavailable ? 503 : 500
   return json(
     {
       ok: false,

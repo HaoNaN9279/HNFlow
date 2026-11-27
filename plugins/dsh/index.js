@@ -32,6 +32,7 @@ import { residentRoot } from './lib/resident/config.js'
 import { createResidentCapabilityTool } from './lib/resident/capability-tool.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
 import { createResidentEpochs } from './lib/resident/epochs.js'
+import { createResidentSegments } from './lib/resident/segments.js'
 import { createResidentMemory } from './lib/resident/memory.js'
 import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
@@ -264,13 +265,23 @@ export function applyResident(ctx, config) {
     return presets.presetForSession(agent.session) === 'resident'
   }
   const wake = createResidentWake({ agents: () => ctx.get?.('agents'), isWakeTarget, loadUserMessage, logger })
+  const segments = createResidentSegments({
+    epochs,
+    store,
+    agents: () => ctx.get?.('agents'),
+    agentPresets: () => ctx.get?.('agentPresets'),
+    agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
+    workspaces: () => ctx.get?.('workspaceRegistry'),
+    loadUserMessage,
+    logger,
+  })
   const dispatch = createResidentDispatch({
     subagents: () => ctx.get?.('subagents'),
     store,
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, memory, settings, epochs, logger })
+  const service = createResidentService({ store, wake, dispatch, memory, settings, epochs, segments, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')

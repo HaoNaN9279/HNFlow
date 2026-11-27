@@ -37,7 +37,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 ## 常驻 Agent（可选）
 
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
-`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口七条（P0 四条、历史三条）：
+`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口八条（P0 四条、历史三条、换段一条）：
 
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`
@@ -46,6 +46,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 - `GET /api/resident/epochs?limit=50`
 - `GET /api/resident/epoch?id=1&offset=0&limit=20`
 - `POST /api/resident/archive`，body `{"sessionId":"<常驻会话 id>"}`
+- `POST /api/resident/segment`，body `{"sessionId":"<常驻会话 id>"}`；归档并新建 resident 会话，返回 `sessionId` 与 `seeded`
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
@@ -59,7 +60,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 设置页的“常驻 Agent”段修改 `memoryDir` 与 `allowInRepo`，存在 `$DSH_HOME/resident/config.json`。`memoryDir` 必须绝对路径；目录先创建并检查可写；落在含 `.git` 的仓库内时必须勾选 `allowInRepo`。保存后记忆立即切到新目录，旧文件不迁移；`DSH_RESIDENT_MEMORY_DIR` 仍优先，此时设置页显示“环境变量覆盖”，保存只改文件不改变生效目录。
 
-常驻会话有“历史”tab：`归档当前段` 把当前会话里已有的 user/assistant 文本写成 `$DSH_HOME/resident/epochs/<seq>.md`，不读工具调用全文，也不切换会话；列表按段倒序，读取按 20 条分页。归档是快照，不迁移记忆；自动归档尚未接线。
+常驻会话有“历史”tab：`归档当前段` 把当前会话里已有的 user/assistant 文本写成 `$DSH_HOME/resident/epochs/<seq>.md`，不读工具调用全文，也不切换会话；`归档并开新段` 额外新建 resident 会话，把上一段摘要与未结任务注入新会话，并调用 `uiWorkspace.openSession` 切过去；新会话首屏为空，种子要等用户发第一条消息才被消费。列表按段倒序，读取按 20 条分页。归档是快照，不迁移记忆；自动阈值归档尚未接线。
 
 ## 项目登记表
 
