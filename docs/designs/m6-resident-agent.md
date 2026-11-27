@@ -1,12 +1,12 @@
 ---
 topic: m6-resident-agent
 title: M6 常驻 Agent
-status: draft
+status: decided
 updated: 2026-11-27
-related: [ADR-0015, ADR-0016]
+related: [ADR-0015, ADR-0016, ADR-0017]
 ---
 
-# M6 常驻 Agent 设计草案
+# M6 常驻 Agent 设计
 
 ## 1. 目标与非目标
 
@@ -21,6 +21,7 @@ related: [ADR-0015, ADR-0016]
 - D1 派发单位 = 工作会话，不直接派 flow run（D0008）。
 - D2 归档接受底层换段；界面按段懒加载（D0009）。
 - D3 v1 不接 HNFlow `run-ended`，工作会话完成用 DSH 通知（D0010）。
+- D4–D9 已全部拍板（D0014–D0019，ADR-0017）：能力地图运行时只读、回复写账本并唤醒、记忆 index-first、worker 可见可打开、完成分级唤醒、审批由人答。
 
 ## 3. 方案与取舍
 
@@ -43,15 +44,17 @@ related: [ADR-0015, ADR-0016]
 
 - 任务账本 `RT-xxxx`；并发 3；brief ≤2000 字；报告 ≤5 行；同一事件 60 秒合并。
 - 派发单位：工作会话（preset `hnflow`/`standard`，cwd 项目根）；v1 不直接派 flow run。
-- 完成信号：工作会话结束/失败由 DSH 通知 resident；v1 不订阅 HNFlow run 事件。
-- 只读能力清单（组/流程/Agent/模型层）回答“派给谁、该项目该用哪个组、何时做新组/新流程”；不加载组规则、不替人激活、不裁决门禁。
+- 完成信号：分级唤醒（D0018/ADR-0017）——失败、需人回复、超时立即唤醒 resident；成功只进账本，等下次人说话或空闲窗口汇总；v1 不订阅 HNFlow run 事件。
+- worker 可见性（D0017/ADR-0017）：任务卡片是索引不是唯一窗口，卡片必须能进入 worker 会话；宿主没有打开接口时退只读 transcript，不做黑盒。
+- 审批（D0019/ADR-0017）：worker 触发 DSH 审批时由人在 worker 会话回答；resident 不转发、不代答、不缓存授权；卡片标“待批”并给入口。
+- 能力清单（D0014）：运行时只读 `ctx.capability`（组/流程/Agent/模型层）与 `ctx.hnflow` 服务面，不落 md 快照；跨项目按目标 `.hnflow/stack.json` 解析；服务不可用时降级为问人。清单回答“派给谁、该项目该用哪个组、何时做新组/新流程”，不加载组规则、不替人激活、不裁决门禁。
 - 派发决策表（`procedures/dispatch.md`）：设计→Metis，开发→Hephaestus，制作→Daedalus，组/流程制作→对应制作技能；跨项目复用→core/domain 组，单项目→项目 `.hnflow/groups`，重复步骤→flow。
 - 项目激活/关闭由人执行；resident 只按项目类型与当前 stack 给建议，不代跑 `hnflow-stack activate`。
-- 不等待：不 sleep、不轮询、不等 job；回合结束即停；后台变化以 notice 注入，需人拍板才唤醒。
+- 不等待：不 sleep、不轮询、不等 job；回合结束即停；后台变化以 notice 注入，按上面的分级规则决定是否唤醒。
 
 ### 上下文与归档
 
-- 用户看到连续对话；底层按段（epoch）存，一段 = 一个 resident 会话；`/归档` 可手动触发，自动在回合末切。
+- 主聊天只显示当前段；换段 = 新 resident 会话；DSH 无改写历史接口，插件也不合并旧段消息。连续感由新段提示词里的“上一段摘要 + 未结任务摘要”提供；`/归档` 可手动触发，自动在回合末切。
 - 阈值：60k 硬归档；25k 且空闲 4h 软标记，下回合末归档；20k 以下不归档；阈值可配。
 - 归档动作：写 `epochs/<seq>.md`（摘要 + 精简对话）、写记忆、生成段摘要（≤2KB）；新段只注入静态前缀 + 段摘要 + 未结任务摘要（≤1KB），历史消息不进新段上下文。
 - 缓存：静态前缀（人设/规则/工具定义/记忆地图）冻结；记忆与任务摘要只在段首注入；回合中只追加；度量 `cache_hit_tokens`，P0 对比两会话前缀。
@@ -74,29 +77,41 @@ related: [ADR-0015, ADR-0016]
 
 ### 界面
 
-- 常驻会话右侧边栏新增“任务”页：所有任务卡片（状态、brief、worker、最近事件、待回复），卡片可直接回复。
+- 常驻会话右侧边栏新增“任务”页：所有任务卡片（状态、brief、worker、最近事件、待回复、待批），卡片可直接回复。
+- 卡片提供“打开 worker 会话”入口（D0017）；宿主无打开接口时展示只读 transcript，卡片仍标最近事件与待批状态。
 - 插件设置页加“常驻 Agent”段（`settings.section`，order 45）：`memoryDir`（默认值占位、目录选择/打开）、`allowInRepo`（仅落仓库内时出现）、只读显示 `$DSH_HOME/resident/`；保存走 `PUT /api/resident/config`，校验可写与仓库内 opt-in；不自动迁移旧记忆。
 - 客户端：任务页用 `sidebarRightTabs` + `sidebar.right.pane.tab`；历史页用 `conversation.view`；两者只在当前会话 preset=`resident` 时出现。
 - 主聊天只渲染当前段；历史走 `conversation.view` 的“历史”tab：先列段摘要，点开才取该段消息（每页 20 条或一段），不一次性加载全部。
 - `epochs/<seq>.md`：front-matter（sessionId/时间段/消息数/摘要）+ 精简对话；工具调用只留一行。
-- 读 `GET /api/resident/tasks`、`GET /api/resident/epochs?before=<seq>&limit=...`、`GET /api/resident/epochs/:id?offset=...`、`GET /api/resident/config`；回复 `POST /api/resident/tasks/:id/reply`，设置 `PUT /api/resident/config`。
-- 回复写账本并唤醒 resident；历史 tab 与任务页 3–5 秒轮询，不占模型回合。
+- 读 `GET /api/resident/tasks`、`GET /api/resident/tasks/:id/transcript`（退路）、`GET /api/resident/epochs?before=<seq>&limit=...`、`GET /api/resident/epochs/:id?offset=...`、`GET /api/resident/config`；回复 `POST /api/resident/tasks/:id/reply`，设置 `PUT /api/resident/config`。
+- 回复写账本并唤醒 resident（D0015）；不支持向空闲会话注入时，消息留在账本，下次人说话时处理，卡片标未读。历史 tab 与任务页 3–5 秒轮询，不占模型回合。
 
 ### 阶段与完成标准
 
-- P0 会话/通知/账本/侧边栏只读；P1 派发与回收；P2 记忆；P3 巩固与能力地图。
-- 禁用 resident 行后 `node test/run.mjs` 全绿；resident 单测覆盖 noWait、归档、检索；侧边栏能显示并回复一条任务。
+- P0 会话/通知/账本/侧边栏只读，并先做 §5 的宿主探针；P1 派发与回收；P2 记忆；P3 巩固与能力地图。
+- P0 完成后侧边栏能显示并回复一条任务；探针失败的项按 §5 的降级走，不阻塞 P1。
+- 禁用 resident 行后 `node test/run.mjs` 全绿；resident 单测覆盖 noWait、归档、检索。
 
-## 5. 未决问题
+## 5. 已定决策与待验证
 
-所有问题由用户拍板；时间：M6 开工前。
+已拍板（台账 D0014–D0019，ADR-0017）：
 
-1. D4 能力地图：运行时只读 `ctx.capability` 清单（推荐），还是预生成 md 快照。
-2. D5 侧边栏回复落点：写账本并唤醒 resident（推荐），还是直接 steer 工作会话。
-3. D6 记忆检索：index-first + grep 兜底（推荐），还是 P3 引入向量。
+1. D4 能力地图：运行时只读 `ctx.capability`，不落 md 快照（D0014）。
+2. D5 回复落点：写账本并唤醒 resident（D0015）；不支持空闲会话注入时退化为下次人说话时处理，卡片标未读。
+3. D6 记忆检索：index-first + grep 兜底（D0016）；向量留 P3，按实测漏查率决定。
+4. worker 可见性：卡片可打开 worker 会话（D0017）；无宿主接口退只读 transcript。
+5. 完成通知：分级唤醒（D0018）；失败/待回复/超时唤醒，成功静默入账本。
+6. 审批：人在 worker 会话回答（D0019）；resident 不代答、不成为权限中介。
+
+P0 必须先验证的宿主行为（失败按上面降级，不改结论）：
+
+- 向空闲 resident 会话注入一条用户消息并开新一轮；
+- 子会话完成 notice 是否自动开新一轮，还是只落账本；
+- 从客户端打开一个 worker 子会话；
+- worker 触发审批时的路由与失败方式（排队等待还是立即拒绝）。
 
 ## 6. 下一步与恢复入口
 
-- 新会话从这里继续：先读 §5，按 D4–D6 提问；不要重新访谈已定的 D1–D3。
-- 三个问题拍板后，草案改 `status: decided`，写入台账/ADR，再拆 M6 实施任务。
+- 新会话从这里继续：决策已定，读 §4 与 §5 的探针即可；不要重新访谈 D1–D9。
+- 下一步：开发阶段建 M6 实施契约，顺序 P0 探针 → 账本/通知 → 派发 → 记忆 → 能力地图；探针结果写进契约，必要时补 ADR/spec。
 - 实现完成后更新 `docs/specs/` 或 `ARCHITECTURE.md`，草案改 `status: implemented`，只留结论与链接。

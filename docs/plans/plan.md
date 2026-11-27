@@ -1,16 +1,16 @@
 # HNFlow 开发计划
 
-- revision：26
+- revision：27
 - 更新：2026-11-27
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表与设计草案落点已落地（ADR-0011 至 ADR-0016）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表与设计草案落点已落地（ADR-0011 至 ADR-0017）。
 - 进行中：无。
-- 进行中的设计：`docs/designs/m6-resident-agent.md`（`draft`；下一步：拍板 D4–D6）。
-- 下一步候选：M6 常驻 super agent（设计见 `docs/designs/m6-resident-agent.md`，待拍板见 §4）；M7 Unity 后续层复核。
-- 待拍板：常驻 Agent 的三个选择，见 §4。
+- 进行中的设计：无。`docs/designs/m6-resident-agent.md` 已 `decided`，D1–D9 全部拍板。
+- 下一步候选：M6 常驻 super agent 实施（先做 P0 宿主探针）；M7 Unity 后续层复核。
+- 待拍板：无。
 - 基线：常驻规则 3913B、技能索引 497 字（§3）。
 
 ## 1. 目标
@@ -43,7 +43,7 @@
 
 未启动：
 
-- M6 常驻 super agent：设计见 `docs/designs/m6-resident-agent.md`（`draft`）；边界——HNFlow 不依赖它，它不替人裁决门禁、不写项目文档、不改任务状态；同宿主进程、独立存储与代码依赖（ADR-0015）。设计定稿前不建 spec。
+- M6 常驻 super agent：设计见 `docs/designs/m6-resident-agent.md`（`decided`）；边界——HNFlow 不依赖它，它不替人裁决门禁、不代答审批、不写项目文档、不改任务状态；同宿主进程、独立存储与代码依赖（ADR-0015、ADR-0017）。实施前先做 P0 宿主探针；实现前不建 spec。
 - M7 后续：P1/P2 层内容补全与逐层复核按需排。
 
 ## 3. 测量基线
@@ -57,15 +57,9 @@
 
 ## 4. 待决策
 
-常驻 Agent 设计（`docs/designs/m6-resident-agent.md`）：
+无。
 
-已拍板：D1 派发单位 = 工作会话（D0008）；D2 归档接受底层换段（D0009）；D3 v1 不接 `run-ended`（D0010），工作会话完成用 DSH 通知。
-
-待拍板：
-
-1. D4 能力地图：运行时只读 `ctx.capability` 清单（推荐），还是预生成 md 快照。
-2. D5 侧边栏回复落点：写账本并唤醒 resident（推荐），还是直接 steer 工作会话。
-3. D6 记忆检索：index-first + grep 兜底（推荐），还是 P3 引入向量。
+常驻 Agent 设计（`docs/designs/m6-resident-agent.md`）已全部拍板：D1 派发单位 = 工作会话（D0008）；D2 接受底层换段（D0009）；D3 不接 `run-ended`（D0010）；D4 能力地图运行时只读（D0014）；D5 回复写账本并唤醒 resident（D0015）；D6 记忆 index-first + grep（D0016）；D7 worker 可见可打开（D0017）；D8 完成分级唤醒（D0018）；D9 审批由人答（D0019）。边界见 ADR-0015 与 ADR-0017。
 
 其余决策先进 `log.md` 台账；升级为 ADR 的条件见 `capability-groups/core/references/project-truth.md` §5。
 
@@ -87,3 +81,4 @@
 | 24 | 2026-11-26 | D3 收口：v1 不接 `run-ended`，工作会话完成用 DSH 通知（D0010） |
 | 25 | 2026-11-27 | 设计草案落点（ADR-0016）：新增 `docs/designs/`；M6 草案移出 plan §5；M14 进行中 |
 | 26 | 2026-11-27 | T0018 验收归档：设计草案落点与 M6 草案迁出 plan，工作流去会话化；T0018 并入 history |
+| 27 | 2026-11-27 | M6 设计定稿：D4–D9 拍板（D0014–D0019），草案 `decided`，新增 ADR-0017 worker 边界；待决策清空 |
