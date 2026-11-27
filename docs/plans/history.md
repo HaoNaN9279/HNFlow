@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0018 | 设计草案落点 | 新增 `docs/designs` 五态、plan 只链接不展开；M6 §5 迁出；AGENTS/协议/四个 Agent 去会话化 | f24b51c | HaoNaN 2026-11-27 |
 | T0017 | 项目登记表 | 仓库根 gitignored `projects.local.json`；DSH 与 init/activate 自动 upsert；`hnflow-stack projects [--json]` 反查；AGENTS 查询规则 | 4668218 | HaoNaN 2026-11-26 |
 | T0016 | code-intel 收敛 | 删 code-intel 与 codegraph；grep.app MCP 与技能进 core；删 git-master/agents | 84509bf | HaoNaN 2026-11-26 |
 | T0015 | 人设边界与澄清流程收紧 | Athena 只提醒不切换；Metis/Daedalus 不设提问上限；Metis 授权才落盘；Daedalus 方案确认后制作；design-review 补落盘判据 | ba53702 | HaoNaN 2026-11-26 |
