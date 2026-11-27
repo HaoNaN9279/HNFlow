@@ -30,7 +30,8 @@ HNFlow 用一个仓库同时管理：
 | --- | --- | --- |
 | `AGENTS.md` | 交付物、修改约定、文档规则 | 人（Agent 按需起草） |
 | `ARCHITECTURE.md` | 系统**现在**是什么样：分层、依赖、解析、装配、边界 | 人确认后由设计与开发 Agent 改 |
-| `docs/plans/plan.md` | 当前版本**要做什么**：目标、里程碑、待决策（含 `revision`） | 设计与开发 Agent |
+| `docs/plans/plan.md` | 当前版本**要做什么**：目标、里程碑、顺序、完成定义、待决策（含 `revision`）；不写设计细节 | 设计与开发 Agent |
+| `docs/designs/<topic>.md` | 未定稿设计：六节正文与五态 `status`；不是现状契约（ADR-0016） | 设计与开发 Agent |
 | `docs/decisions/log.md` | 决策台账一行一条；ADR 索引 | 设计与开发 Agent |
 | `docs/decisions/ADR-NNNN-*.md` | 只装需长期遵守的决策，只增不改，被推翻时写 `Superseded by ADR-NNNN` | 设计与开发 Agent |
 | `docs/specs/*.md` | 契约与规范：解析输出、模型层、上下文预览、领域能力组规范；只写现状（ADR-0004） | 设计与开发 Agent |
@@ -42,8 +43,9 @@ HNFlow 用一个仓库同时管理：
 
 1. `AGENTS.md`（宿主自动注入）
 2. 本文件前 60 行（速览），改到哪节再读哪节
-3. `docs/plans/plan.md` 前 40 行（目标、当前里程碑、待决策）
-4. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；没有就读 `docs/decisions/log.md`
+3. `docs/plans/plan.md` 前 40 行（目标、当前里程碑、进行中的设计入口、待决策）
+4. 有活动设计就读 `docs/designs/<topic>.md` 的「未决问题」与「下一步」
+5. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；没有就读 `docs/decisions/log.md`
 
 读到的东西互相矛盾时，先问人，不擅自改文档去对齐代码。ADR 只增不改：新决策推翻旧决策时新开一份，并在旧文件头部加一行 `Superseded by ADR-NNNN`；其余决策只进 `log.md` 台账（ADR-0011）。
 
@@ -205,7 +207,8 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 | --- | --- |
 | `AGENTS.md` | 交付物、修改约定、文档规则、任务三档 |
 | `ARCHITECTURE.md` | 当前架构与边界（前 60 行是速览） |
-| `docs/plans/plan.md` | 当前版本计划与待决策 |
+| `docs/plans/plan.md` | 当前版本计划与待决策；不写设计细节 |
+| `docs/designs/` | 未定稿设计草案与未决问题 |
 | `docs/plans/history.md` | 已完成任务一行一条 |
 | `docs/decisions/log.md` | ADR 索引与决策台账 |
 | `docs/decisions/ADR-NNNN-*.md` | 需长期遵守的决策 |

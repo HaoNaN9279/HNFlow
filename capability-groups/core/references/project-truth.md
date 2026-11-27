@@ -7,7 +7,8 @@
 | 事实 | 默认落点 |
 | --- | --- |
 | 系统现在是什么样 | `ARCHITECTURE.md` |
-| 要做什么、到哪一步 | `docs/plans/plan.md`（`revision`） |
+| 要做什么、到哪一步 | `docs/plans/plan.md`（`revision`）；只写计划，不写设计细节 |
+| 未定稿的设计 | `docs/designs/<topic>.md`（草案，见 §8；不是现状契约） |
 | 为什么这样定 | `docs/decisions/log.md` 一行；需长期遵守的写 `ADR-NNNN-*.md` |
 | 契约与规范（可被代码证伪） | `docs/specs/*.md` |
 | 进行中的任务 | `.tasks/T####-*.md` |
@@ -68,11 +69,24 @@ todo → doing → review → done
 
 1. `AGENTS.md`（宿主自动注入）。
 2. `ARCHITECTURE.md` 前 60 行：速览够开工，改到哪节读哪节。
-3. `docs/plans/plan.md` 前 40 行：目标、当前里程碑、待决策。
-4. `grep -l '^status: doing' .tasks/*.md`，有就打开那份契约；没有就读 `docs/decisions/log.md` 与 `todo`。
+3. `docs/plans/plan.md` 前 40 行：目标、当前里程碑、待决策、进行中的设计入口。
+4. 有活动设计就读 `docs/designs/<topic>.md` 的 §5/§6：未决问题与下一步。
+5. `grep -l '^status: doing' .tasks/*.md`，有就打开那份契约；没有就读 `docs/decisions/log.md` 与 `todo`。
 
 事实互相矛盾时先问人，不擅自改文档去对齐代码。
 
 ## 7. 改架构
 
-读现状（`ARCHITECTURE.md` + 相关 spec）→ 说影响面（作废／重写／只改文档）→ 给迁移与回退（分几步、每步怎么验证）→ 开 ADR 并给旧 ADR 标 `Superseded by` → `plan.md` 升 `revision` 并列受影响任务 → 等人确认后才动代码。
+读现状（`ARCHITECTURE.md` + 相关 spec）→ 未定稿方案先写 `docs/designs/` 草案 → 说影响面（作废／重写／只改文档）→ 给迁移与回退（分几步、每步怎么验证）→ 开 ADR 并给旧 ADR 标 `Superseded by` → `plan.md` 升 `revision` 并列受影响任务 → 等人确认后才动代码。
+
+## 8. 设计草案
+
+未定稿的设计细节写 `docs/designs/<topic>.md`：小写 kebab，不加日期/版本。只在子设计有独立生命周期时用 `docs/designs/<topic>/`（`README.md` 索引 + `<subtopic>.md`），最多两层，不按日期/版本分目录。
+
+frontmatter 五字段：`topic`、`title`、`status`、`updated`、`related`。`status`：`draft`（访谈/起草）→ `proposed`（方案待批）→ `decided`（已拍板，可拆任务）→ `implemented`（现状已接管）；不再适用用 `superseded`，文首写指向。前三种为活动草案，必须被 `plan.md` 的「进行中的设计」链接。
+
+正文固定六节：目标与非目标／约束与已定决策／方案与取舍／当前设计／未决问题（谁定、何时定）／下一步与恢复入口。每节写能让新会话续做的信息；未决项不留空。
+
+生命周期：方案经用户同意后草案改 `decided`，任务契约是实现依据；实现完成、spec 或 `ARCHITECTURE.md` 更新后草案改 `implemented`，只留结论与链接。草案不是现状契约，不能作为代码验收依据；状态变化不升 `plan.md` 的 `revision`。
+
+工作流不绑定会话：决定、未决问题、下一步都写回草案、契约或决策层；不在会话里留只有当场能看懂的待办。

@@ -7,12 +7,13 @@
 ## 先读什么（顺序即优先级）
 
 1. [`ARCHITECTURE.md`](ARCHITECTURE.md) 前 60 行 —— 速览，够开工；改到哪节再读哪节。
-2. [`docs/plans/plan.md`](docs/plans/plan.md) 前 40 行 —— 目标、当前里程碑、待决策。
-3. [`docs/decisions/log.md`](docs/decisions/log.md) —— ADR 索引与决策台账。
-4. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；已完成任务见
+2. [`docs/plans/plan.md`](docs/plans/plan.md) 前 40 行 —— 目标、当前里程碑、进行中的设计入口、待决策。
+3. 有进行中的设计就读 [`docs/designs/`](docs/designs/) 对应草案的「未决问题」与「下一步」。
+4. [`docs/decisions/log.md`](docs/decisions/log.md) —— ADR 索引与决策台账。
+5. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；已完成任务见
    [`docs/plans/history.md`](docs/plans/history.md)。
 
-读到的事实互相矛盾时，先问人，不擅自改文档去对齐代码。
+读到的事实互相矛盾时，先问人，不擅自改文档去对齐代码。新会话只靠这些文件恢复，不靠会话记忆。
 
 ## 项目登记表
 
@@ -71,9 +72,10 @@ updated: 2026-11-26
 ## 文档规则
 
 - 只保留当前版本：不建 `v1/`、`archive/`、`old/` 这类历史目录，历史由 git 保存。
-- 每种事实一个落点：现状 → `ARCHITECTURE.md`；计划 → `docs/plans/plan.md`；决策 → `docs/decisions/log.md`（需长期遵守的才写 `ADR-NNNN-*.md`）；契约与规范 → `docs/specs/`；进行中任务 → `.tasks/`；已完成任务 → `docs/plans/history.md`。
+- 每种事实一个落点：现状 → `ARCHITECTURE.md`；计划 → `docs/plans/plan.md`（只写目标、里程碑、顺序、完成定义与待决策，不写设计细节）；未定稿设计 → `docs/designs/<topic>.md`；决策 → `docs/decisions/log.md`（需长期遵守的才写 `ADR-NNNN-*.md`）；契约与规范 → `docs/specs/`；进行中任务 → `.tasks/`；已完成任务 → `docs/plans/history.md`。
 - `docs/specs/` 只写现状契约：能被代码或某个可执行动作证伪的接口、格式、机制与硬约束（ADR-0004）。阶段、进度与完成标准写进 `plan.md`；没有现状可写的主题不建 spec 文件。
-- ADR 只增不改：推翻旧决策时新开一份，旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `plan.md` 的「待决策」，不写 ADR。
+- `docs/designs/` 只放未定稿设计：`status` 用 `draft`/`proposed`/`decided`/`implemented`/`superseded`；活动草案必须被 `plan.md` 链接；`decided` 后任务契约是实现依据，`implemented` 后由 spec/`ARCHITECTURE.md` 接管（ADR-0016）。
+- ADR 只增不改：推翻旧决策时新开一份，旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `docs/designs/` 草案，不写 ADR。
 - 能力组规范文档命名 `docs/specs/<组名>-<主题>.md`；同目录互链用相对路径，跨目录用仓库相对路径，指向的必须是现存文件。
 - 组内容（规则/技能/流程/工具）住在 `capability-groups/` 与 `tools/`，`docs/` 只放计划、决策与规范，不复制组内容。
 - 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`、项目登记表 `docs/specs/projects-registry.md`。
@@ -83,7 +85,8 @@ updated: 2026-11-26
 | 文档 | 用途 |
 | --- | --- |
 | `ARCHITECTURE.md` | 当前架构与边界（前 60 行是速览） |
-| `docs/plans/plan.md` | 当前版本计划与待决策 |
+| `docs/plans/plan.md` | 当前版本计划与待决策；不写设计细节 |
+| `docs/designs/` | 未定稿设计草案与未决问题 |
 | `docs/plans/history.md` | 已完成任务一行一条 |
 | `docs/decisions/log.md` | ADR 索引与决策台账 |
 | `docs/specs/` | 解析契约、模型层、上下文预览、Unity 框架规范、项目登记表 |

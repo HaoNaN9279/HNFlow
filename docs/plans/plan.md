@@ -1,16 +1,17 @@
 # HNFlow 开发计划
 
-- revision：19
-- 更新：2026-11-26
+- revision：25
+- 更新：2026-11-27
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
 - 工作流 v2、Agent 控制点、code-intel 收敛与项目登记表已落地（ADR-0011 至 ADR-0014）。
-- 进行中：无。
-- 下一步候选：M6 常驻 super agent 设计（未启动）；M7 Unity 后续层复核。
-- 待拍板：无。
-- 基线：常驻规则 3630B、技能索引 493 字（§3）。
+- 进行中：M14 设计草案落点（T0018，ADR-0016）。
+- 进行中的设计：`docs/designs/m6-resident-agent.md`（`draft`；下一步：拍板 D4–D6）。
+- 下一步候选：M6 常驻 super agent（设计见 `docs/designs/m6-resident-agent.md`，待拍板见 §4）；M7 Unity 后续层复核。
+- 待拍板：常驻 Agent 的三个选择，见 §4。
+- 基线：常驻规则 3913B、技能索引 497 字（§3）。
 
 ## 1. 目标
 
@@ -37,25 +38,35 @@
 
 进行中：
 
-- （无）
+- M14 设计草案落点（T0018，ADR-0016）
 
 未启动：
 
-- M6 常驻 super agent：只定边界——HNFlow 不依赖它；它不替人裁决门禁、不写项目文档、不改任务状态；两者不共享进程或数据库。设计定稿前不建 spec。
+- M6 常驻 super agent：设计见 `docs/designs/m6-resident-agent.md`（`draft`）；边界——HNFlow 不依赖它，它不替人裁决门禁、不写项目文档、不改任务状态；同宿主进程、独立存储与代码依赖（ADR-0015）。设计定稿前不建 spec。
 - M7 后续：P1/P2 层内容补全与逐层复核按需排。
 
 ## 3. 测量基线
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1524 + `project-protocol.md` 2106 = 3630B）。
-- 技能索引：8 个 `SKILL.md` 的 `description` 字符和（493 字）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1524 + `project-protocol.md` 2389 = 3913B）。
+- 技能索引：8 个 `SKILL.md` 的 `description` 字符和（497 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
 
 ## 4. 待决策
 
-无。新决策先进 `log.md` 台账；升级为 ADR 的条件见 `capability-groups/core/references/project-truth.md` §5。
+常驻 Agent 设计（`docs/designs/m6-resident-agent.md`）：
+
+已拍板：D1 派发单位 = 工作会话（D0008）；D2 归档接受底层换段（D0009）；D3 v1 不接 `run-ended`（D0010），工作会话完成用 DSH 通知。
+
+待拍板：
+
+1. D4 能力地图：运行时只读 `ctx.capability` 清单（推荐），还是预生成 md 快照。
+2. D5 侧边栏回复落点：写账本并唤醒 resident（推荐），还是直接 steer 工作会话。
+3. D6 记忆检索：index-first + grep 兜底（推荐），还是 P3 引入向量。
+
+其余决策先进 `log.md` 台账；升级为 ADR 的条件见 `capability-groups/core/references/project-truth.md` §5。
 
 ## 5. 变更记录
 
@@ -68,3 +79,9 @@
 | 17 | 2026-11-26 | code-intel 收敛（ADR-0013）：删 codegraph 与 code-intel，grep.app 与技能进 core；删 git-master/agents；T0015 并入 history |
 | 18 | 2026-11-26 | 项目登记表（ADR-0014）：仓库根 gitignored `projects.local.json`，激活时 upsert；新增 `hnflow-stack projects`；AGENTS 加查询规则 |
 | 19 | 2026-11-26 | T0017 验收归档：项目登记表与 `hnflow-stack projects` 落地，M13 完成；T0017 并入 history |
+| 20 | 2026-11-26 | M6 常驻 Agent 设计草案落盘，§4 列出四个待拍板选择 |
+| 21 | 2026-11-26 | 设计并入 dsh 插件（ADR-0015）；记忆改 md index-first；右侧边栏任务卡片；草案按 ADR-0004 折进 §5，删独立设计文件 |
+| 22 | 2026-11-26 | D1 拍板：v1 派发单位用工作会话（D0008），不直接派 flow run |
+| 23 | 2026-11-26 | D2 拍板：接受底层换段（D0009）；补上下文阈值、epoch 存档与历史 tab 分段加载 |
+| 24 | 2026-11-26 | D3 收口：v1 不接 `run-ended`，工作会话完成用 DSH 通知（D0010） |
+| 25 | 2026-11-27 | 设计草案落点（ADR-0016）：新增 `docs/designs/`；M6 草案移出 plan §5；M14 进行中 |
