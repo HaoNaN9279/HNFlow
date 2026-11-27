@@ -1,9 +1,10 @@
 ---
 id: T0027
 title: 常驻历史页与手动归档
-status: review
+status: done
 verify: "cd plugins/dsh; node test/run.mjs"
 done_means: 常驻会话可把当前段手动归档为 epochs/<seq>.md；历史页列出段并分页读消息；缺 sessions 或文件损坏有可读错误；自动归档不在本任务。
+acceptance: 2026-11-27 人回复“通过 继续”
 depends_on: [T0022, T0026]
 user_surface: true
 change_kind: feature

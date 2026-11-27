@@ -1,7 +1,7 @@
 ---
 id: T0028
 title: 常驻归档并开新段
-status: review
+status: done
 verify: "cd plugins/dsh; node test/run.mjs"
 done_means: 历史页可归档当前段并新建带默认模型路由的 resident 会话；新段收到上一段摘要与未结任务；缺 agents 或创建失败有可读错误且归档保留；自动阈值不在本任务。
 depends_on: [T0027, T0022]
@@ -26,6 +26,7 @@ updated: 2026-11-27
 ## 验收
 
 `cd plugins/dsh; node test/run.mjs` → 265 tests / 264 pass / 0 fail / 1 skip。手工归档并开新段后主视图切到新会话。
+验收：2026-11-27 人回复“通过 继续P3”。
 
 ## 偏差与未做
 

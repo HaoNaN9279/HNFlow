@@ -4,6 +4,11 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0028 | 常驻归档并开新段 | 历史页归档当前段；新建带默认模型路由的 resident 会话；注入摘要/未结任务/最近消息；切主视图 | 5c784fe | HaoNaN 2026-11-27 |
+| T0027 | 常驻历史与手动归档 | `epochs/<seq>.md`、分页读取、历史 tab；归档是快照，不切会话 | e7a8222 | HaoNaN 2026-11-27 |
+| T0026 | 常驻设置页与记忆目录 | `$DSH_HOME/resident/config.json`；`memoryDir`/`allowInRepo`；保存校验与 live root 切换；环境变量优先 | d44ae80 | HaoNaN 2026-11-27 |
+| T0025 | 常驻能力地图 | 只读 `resident_capability`；渲染组/Agent/流程/模型层/告警；未初始化项目不触发 init | d5f1e29 | HaoNaN 2026-11-27 |
+| T0024 | 常驻记忆 | md 记忆库；index-first + grep 兜底；`memory_search`/`memory_read`；段首注入 user.md 摘要 | 657c4b4 | HaoNaN 2026-11-27 |
 | T0023 | 审核策略与批量验收提示词 | 默认 skip、任务继承/点名覆盖、diff/skip 路由、非 UI 批量验收、实现完成提交待验收、纯重构 auto_done 窄口；六条件含 UI/迁移 | 89147af | HaoNaN 2026-11-27 |
 | T0022 | 常驻 P1 派发与回收 | `resident_task` dispatch/cancel；并发 3、30 分钟超时；成功静默入账、失败/超时唤醒 resident；worker sessionId 可打开 | 37249ca | HaoNaN 2026-11-27 |
 | T0018 | 设计草案落点 | 新增 `docs/designs` 五态、plan 只链接不展开；M6 §5 迁出；AGENTS/协议/四个 Agent 去会话化 | f24b51c | HaoNaN 2026-11-27 |

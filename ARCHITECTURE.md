@@ -157,19 +157,26 @@ DSH 宿主名：`capability-<slug(group-path)>-<name>`。
 
 ## 7. 插件装配
 
-`plugins/dsh` 是单包 ESM，`cordis.patch.yml` 插入四行：
+`plugins/dsh` 是单包 ESM，`cordis.patch.yml` 插入六行：
 
 | 行 | 作用 |
 | --- | --- |
 | `hnflow-core` | `ctx.hnflow`、`ctx.capability`、Fetch 路由、`/hnflow` 命令 |
+| `resident-core` | 常驻模块：任务账本、派发/回收、记忆与历史接口（可选行） |
 | `hnflow-pass` | 2 秒时钟：过期推进、副作用重放、触发器、停滞续推 |
 | `hnflow-ui` | 页面：流程/运行/收件箱，输入框内上下文预览 |
-| `preset-hnflow` | 唯一 preset：工具、技能、流程索引、规则注入、模型层、Agent 投影、MCP |
+| `preset-hnflow` | 唯一 HNFlow preset：工具、技能、流程索引、规则注入、模型层、Agent 投影、MCP |
+| `preset-resident` | 常驻 preset：常驻人设、`resident_task`/记忆/能力地图工具、任务与历史页 |
 
 `preset-hnflow` 同时承担能力组注入职责：解析 → 规则消息 → skills
 provider → commands → agents 投影 → MCP → 模型层应用。客户端同一 bundle 注册页面、
 上下文预览、Agent 选择器与模型层选择。激活成功（计划可用）后，插件把
 `plan.project` 与 `plan.repository` 写入仓库根 `projects.local.json`（gitignored）；写失败只告警。
+
+`resident-core` 与 `preset-resident` 是可选模块（ADR-0015）：前者提供 `ctx.resident` 与
+`/api/resident/*`，后者只挂常驻人设、resident 工具与基础工具。两者不 import 编排器，
+禁用任一行后 HNFlow 仍可用；常驻模块只读 `ctx.capability`/`ctx.hnflow`，存储独立在
+`$DSH_HOME/resident/`。
 
 preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本），因为预设没有继承。任一子条目
 解析失败时 registry 把该 preset 标成 `broken`，而新建会话的模式列表只列出健康 preset：HNFlow
@@ -191,6 +198,7 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 ## 8. 边界
 
 - **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
+- **常驻模块拥有**：常驻会话的任务账本、派发/回收、记忆、历史与设置；它不是能力组，存储独立在 `$DSH_HOME/resident/`。它不裁决门禁/交付、不代替人审批、不激活能力组。
 - **能力组拥有**：可复用知识、规则、人设、命令、技能、工具引用与工作流。
 - **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`。
   `tmp` 是开发过程的草稿区，可随时整目录删除，删除不影响任何验收结论（ADR-0008）——凡是

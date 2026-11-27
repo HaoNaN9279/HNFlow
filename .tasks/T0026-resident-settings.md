@@ -1,7 +1,7 @@
 ---
 id: T0026
 title: 常驻设置页与记忆目录
-status: review
+status: done
 verify: "cd plugins/dsh; node test/run.mjs"
 done_means: 设置页出现“常驻 Agent”段；可读/改 memoryDir 与 allowInRepo；保存校验绝对路径、可写与仓库内 opt-in，切换后记忆立即用新目录；GET/PUT /api/resident/config 有测试；缺服务时页面显示可读错误。
 depends_on: [T0024]
@@ -27,7 +27,7 @@ updated: 2026-11-27
 
 ## 验收
 
-`cd plugins/dsh; node test/run.mjs`：254 tests / 253 pass / 0 fail / 1 skip。设置页手工改一次目录后重启仍生效；仓库内路径未勾选时被拒且不创建目录。
+`cd plugins/dsh; node test/run.mjs`：254 tests / 253 pass / 0 fail / 1 skip。设置页手工改一次目录后重启仍生效；仓库内路径未勾选时被拒且不创建目录。2026-11-27 人回复“通过”。
 
 ## 评审卡
 

@@ -1,14 +1,14 @@
 # HNFlow 开发计划
 
-- revision：30
+- revision：31
 - 更新：2026-11-27
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点与审核策略已落地（ADR-0011 至 ADR-0018）；T0022 与 T0023 已验收。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3 已落地（ADR-0011 至 ADR-0018）；T0019–T0028 已验收。
 - 进行中：无。
-- 进行中的设计：无（`docs/designs/review-policy.md` 已 `implemented`；`docs/designs/m6-resident-agent.md` 已 `decided`，T0019–T0022 已验收）。
+- 进行中的设计：无（`docs/designs/review-policy.md` 与 `docs/designs/m6-resident-agent.md` 均已 `implemented`）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 4998B、技能索引 497 字（§3）。
@@ -37,7 +37,7 @@
 - M13 项目登记表（T0017，ADR-0014）
 - M14 设计草案落点（T0018，ADR-0016）
 - M15 审核策略实现（T0023，ADR-0018）
-- M6 常驻 super agent（T0019–T0022，ADR-0015、ADR-0017）
+- M6 常驻 super agent（T0019–T0028，ADR-0015、ADR-0017）
 
 进行中：
 
@@ -60,7 +60,7 @@
 
 无。
 
-常驻 Agent 设计（`docs/designs/m6-resident-agent.md`）已全部拍板：D1 派发单位 = 工作会话（D0008）；D2 接受底层换段（D0009）；D3 不接 `run-ended`（D0010）；D4 能力地图运行时只读（D0014）；D5 回复写账本并唤醒 resident（D0015）；D6 记忆 index-first + grep（D0016）；D7 worker 可见可打开（D0017）；D8 完成分级唤醒（D0018）；D9 审批由人答（D0019）。边界见 ADR-0015 与 ADR-0017。
+常驻 Agent 设计（`docs/designs/m6-resident-agent.md`）已全部拍板：D1 派发单位 = 工作会话（D0008）；D2 接受底层换段（D0009）；D3 不接 `run-ended`（D0010）；D4 能力地图运行时只读（D0014）；D5 回复写账本并唤醒 resident（D0015）；D6 记忆 index-first + grep（D0016）；D7 worker 可见可打开（D0017）；D8 完成分级唤醒（D0018）；D9 审批由人答（D0019）；P3 以手动归档/换段收尾，自动阈值与向量检索不做（D0020）。边界见 ADR-0015 与 ADR-0017。
 
 其余决策先进 `log.md` 台账；升级为 ADR 的条件见 `capability-groups/core/references/project-truth.md` §5。
 
@@ -86,3 +86,4 @@
 | 28 | 2026-11-27 | 审核策略（ADR-0018）：项目 `code_review` 默认 skip、task 继承/显式覆盖、功能验收人验、非 UI 批量验收、重构 auto-done 窄口；设计 `decided`，实现待 T0023 |
 | 29 | 2026-11-27 | 审核策略实现（T0023）：M15 进行中；T0022 转 review；提示词同步项目策略、任务字段、批量验收与实现完成提交 |
 | 30 | 2026-11-27 | T0022/T0023 验收归档：常驻 P1 派发与审核策略提示词落地；M6 实施与 M15 完成；常驻规则基线 4998B |
+| 31 | 2026-11-27 | M6 P3 收尾（T0024–T0028）：记忆、能力地图、设置页、历史/手动归档、归档并开新段验收；草案 `implemented`；自动阈值与向量检索不做（D0020） |
