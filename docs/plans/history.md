@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0029 | 提交门与任务变更边界 | 任务契约支持 kind/scope/also 精确校验；guard/hooks/archive/task new 可用；项目薄壳 hook 可安装；plan/history 由代码维护；存量任务只补已有信息；三套验证绿。 | c965a2d | HaoNaN 2026-11-28 |
 | T0028 | 常驻归档并开新段 | 历史页归档当前段；新建带默认模型路由的 resident 会话；注入摘要/未结任务/最近消息；切主视图 | 5c784fe | HaoNaN 2026-11-27 |
 | T0027 | 常驻历史与手动归档 | `epochs/<seq>.md`、分页读取、历史 tab；归档是快照，不切会话 | e7a8222 | HaoNaN 2026-11-27 |
 | T0026 | 常驻设置页与记忆目录 | `$DSH_HOME/resident/config.json`；`memoryDir`/`allowInRepo`；保存校验与 live root 切换；环境变量优先 | d44ae80 | HaoNaN 2026-11-27 |
