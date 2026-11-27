@@ -1,7 +1,7 @@
 ---
 id: T0025
 title: 常驻 Agent 的项目能力地图
-status: review
+status: done
 verify: "cd plugins/dsh; node test/run.mjs"
 done_means: 常驻 preset 有只读 resident_capability；overview 返回目标项目的能力组、Agent、流程、模型层与告警；capability 缺失或 planFor 失败返回可读错误；项目未初始化时返回 project-not-initialized 且不调 planFor；不激活组、只渲染摘要不注入规则正文、不写项目文件；测试覆盖成功、缺服务、planFor 抛错、跨项目参数与未初始化保护。
 adr: [ADR-0015, ADR-0017]
@@ -34,6 +34,7 @@ P3 能力地图第一刀。新增 `resident_capability` 工具，走 `ctx.capabi
 
 - `cd plugins/dsh; node test/run.mjs`：249 tests / 248 pass / 0 fail / 1 skip。
 - 独立复核通过；不碰 docs、`.tasks` 之外无写入。
+- 验收：2026-11-27 人回复“全部通过”。
 
 ## 评审卡
 

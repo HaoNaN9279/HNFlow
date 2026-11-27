@@ -1,7 +1,7 @@
 ---
 id: T0024
 title: 常驻记忆检索
-status: review
+status: done
 updated: 2026-11-27
 verify: "cd plugins/dsh; node test/run.mjs"
 done_means: 常驻 preset 有 memory_search/memory_read；索引按文件集重建，内容命中才用索引，否则 grep；读文件限库内与 2KB；段首注入 user.md 摘要≤1.5KB；测试覆盖索引、兜底、路径、UTF-8 截断与服务接线。
@@ -41,6 +41,7 @@ user_surface: false
 - 删除/新增 md 后索引条目跟着变；内容未变不重写 index。
 - `resident-preset` 注册 3 个工具与 `resident:core`、`resident:memory` 两个段。
 - 全量 `cd plugins/dsh; node test/run.mjs` 全绿。
+- 验收：2026-11-27 人回复“全部通过”。
 
 ## 偏差与未做
 
