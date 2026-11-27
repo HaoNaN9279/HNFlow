@@ -1,17 +1,17 @@
 # HNFlow 开发计划
 
-- revision：29
+- revision：30
 - 更新：2026-11-27
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表与设计草案落点已落地（ADR-0011 至 ADR-0017）；审核策略已定（ADR-0018），正在落进提示词（T0023）。
-- 进行中：T0022 常驻派发（review，待验收）；T0023 审核策略提示词（doing）。
-- 进行中的设计：`docs/designs/review-policy.md`（decided；实现中）；`docs/designs/m6-resident-agent.md` 已 `decided`，实施中（T0019–T0022；T0022 review）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点与审核策略已落地（ADR-0011 至 ADR-0018）；T0022 与 T0023 已验收。
+- 进行中：无。
+- 进行中的设计：无（`docs/designs/review-policy.md` 已 `implemented`；`docs/designs/m6-resident-agent.md` 已 `decided`，T0019–T0022 已验收）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
-- 基线：常驻规则 4951B、技能索引 497 字（§3）。
+- 基线：常驻规则 4998B、技能索引 497 字（§3）。
 
 ## 1. 目标
 
@@ -36,11 +36,12 @@
 - M12 核心技能与 MCP 收敛（T0016，ADR-0013）
 - M13 项目登记表（T0017，ADR-0014）
 - M14 设计草案落点（T0018，ADR-0016）
+- M15 审核策略实现（T0023，ADR-0018）
+- M6 常驻 super agent（T0019–T0022，ADR-0015、ADR-0017）
 
 进行中：
 
-- M6 常驻 super agent（T0019–T0022；T0022 review，待验收）：设计见 `docs/designs/m6-resident-agent.md`；边界——HNFlow 不依赖它，它不替人裁决门禁、不代答审批、不写项目文档、不改任务状态；同宿主进程、独立存储与代码依赖（ADR-0015、ADR-0017）。实施前先做 P0 宿主探针；实现前不建 spec。
-- M15 审核策略实现（T0023，ADR-0018）
+- 无。
 
 未启动：
 
@@ -50,7 +51,7 @@
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 3387 = 4951B）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 3434 = 4998B）。
 - 技能索引：8 个 `SKILL.md` 的 `description` 字符和（497 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
@@ -84,3 +85,4 @@
 | 27 | 2026-11-27 | M6 设计定稿：D4–D9 拍板（D0014–D0019），草案 `decided`，新增 ADR-0017 worker 边界；待决策清空 |
 | 28 | 2026-11-27 | 审核策略（ADR-0018）：项目 `code_review` 默认 skip、task 继承/显式覆盖、功能验收人验、非 UI 批量验收、重构 auto-done 窄口；设计 `decided`，实现待 T0023 |
 | 29 | 2026-11-27 | 审核策略实现（T0023）：M15 进行中；T0022 转 review；提示词同步项目策略、任务字段、批量验收与实现完成提交 |
+| 30 | 2026-11-27 | T0022/T0023 验收归档：常驻 P1 派发与审核策略提示词落地；M6 实施与 M15 完成；常驻规则基线 4998B |

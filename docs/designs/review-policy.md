@@ -1,7 +1,7 @@
 ---
 topic: review-policy
 title: 审核策略与批量验收
-status: decided
+status: implemented
 updated: 2026-11-27
 related: [ADR-0010, ADR-0018]
 ---
@@ -133,7 +133,7 @@ HNFlow 门禁裁决、人工交付、resident 审批仍由人答；`done` 除了
 
 ## 6. 下一步与恢复入口
 
-1. T0023 `review-policy` 已建并 `status: doing`；完成后按 §4.4 提交待验收，验收后本草案转 `implemented`（spec/ARCHITECTURE 未涉及则只留结论与链接）。
+1. T0023 `review-policy` 已验收，本草案转 `implemented`；提示词落盘完成，后续只按需修订。
 2. 同步提示词：`capability-groups/core/references/project-truth.md` §2–§4、`capability-groups/core/rules/project-protocol.md` 第 2/3/8/9/12 条、`capability-groups/core/agents/hephaestus.md`、`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/skills/design-review/SKILL.md`、根 `AGENTS.md`、`plugins/dsh/README.md` 的审核策略段。
 3. 不改插件代码；不改 resident 的审批边界。
 4. 验证：`hnflow-stack validate`、`pytest-sandbox.py tests -q`、`cd plugins/dsh && node test/run.mjs`；新增 `tests/test_review_policy.py` 断言策略字段、路由、六条件与旧绝对句清除。

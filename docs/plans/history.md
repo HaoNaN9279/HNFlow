@@ -4,6 +4,8 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0023 | 审核策略与批量验收提示词 | 默认 skip、任务继承/点名覆盖、diff/skip 路由、非 UI 批量验收、实现完成提交待验收、纯重构 auto_done 窄口；六条件含 UI/迁移 | 89147af | HaoNaN 2026-11-27 |
+| T0022 | 常驻 P1 派发与回收 | `resident_task` dispatch/cancel；并发 3、30 分钟超时；成功静默入账、失败/超时唤醒 resident；worker sessionId 可打开 | 37249ca | HaoNaN 2026-11-27 |
 | T0018 | 设计草案落点 | 新增 `docs/designs` 五态、plan 只链接不展开；M6 §5 迁出；AGENTS/协议/四个 Agent 去会话化 | f24b51c | HaoNaN 2026-11-27 |
 | T0017 | 项目登记表 | 仓库根 gitignored `projects.local.json`；DSH 与 init/activate 自动 upsert；`hnflow-stack projects [--json]` 反查；AGENTS 查询规则 | 4668218 | HaoNaN 2026-11-26 |
 | T0016 | code-intel 收敛 | 删 code-intel 与 codegraph；grep.app MCP 与技能进 core；删 git-master/agents | 84509bf | HaoNaN 2026-11-26 |
