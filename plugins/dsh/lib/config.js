@@ -86,6 +86,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   defaultAgent: '',
   /** Resident ledger root; empty means `$DSH_HOME/resident`. */
   residentDir: '',
+  /** Resident memory root; empty means `<residentDir>/memory`. */
+  memoryDir: '',
 })
 
 /** Keys whose value is a list of strings rather than a scalar. */

@@ -28,8 +28,10 @@ import { createService } from './lib/service.js'
 import { readSkillFile } from './lib/skill.js'
 import { createMcpTools } from './lib/mcp-tools.js'
 import { createFlowTool } from './lib/tools.js'
-import { residentRoot } from './lib/resident/config.js'
+import { memoryRoot, residentRoot } from './lib/resident/config.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
+import { createResidentMemory } from './lib/resident/memory.js'
+import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
 import { createResidentStore } from './lib/resident/store.js'
@@ -96,6 +98,7 @@ try {
       inventoryTextBytes: z.number().default(65536),
       defaultAgent: z.string().default(''),
       residentDir: z.string().default(''),
+      memoryDir: z.string().default(''),
       modelsFile: z.string().default(''),
       command: z.string().default(''),
       timeoutMs: z.number().default(5000),
@@ -222,6 +225,7 @@ export function applyPass(ctx, config) {
 export function applyResident(ctx, config) {
   const logger = ctx.logger
   const store = createResidentStore({ root: residentRoot(config), logger })
+  const memory = createResidentMemory({ root: memoryRoot(config), logger })
   /**
    * Import the harness message factory through the Loader when possible.
    * @returns {Promise<Function>} `createUserMessage`.
@@ -252,7 +256,7 @@ export function applyResident(ctx, config) {
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, logger })
+  const service = createResidentService({ store, wake, dispatch, memory, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')
@@ -311,10 +315,16 @@ export function applyResidentPreset(ctx, config) {
     }
   }
   ctx.inject(['resident', 'tools'], (scope) => {
-    try {
-      scope.tools.register(createResidentTool({ service: scope.resident, cwdOf }))
-    } catch (error) {
-      logger?.warn?.('hnflow: cannot register resident_task: %o', error)
+    const tools = [createResidentTool({ service: scope.resident, cwdOf })]
+    if (scope.resident?.memory !== undefined && scope.resident?.memory !== null) {
+      tools.push(...createResidentMemoryTools({ memory: scope.resident.memory }))
+    }
+    for (const tool of tools) {
+      try {
+        scope.tools.register(tool)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot register %s: %o', tool.name, error)
+      }
     }
   })
   ctx.inject(['tools'], (scope) => {
@@ -333,6 +343,17 @@ export function applyResidentPreset(ctx, config) {
       promptScope.systemPrompt.section({ name: 'resident:core', order: SECTION_ORDER, text: RESIDENT_PROMPT })
     } catch (error) {
       logger?.warn?.('hnflow: cannot register the resident prompt: %o', error)
+    }
+  })
+  ctx.inject(['resident', 'systemPrompt'], (promptScope) => {
+    try {
+      promptScope.systemPrompt.section({
+        name: 'resident:memory',
+        order: SECTION_ORDER + 1,
+        text: () => promptScope.resident?.memory?.summarySync?.() ?? '',
+      })
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot register the resident memory prompt: %o', error)
     }
   })
 }

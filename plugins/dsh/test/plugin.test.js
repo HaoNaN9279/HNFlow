@@ -164,10 +164,16 @@ test('the resident-preset row registers only the ledger tool and the resident pr
     async updateTask(id, patch) { updates.push({ id, patch }); return { id, title: 't', status: patch.status ?? 'queued', events: [] } },
     async recordEvent(id, input) { events.push(input); return { id, title: 't', status: 'queued', events: [] } },
     async markRead(id) { read.push(id); return { id, title: 't', status: 'queued', events: [] } },
+    memory: {
+      summarySync: () => 'user prefers short answers',
+      async search() { return { mode: 'index', hits: [{ path: 'user.md', line: 1, scope: 'user', summary: 'prefs' }] } },
+      async read() { return { path: 'user.md', line: 1, content: 'short answers', truncated: false } },
+    },
   }
   apply(ctx, { role: 'resident-preset' })
-  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['resident_task'])
-  assert.deepEqual(ctx.registered.sections.map((section) => section.name), ['resident:core'])
+  assert.deepEqual(ctx.registered.tools.map((tool) => tool.name), ['resident_task', 'memory_search', 'memory_read'])
+  assert.deepEqual(ctx.registered.sections.map((section) => section.name), ['resident:core', 'resident:memory'])
+  assert.equal(ctx.registered.sections[1].text(), 'user prefers short answers')
   const tool = ctx.registered.tools[0]
   await tool.execute({ action: 'create', title: 'dispatch later', brief: 'do it' }, { agent: { session: { id: 's' } } })
   assert.equal(created[0].preset, 'hnflow')

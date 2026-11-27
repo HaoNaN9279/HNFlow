@@ -23,6 +23,10 @@ export const RESIDENT_DEFAULTS = Object.freeze({
   dispatchTimeoutMs: 30 * 60_000,
   /** Ledger events retained per task. */
   maxEvents: 50,
+  /** One memory read returns at most this many bytes. */
+  memoryReadBytes: 2048,
+  /** The segment-start user summary is capped this small. */
+  memorySummaryBytes: 1536,
 })
 
 /**
@@ -33,4 +37,20 @@ export const RESIDENT_DEFAULTS = Object.freeze({
 export function residentRoot(config) {
   const explicit = typeof config?.residentDir === 'string' ? config.residentDir.trim() : ''
   return explicit.length > 0 ? path.resolve(explicit) : path.join(dshHome(), 'resident')
+}
+
+/**
+ * The memory root.
+ *
+ * Precedence: environment, then plugin config, then `<residentRoot>/memory`.
+ * The environment variable is the escape hatch for tests and headless hosts;
+ * the plugin setting is what the options page will write in P3.
+ * @param {{residentDir?: string, memoryDir?: string}} config - plugin config.
+ * @param {Record<string, string | undefined>} [env] - environment.
+ * @returns {string} absolute path.
+ */
+export function memoryRoot(config, env = process.env) {
+  const fromEnv = typeof env?.DSH_RESIDENT_MEMORY_DIR === 'string' ? env.DSH_RESIDENT_MEMORY_DIR.trim() : ''
+  const explicit = fromEnv.length > 0 ? fromEnv : (typeof config?.memoryDir === 'string' ? config.memoryDir.trim() : '')
+  return explicit.length > 0 ? path.resolve(explicit) : path.join(residentRoot(config), 'memory')
 }

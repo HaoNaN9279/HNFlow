@@ -12,6 +12,7 @@
  *   store: Record<string, any>,
  *   wake?: (input: {task: Record<string, any>, text: string, sessionId?: string}) => Promise<boolean | {woke?: boolean, reason?: string}> | boolean | {woke?: boolean, reason?: string},
  *   dispatch?: Record<string, any>,
+ *   memory?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -21,15 +22,29 @@ export function createResidentService(options) {
   const logger = options.logger ?? {}
   const wake = options.wake
   const dispatcher = options.dispatch
+  const memory = options.memory
+  /** @type {Promise<void> | null} */
+  let opening = null
 
   return {
+    /** The memory surface, when the P2 row is wired. */
+    memory,
     /**
      * Open the ledger and recover workers left running by a previous process.
      * @returns {Promise<void>} resolves once readable.
      */
     async open() {
-      await store.open()
-      await dispatcher?.recover?.()
+      if (opening === null) {
+        opening = (async () => {
+          await store.open()
+          await dispatcher?.recover?.()
+          await memory?.open?.()
+        })().catch((error) => {
+          opening = null
+          throw error
+        })
+      }
+      return opening
     },
 
     /**
@@ -37,6 +52,7 @@ export function createResidentService(options) {
      * @returns {Promise<void>} resolves always.
      */
     async close() {
+      opening = null
       await dispatcher?.close?.()
     },
 

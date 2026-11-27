@@ -12,5 +12,11 @@ import { readFileSync } from 'node:fs'
 /** Absolute path of the resident rules file. */
 export const RESIDENT_RULES_FILE = new URL('../../resident/rules/resident.md', import.meta.url)
 
+/** Absolute path of the memory rules file. */
+export const RESIDENT_MEMORY_RULES_FILE = new URL('../../resident/rules/memory.md', import.meta.url)
+
 /** Resident persona and rules, trimmed. */
-export const RESIDENT_PROMPT = readFileSync(RESIDENT_RULES_FILE, 'utf8').trim()
+export const RESIDENT_PROMPT = [
+  readFileSync(RESIDENT_RULES_FILE, 'utf8').trim(),
+  readFileSync(RESIDENT_MEMORY_RULES_FILE, 'utf8').trim(),
+].join('\n\n')
