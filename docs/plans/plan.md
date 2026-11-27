@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：27
+- revision：28
 - 更新：2026-11-27
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表与设计草案落点已落地（ADR-0011 至 ADR-0017）。
-- 进行中：无。
-- 进行中的设计：无。`docs/designs/m6-resident-agent.md` 已 `decided`，D1–D9 全部拍板。
-- 下一步候选：M6 常驻 super agent 实施（先做 P0 宿主探针）；M7 Unity 后续层复核。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表与设计草案落点已落地（ADR-0011 至 ADR-0017）；审核策略已定（ADR-0018），待实现。
+- 进行中：T0022 常驻派发（doing）。
+- 进行中的设计：`docs/designs/review-policy.md`（decided；下一步：实现审核策略提示词）；`docs/designs/m6-resident-agent.md` 已 `decided`，按 T0019–T0022 实施。
+- 下一步候选：审核策略实现（T0023，待建）；M6 常驻 super agent 实施（先做 P0 宿主探针）；M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 3913B、技能索引 497 字（§3）。
 
@@ -82,3 +82,4 @@
 | 25 | 2026-11-27 | 设计草案落点（ADR-0016）：新增 `docs/designs/`；M6 草案移出 plan §5；M14 进行中 |
 | 26 | 2026-11-27 | T0018 验收归档：设计草案落点与 M6 草案迁出 plan，工作流去会话化；T0018 并入 history |
 | 27 | 2026-11-27 | M6 设计定稿：D4–D9 拍板（D0014–D0019），草案 `decided`，新增 ADR-0017 worker 边界；待决策清空 |
+| 28 | 2026-11-27 | 审核策略（ADR-0018）：项目 `code_review` 默认 skip、task 继承/显式覆盖、功能验收人验、非 UI 批量验收、重构 auto-done 窄口；设计 `decided`，实现待 T0023 |

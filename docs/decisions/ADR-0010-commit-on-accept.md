@@ -1,6 +1,6 @@
 # ADR-0010 任务验收后默认提交
 
-- 状态：已接受
+- 状态：已接受（批量验收任务的提交时机由 ADR-0018 部分取代）
 - 日期：2026-11-25
 - 决策者：HaoNaN
 - 影响范围：`capability-groups/core/`、`AGENTS.md`、`plugins/dsh/README.md`
