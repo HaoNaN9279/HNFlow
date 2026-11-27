@@ -123,6 +123,13 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 任务实现完成即提交一次，信息 `T####: 实现（待验收）`、只含该任务范围；验收只归档，不再补
 提交（ADR-0018，部分取代 ADR-0010），一个任务对应一个回滚点。
 
+提交门由 `hnflow-stack` 执行（ADR-0019）：M/L 契约写 `kind` 与 `scope`（允许改的路径/glob），
+临时例外写 `also`。`hnflow-stack hooks install` 在项目里生成 `.githooks/pre-commit` 与
+`commit-msg` 薄壳并设置 `core.hooksPath`；之后 `git commit` 会校验活动任务、暂存路径、`done`
+契约、plan revision、history 追加与提交信息。手动检查用 `hnflow-stack guard --staged`（全树
+`--all`），`hnflow-stack doctor` 同时查 hook 与全树，`hnflow-stack archive T####` 负责归档。
+hook 是防误改，不是安全边界，不要用 `--no-verify` 绕过。
+
 ## 工具
 
 `hnflow`：

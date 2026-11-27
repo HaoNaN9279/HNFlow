@@ -155,6 +155,16 @@ DSH 宿主名：`capability-<slug(group-path)>-<name>`。
 
 失败策略：插件只接受 `schema_version == 2`；解析失败不阻断启动，只加载默认能力并告警。
 
+### 6.1 提交门
+
+`hnflow-stack guard` 在仓库根校验 `.tasks/`、`docs/designs/`、`docs/plans/`、`docs/plans/history.md`
+与暂存路径：活动任务必须有 `kind` 与非空 `scope`，暂存文件必须落在 `scope`/`also` 内，`done`
+契约不可改，`plan.md` 只允许活动任务或归档提交改且 `revision` 递增，`history.md` 只允许追加，
+`T####:` 提交信息必须对应活动/归档任务。`hnflow-stack hooks install` 把
+`.githooks/pre-commit`、`commit-msg` 薄壳写进项目、设置 `core.hooksPath`；薄壳只定位
+`hnflow-stack` 并调用 `guard`，规则不复制进项目。`archive` 写 history、删契约、升 plan；
+`task new` 生成契约骨架。hook 可被 `--no-verify` 绕过，不是安全边界（ADR-0019）。
+
 ## 7. 插件装配
 
 `plugins/dsh` 是单包 ESM，`cordis.patch.yml` 插入六行：
@@ -197,10 +207,11 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 
 ## 8. 边界
 
-- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
+- **HNFlow 拥有**：工作流定义与运行、门禁/交付、页面、能力组解析入口、提交门引擎（`guard`/`hooks`/`archive`/`task new`，ADR-0019）、仓库根的机器本地项目登记表（`projects.local.json`，不提交，ADR-0014）。
 - **常驻模块拥有**：常驻会话的任务账本、派发/回收、记忆、历史与设置；它不是能力组，存储独立在 `$DSH_HOME/resident/`。它不裁决门禁/交付、不代替人审批、不激活能力组。
 - **能力组拥有**：可复用知识、规则、人设、命令、技能、工具引用与工作流。
-- **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`。
+- **项目拥有**：`.hnflow/stack.json`、`.hnflow/groups/`、`.hnflow/triggers.json`、`.hnflow/tmp/`、
+  由 `hooks install` 生成的 `.githooks/` 薄壳与 `.hnflow/hooks.json`。
   `tmp` 是开发过程的草稿区，可随时整目录删除，删除不影响任何验收结论（ADR-0008）——凡是
   verify 需要的东西都不放这里；文档里也不引用它的路径。
 - **人拥有**：激活/停用组、门禁裁决、人工交付。没有 publish/rollback 动作。
@@ -224,5 +235,6 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 | `docs/specs/model-layers.md` | 模型层与路由配置 |
 | `docs/specs/session-preview.md` | 上下文预览与注入顺序 |
 | `docs/specs/projects-registry.md` | 项目登记表格式、写入时机与 `projects` 命令 |
+| `docs/specs/commit-guard.md` | 任务契约字段、提交门校验、hook 与归档命令 |
 | `docs/specs/game-dev-unity-framework.md` | `game-dev/unity/framework` 层级、边界与每层知识规范 |
 | `plugins/dsh/README.md` | 插件使用手册 |

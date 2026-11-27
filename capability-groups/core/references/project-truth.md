@@ -26,6 +26,11 @@
 id: T0014
 title: 一句话标题
 status: doing          # todo | doing | blocked | review | done
+kind: feature          # feature | fix | docs | refactor | bookkeeping | archive
+scope:                 # 活动任务必填：允许改的路径/glob
+  - src/hnflow_stack/**
+  - tests/**
+also: []               # 可选：一次性例外路径
 verify: "能跑出结果的命令"
 done_means: 可判定的完成标准
 updated: 2026-11-26
@@ -34,7 +39,7 @@ updated: 2026-11-26
 
 L 档另加 `adr: [ADR-0011]`、`depends_on: [T0012]`。正文三段，上限 M 30 行、L 50 行：`## 做什么`（一句话目标与动机）／`## 做完是什么样`（改了哪些文件、verify 输出、顺手发现）／`## 验收`（卡见 §4）。阻塞时加 `## 阻塞`：卡在哪、需要谁定什么；解除后回 `todo`。
 
-按 ADR-0018，M/L 契约可加 `code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done: refactor`；未写 `user_surface` 按 `true` 处理。字段含义与路由见 `docs/designs/review-policy.md` §4。
+按 ADR-0018，M/L 契约可加 `code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done: refactor`；未写 `user_surface` 按 `true` 处理。字段含义与路由见 `docs/designs/review-policy.md` §4。`kind` 与 `scope` 是活动任务的必填项，`done` 任务不补写；`also` 是显式例外，不能替代 scope 扩张。
 
 ## 3. 状态机
 
@@ -94,3 +99,10 @@ frontmatter 五字段：`topic`、`title`、`status`、`updated`、`related`。`
 生命周期：方案经用户同意后草案改 `decided`，任务契约是实现依据；实现完成、spec 或 `ARCHITECTURE.md` 更新后草案改 `implemented`，只留结论与链接。草案不是现状契约，不能作为代码验收依据；状态变化不升 `plan.md` 的 `revision`。
 
 工作流不绑定会话：决定、未决问题、下一步都写回草案、契约或决策层；不在会话里留只有当场能看懂的待办。
+
+## 9. 提交门
+
+- 活动任务的 `kind`/`scope`/`also` 与暂存文件由 `hnflow-stack guard --staged` 校验；无 CLI 时提交会被 `.githooks` 拒绝。
+- 规则：没有活动任务拒绝代码提交；暂存路径必须在 `scope`/`also`；`done` 契约不可改（`kind` 一次性迁移除外）；`plan.md` 只允许活动任务或归档提交改，且 `revision` 递增；`history.md` 只允许追加；提交信息 `T####:` 对应活动/归档任务，`small:` 只允许 ≤3 文件。
+- `hnflow-stack guard --all` 做全树检查，`hnflow-stack doctor` 同时查 hook 与全树；`hnflow-stack archive T####` 写 history、删契约、升 plan；`hnflow-stack task new` 生成契约骨架。
+- hook 是防误改，不是安全边界：`--no-verify` 能绕过；绕过视为流程违规。接口见 `docs/specs/commit-guard.md`。

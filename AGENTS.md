@@ -25,6 +25,13 @@ auto_done_refactor: false
 `skip` 表示默认不看 code diff；功能验收仍由人做。字段、任务覆盖与批量验收见
 [`docs/designs/review-policy.md`](docs/designs/review-policy.md)。
 
+## 变更边界与提交门
+
+- M/L 契约必须写 `kind` 与 `scope`；`scope` 是本任务允许改的路径/glob，临时例外写 `also`。超出就开新任务，不改旧契约。
+- 提交前跑 `hnflow-stack guard --staged`；新项目先跑一次 `hnflow-stack hooks install`，之后 `git commit` 自动检查。
+- 没有活动任务、路径越界、`done` 契约被改、`plan.md` revision 未递增、`history.md` 非追加、提交信息对不上任务，都会被拒绝。不要用 `--no-verify` 绕过。
+- `hnflow-stack archive T####` 写 history、删契约、升 plan；`hnflow-stack task new` 生成契约骨架；`hnflow-stack doctor` 查 hook 与全树。
+
 ## 项目登记表
 
 `projects.local.json`（仓库根，已 gitignore）记录激活过 HNFlow 的项目，格式与写入规则见
@@ -52,6 +59,8 @@ auto_done_refactor: false
 - 提交前：
 
 ```sh
+hnflow-stack guard --staged
+
 cd plugins/dsh
 node test/run.mjs
 
@@ -71,13 +80,17 @@ python -m pytest tests -q
 id: T0014
 title: 一句话标题
 status: doing        # todo | doing | blocked | review | done
+kind: feature        # feature | fix | docs | refactor | bookkeeping | archive
+scope:               # 本任务允许改的路径/glob
+  - src/hnflow_stack/**
+  - tests/**
+updated: 2026-11-26
 verify: "实际执行的命令"
 done_means: 可判定的完成标准
-updated: 2026-11-26
 ---
 ```
 
-正文三段：做什么 / 做完是什么样 / 验收。M/L 契约可加 `code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done`，含义见 [`docs/designs/review-policy.md`](docs/designs/review-policy.md) §4；未写 `user_surface` 按 `true` 处理。
+正文三段：做什么 / 做完是什么样 / 验收。M/L 契约可加 `also`（临时例外）、`adr`、`depends_on`、`code_review`（仅当与项目默认不同）、`user_surface`、`change_kind`、`auto_done`，含义见 [`docs/designs/review-policy.md`](docs/designs/review-policy.md) §4；未写 `user_surface` 按 `true` 处理。`kind` 与 `scope` 是活动任务的必填项，由 `guard` 检查。
 
 `review` 前写 ≤8 行评审卡（结论、看这三处、复现、没碰、建议）；`review` 可以有多条，按里程碑批量人验。实现完成即提交 `T####: 实现（待验收）`，验收只归档；`done` 由人定，唯一例外是满足 [`docs/designs/review-policy.md`](docs/designs/review-policy.md) §4.5 的纯重构 `auto_done: refactor`。
 
@@ -90,7 +103,7 @@ updated: 2026-11-26
 - ADR 只增不改：推翻旧决策时新开一份，旧文件头部加 `Superseded by ADR-NNNN`；未拍板的方案写进 `docs/designs/` 草案，不写 ADR。
 - 能力组规范文档命名 `docs/specs/<组名>-<主题>.md`；同目录互链用相对路径，跨目录用仓库相对路径，指向的必须是现存文件。
 - 组内容（规则/技能/流程/工具）住在 `capability-groups/` 与 `tools/`，`docs/` 只放计划、决策与规范，不复制组内容。
-- 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`、项目登记表 `docs/specs/projects-registry.md`。
+- 本项目的落点：解析契约 `docs/specs/resolve-api.md`、模型层 `docs/specs/model-layers.md`、上下文预览 `docs/specs/session-preview.md`、Unity 框架 `docs/specs/game-dev-unity-framework.md`、项目登记表 `docs/specs/projects-registry.md`、提交门 `docs/specs/commit-guard.md`。
 
 ## 文档地图
 

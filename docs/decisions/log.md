@@ -24,6 +24,7 @@
 | ADR-0016 | 2026-11-27 | 设计草案独立落盘 | `docs/designs/` 五态草案；plan 只链接不展开；工作流不绑定会话 |
 | ADR-0017 | 2026-11-27 | 常驻 Agent 的 worker 边界 | worker 可见可接管；完成分级唤醒；审批由人答，resident 不代答 |
 | ADR-0018 | 2026-11-27 | 审核策略与批量验收 | 项目默认跳过 diff；任务继承/显式覆盖；非 UI 里程碑批量人验；纯重构窄口 auto-done |
+| ADR-0019 | 2026-11-28 | 提交门与任务变更边界 | `kind/scope` 声明范围；`guard` + 项目薄壳 hook；`archive` 写 history/plan |
 
 ## 台账
 

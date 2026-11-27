@@ -8,6 +8,7 @@ acceptance: 2026-11-27 人回复“通过 继续”
 depends_on: [T0022, T0026]
 user_surface: true
 change_kind: feature
+kind: feature
 updated: 2026-11-27
 ---
 

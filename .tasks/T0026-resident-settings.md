@@ -7,6 +7,7 @@ done_means: 设置页出现“常驻 Agent”段；可读/改 memoryDir 与 allo
 depends_on: [T0024]
 user_surface: true
 change_kind: feature
+kind: feature
 updated: 2026-11-27
 ---
 

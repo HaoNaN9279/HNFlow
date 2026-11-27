@@ -1,17 +1,16 @@
 # HNFlow 开发计划
 
-- revision：31
-- 更新：2026-11-27
+- revision：32
+- 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3 已落地（ADR-0011 至 ADR-0018）；T0019–T0028 已验收。
-- 进行中：无。
-- 进行中的设计：无（`docs/designs/review-policy.md` 与 `docs/designs/m6-resident-agent.md` 均已 `implemented`）。
+- 进行中：M16 提交门与任务变更边界（T0029，ADR-0019）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
-- 基线：常驻规则 4998B、技能索引 497 字（§3）。
+- 基线：常驻规则 5826B、技能索引 497 字（§3）。
 
 ## 1. 目标
 
@@ -41,7 +40,7 @@
 
 进行中：
 
-- 无。
+- M16 提交门与任务变更边界（T0029，ADR-0019）。
 
 未启动：
 
@@ -51,7 +50,7 @@
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 3434 = 4998B）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 4262 = 5826B）。
 - 技能索引：8 个 `SKILL.md` 的 `description` 字符和（497 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
@@ -87,3 +86,4 @@
 | 29 | 2026-11-27 | 审核策略实现（T0023）：M15 进行中；T0022 转 review；提示词同步项目策略、任务字段、批量验收与实现完成提交 |
 | 30 | 2026-11-27 | T0022/T0023 验收归档：常驻 P1 派发与审核策略提示词落地；M6 实施与 M15 完成；常驻规则基线 4998B |
 | 31 | 2026-11-27 | M6 P3 收尾（T0024–T0028）：记忆、能力地图、设置页、历史/手动归档、归档并开新段验收；草案 `implemented`；自动阈值与向量检索不做（D0020） |
+| 32 | 2026-11-28 | 提交门与任务变更边界（ADR-0019）：`kind/scope` 声明范围；`guard` + 项目薄壳 hook；`archive` 写 history/plan；M16 进行中（T0029） |

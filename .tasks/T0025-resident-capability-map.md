@@ -8,6 +8,7 @@ adr: [ADR-0015, ADR-0017]
 depends_on: [T0022, T0024]
 user_surface: true
 change_kind: feature
+kind: feature
 updated: 2026-11-27
 ---
 

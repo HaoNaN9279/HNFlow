@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from hnflow_stack import __version__
+from hnflow_stack.archive import archive as archive_task
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
     bind_layer,
@@ -18,7 +19,9 @@ from hnflow_stack.bindings import (
     unbind_layer,
 )
 from hnflow_stack.errors import HNFlowError
+from hnflow_stack.guard import as_json as guard_json, check_all, check_staged, render as render_guard
 from hnflow_stack.groups import groups_document
+from hnflow_stack.hooks import doctor as hooks_doctor, install as hooks_install, status as hooks_status
 from hnflow_stack.loader import discover_groups, discover_tools, load_group
 from hnflow_stack.model import (
     GroupMeta,
@@ -71,6 +74,7 @@ from hnflow_stack.resolve import (
 from hnflow_stack.rules import relative_to, rule_applies
 from hnflow_stack.tmpdir import clean as tmp_clean, human_clean as tmp_human_clean, human_scan as tmp_human_scan, scan as tmp_scan
 from hnflow_stack.tools import exec_in_tool, run_tool
+from hnflow_stack.task_new import create as create_task
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -273,6 +277,55 @@ def build_parser() -> argparse.ArgumentParser:
     migrate = models_sub.add_parser("migrate", help="convert legacy models.layers")
     migrate.add_argument("--agent", default=DEFAULT_AGENT, help="adapter name (default: dsh)")
 
+    guard_parser = sub.add_parser("guard", help="check task contracts and staged changes")
+    guard_parser.add_argument("--root", type=Path, default=None, help="project root")
+    guard_mode = guard_parser.add_mutually_exclusive_group()
+    guard_mode.add_argument("--staged", action="store_true", help="check the git index")
+    guard_mode.add_argument("--all", action="store_true", help="check every workflow file")
+    guard_parser.add_argument(
+        "--message", default="", help="commit message text or a file containing it"
+    )
+    guard_parser.add_argument("--json", action="store_true", help="write JSON")
+
+    hooks_parser = sub.add_parser("hooks", help="install or inspect project git hooks")
+    hooks_sub = hooks_parser.add_subparsers(dest="hooks_command", required=True)
+    hooks_install_parser = hooks_sub.add_parser("install", help="install .githooks shims")
+    hooks_install_parser.add_argument(
+        "--force", action="store_true", help="replace an existing core.hooksPath"
+    )
+    hooks_install_parser.add_argument("--json", action="store_true")
+    hooks_status_parser = hooks_sub.add_parser("status", help="show hook installation")
+    hooks_status_parser.add_argument("--json", action="store_true")
+
+    doctor_parser = sub.add_parser("doctor", help="check hooks and the workflow tree")
+    doctor_parser.add_argument("--root", type=Path, default=None, help="project root")
+    doctor_parser.add_argument("--json", action="store_true")
+
+    archive_parser = sub.add_parser("archive", help="archive a done task")
+    archive_parser.add_argument("task_id")
+    archive_parser.add_argument("--accepted-by", default="", help="acceptance label")
+    archive_parser.add_argument("--commit", default="", help="commit hash to record")
+    archive_parser.add_argument("--json", action="store_true")
+
+    task_parser = sub.add_parser("task", help="task contract helpers")
+    task_sub = task_parser.add_subparsers(dest="task_command", required=True)
+    task_new_parser = task_sub.add_parser("new", help="create a task contract skeleton")
+    task_new_parser.add_argument("--id", default="", help="task id (default: next T####)")
+    task_new_parser.add_argument("--title", required=True)
+    task_new_parser.add_argument(
+        "--kind",
+        required=True,
+        choices=("feature", "fix", "docs", "refactor", "bookkeeping", "archive"),
+    )
+    task_new_parser.add_argument("--scope", action="append", default=[], help="allowed path/glob")
+    task_new_parser.add_argument("--also", action="append", default=[], help="explicit exception")
+    task_new_parser.add_argument("--adr", action="append", default=[])
+    task_new_parser.add_argument("--depends-on", action="append", default=[])
+    task_new_parser.add_argument(
+        "--status", default="doing", choices=("todo", "doing", "review", "blocked")
+    )
+    task_new_parser.add_argument("--slug", default="")
+
     return parser
 
 
@@ -300,6 +353,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "models":
             return _models(args)
+        if args.command in {"guard", "hooks", "doctor", "archive", "task"}:
+            return _workflow(args)
         repo = find_repo(getattr(args, "resolve_repo", None) or args.repo)
         if getattr(args, "resolve_project", None) is not None:
             args.project = args.resolve_project
@@ -349,6 +404,80 @@ def _dispatch(args: argparse.Namespace, repo: Path) -> int:
     if args.command == "plugin":
         return _plugin(repo, args)
     raise HNFlowError(f"unknown command: {args.command}")
+
+
+def _workflow(args: argparse.Namespace) -> int:
+    root = (getattr(args, "root", None) or args.project).resolve()
+    if args.command == "guard":
+        message = str(getattr(args, "message", "") or "")
+        if message and Path(message).is_file():
+            message = Path(message).read_text(encoding="utf-8", errors="replace")
+        staged = bool(getattr(args, "staged", False))
+        result = check_staged(root, message=message) if staged else check_all(root)
+        if getattr(args, "json", False):
+            print(guard_json(result))
+        else:
+            print(render_guard(result))
+        return 0 if result.ok else 1
+    if args.command == "hooks":
+        if args.hooks_command == "install":
+            state = hooks_install(root, force=bool(getattr(args, "force", False)))
+            if getattr(args, "json", False):
+                _write_json(state)
+            else:
+                print(f"hooks: {state['hooks_path']} (version {state['version']})")
+            return 0
+        state = hooks_status(root)
+        if getattr(args, "json", False):
+            _write_json(state)
+        else:
+            print(f"hooks_path: {state['hooks_path'] or '(unset)'}")
+            print(f"version: {state['version'] if state['version'] is not None else '(none)'}")
+            print(f"installed: {state['installed']}")
+            for problem in state["problems"]:
+                print(f"  - {problem}")
+        return 0 if state["installed"] else 1
+    if args.command == "doctor":
+        state = hooks_doctor(root)
+        if getattr(args, "json", False):
+            _write_json(state)
+        else:
+            print(f"root: {state['root']}")
+            print(f"hooks: {'ok' if state['hooks']['installed'] else 'missing'}")
+            print(f"guard: {'ok' if state['guard_ok'] else 'failed'}")
+            for problem in state["hooks"]["problems"]:
+                print(f"  - {problem}")
+            for issue in state["issues"]:
+                print(f"  - {issue['path']}: {issue['message']}")
+        return 0 if state["ok"] else 1
+    if args.command == "archive":
+        data = archive_task(
+            root,
+            args.task_id,
+            accepted_by=args.accepted_by,
+            commit=args.commit,
+        )
+        if getattr(args, "json", False):
+            _write_json(data)
+        else:
+            print(f"archived {data['task']} -> {data['history']} (plan revision {data['plan_revision']})")
+        return 0
+    if args.command == "task" and args.task_command == "new":
+        path = create_task(
+            root,
+            task_id=args.id,
+            title=args.title,
+            kind=args.kind,
+            scope=args.scope,
+            also=args.also,
+            adr=args.adr,
+            depends_on=args.depends_on,
+            status=args.status,
+            slug=args.slug,
+        )
+        print(path.relative_to(root).as_posix())
+        return 0
+    raise HNFlowError(f"unknown workflow command: {args.command}")
 
 
 def _list(repo: Path, project: Path) -> int:

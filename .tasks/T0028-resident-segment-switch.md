@@ -7,6 +7,7 @@ done_means: 历史页可归档当前段并新建带默认模型路由的 residen
 depends_on: [T0027, T0022]
 user_surface: true
 change_kind: feature
+kind: feature
 updated: 2026-11-27
 ---
 
