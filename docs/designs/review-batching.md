@@ -3,7 +3,7 @@ topic: review-batching
 title: 批量独立复核
 status: decided
 updated: 2026-11-28
-related: [ADR-0018, ADR-0023, ADR-0025]
+related: [ADR-0018, ADR-0023, ADR-0025, ADR-0026]
 ---
 
 # 批量独立复核
@@ -33,6 +33,7 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 - 项目 `code_review: skip`；本设计 `user_surface: true`、`change_kind: feature`，由人验收。
 - 用户 m01512 指出：每个 task 新开 subagent 复核消耗大量 token，要求设计“累计多个 task、用一个 subagent 会话一次审核”的省 token 方案。
 - 用户已确认推荐默认：M 任务按批、L 任务单审；Athena 规则放人设内。本设计按此定稿。
+- 用户 m01624 要求：M 任务批次不设 3 条上限；3 条只保留为开批触发线，批次大小改由 diff/token 预算控制（ADR-0026）。
 
 ## 3. 方案与取舍
 
@@ -42,7 +43,7 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 - **D. 低风险 task 跳过复核**：省得更多，但 `code_review: skip` 下子代理复核是唯一独立代码门；否决。
 - **E. 全部交人看 diff**：与 ADR-0018 的默认 `skip` 冲突，且人看 diff 的成本更高；否决。
 
-代价：反馈从“完成即审”变成“批次结束才审”，返工可能晚一个批次；批内上下文变长，可能降低对单 task 的注意力。用批次上限、逐 task 结论和按依赖排序控制。
+代价：反馈从“完成即审”变成“批次结束才审”，返工可能晚一个批次；批内上下文变长，可能降低对单 task 的注意力。用输入预算、逐 task 结论和按依赖排序控制。
 
 ## 4. 当前设计
 
@@ -50,17 +51,17 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 
 - task 的 `verify` 通过后：写卡、提交 `T####: 实现（待验收）`、`status: review`；默认**不立刻**开 subagent。
 - 满足任一条件时开一个复核批次：
-  1. `review` 队列里有 3 个 M 任务；
+  1. `review` 队列里有 3 个 M 任务；3 条是触发线，不是批次上限；
   2. 当前里程碑收尾；
   3. 用户明确要求现在复核。
 - L 任务不进批次，仍单条复核；因为改架构/公共契约，频率低、风险高。
 - `user_surface: true` 可以进批次，但人工功能验收照旧；不能拖过里程碑。
-- 只有 1–2 个任务且里程碑收尾时，也合成一批；单条时按原流程。
+- 只有 2 个任务且里程碑收尾时，也合成一批；单条时按原流程。
 
 ### 4.2 批次构造
 
 - 每次批次用**新的 subagent 上下文**，只给本批任务；不复用上一批的会话。
-- 默认最多 3 个 task；全部 diff 合计不超过 600 行或 40k token 时最多 5 个；超过就拆批。
+- 不设条数上限；以输入包合计不超过 40k token、diff 合计不超过 600 行为预算，超过预算拆批。2 条以上才成批，单条按原流程复核。
 - 按依赖顺序排列；改同一文件的 task 相邻，要求 reviewer 额外检查交叉影响；有明显冲突时拆开单审。
 - 每个 task 的输入包：
   - 契约：`done_means`、`scope`/`also`、`kind`、`user_surface`、`change_kind`；
@@ -91,11 +92,11 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 
 - 设每个新 subagent 的固定开销为 `S`（系统提示、工具、技能、仓库上下文），单 task 复核负载为 `C_i`。
 - 逐 task：`B × S + ΣC_i`；一批：`S + ΣC_i`。批次主要省 `(B−1) × S`，不保证线性；`C_i` 很大时收益下降。
-- 批次上限防止上下文膨胀；超过上限拆批，不把“省 token”变成“审不完”。
+- 输入预算防止上下文膨胀；超过预算拆批，不把“省 token”变成“审不完”。
 
 ### 4.6 落点
 
-- `capability-groups/core/skills/task-loop/SKILL.md` §5：改为“默认进 `review` 队列，按批复核”，写触发、批次上限、逐 task 结论、失败只退回本 task。
+- `capability-groups/core/skills/task-loop/SKILL.md` §5：改为“默认进 `review` 队列，按批复核”，写触发、输入预算、逐 task 结论、失败只退回本 task。
 - `capability-groups/core/agents/hephaestus.md:17`：同步为按批复核，不再要求每个 task 新开 subagent。
 - `docs/designs/review-policy.md` §4.4：补“批量独立复核”一段，说明与人验、`diff`、`auto_done` 的边界。
 - `tests/test_review_policy.py`：增加 `批量复核`、`逐 task`、`L 任务` 等机械检查；保留 `独立复核` 字样。
@@ -103,7 +104,7 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 
 ## 5. 未决问题
 
-无。批次大小、L 单审、失败只退回本 task 是推荐默认；实现时若发现 600 行/40k token 上限不适配，按实测调整并回写本文件 §4.2。
+无。批次不设条数上限，按 600 行/40k token 预算拆批；L 单审、失败只退回本 task 是推荐默认；实现时若发现预算不适配，按实测调整并回写本文件 §4.2。
 
 ## 6. 下一步与恢复入口
 
@@ -111,7 +112,7 @@ related: [ADR-0018, ADR-0023, ADR-0025]
 
 - `kind: feature`，`user_surface: true`，`change_kind: feature`。
 - `scope: capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`。
-- 完成定义：task-loop 与 Hephaestus 都写“默认按批复核、3 个 M 或里程碑触发、L 单审、逐 task 结论、失败只退回本 task”；review-policy §4.4 同步；测试覆盖关键词。
+- 完成定义：task-loop 与 Hephaestus 都写“默认按批复核、3 个 M 或里程碑触发、批次不设条数上限、L 单审、逐 task 结论、失败只退回本 task”；review-policy §4.4 同步；测试覆盖关键词。
 - 验证：`hnflow-stack validate`；`grep -n "批量复核" capability-groups/core/skills/task-loop/SKILL.md capability-groups/core/agents/hephaestus.md`；`grep -n "逐 task" capability-groups/core/skills/task-loop/SKILL.md`；`python -m pytest tests/test_review_policy.py -q`（Windows 用 `pytest-sandbox.py`）。
 
 恢复入口：读本文件 §4、`docs/designs/review-policy.md` §4.4、`plan.md` M26；实现完成后把本文件标 `implemented`。

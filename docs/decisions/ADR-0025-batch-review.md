@@ -1,6 +1,8 @@
 # ADR-0025 批量独立复核
 
-- 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 影响：`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`
+- 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 修正：ADR-0026（批次不设条数上限） ｜ 影响：`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`
+
+> 批次条数上限已由 ADR-0026 修正：M 批次不设条数上限，3 条只作开批触发线；以下第 3 条中的“最多 3 条/5 条”不再生效。
 
 ## 问题
 
