@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0032 | 设计文档提交通道 | `docs:` 提交只接受设计真相层且不需要活动任务，代码夹带被拒；plan revision、topic、设计 schema 校验生效；Metis 用 `hnflow-stack commit`；三套验证绿。 | 1afc773 | HaoNaN |
 | T0031 | 提交 M17 状态修正与 mermaid 设计定稿 | 四份文档提交，提交信息以 T0031: 开头 | c92f360 | HaoNaN |
 | T0030 | 提交包装命令 | hnflow-stack commit 先跑 guard 再以 --no-verify 提交；支持 --amend/--no-edit；提示词与 spec 同步；现有 hook 仍可拦截裸 git commit。 | c141e42 | HaoNaN |
 | T0029 | 提交门与任务变更边界 | 任务契约支持 kind/scope/also 精确校验；guard/hooks/archive/task new 可用；项目薄壳 hook 可安装；plan/history 由代码维护；存量任务只补已有信息；三套验证绿。 | c965a2d | HaoNaN 2026-11-28 |
