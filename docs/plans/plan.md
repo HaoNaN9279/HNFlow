@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：53
+- revision：54
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -118,3 +118,4 @@
 | 51 | 2026-11-28 | M22 设计前现状调查设计定稿：设计阶段按需读代码回答现状；待建一个 M 契约 |
 | 52 | 2026-11-28 | M21 代码与文档完成，待人验：三 Agent、删除 Daedalus、`capability-authoring` 与交接卡；基线 6976B/660 字/10 技能；设计转 implemented |
 | 53 | 2026-11-28 | M23 Zeus 无工作区自举设计定稿（ADR-0024）：首次打开用 `POST /api/resident/session` 直接建会话，不选/不绑工作区；待建一个 M 契约 |
+| 54 | 2026-11-28 | T0037 验收归档：三 Agent 人设与制作技能化 |
