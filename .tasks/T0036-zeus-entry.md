@@ -24,9 +24,9 @@ change_kind: feature
 - 单测覆盖最近会话选择、无会话回退、优先 openSession、SOUL 在 prompt 首位、slot 注册。
 - 人工：侧栏见 Zeus，点击进入最近常驻会话；无会话时新建；preset 选择器显示 Zeus。
 ## 评审卡
-- 结论：可 review；279 tests / 278 pass / 1 skip；两轮复核通过，无阻塞。
-- 看：`client.js` 的 `display:contents` 层与 `workspaceExists`、`client.test.js` 的 openSession/startSession 断言、`prompt.js` 顺序。
-- 复现：`cd plugins/dsh; node test/run.mjs`。
+- 结论：可 review；280 tests / 279 pass / 1 skip；两轮复核通过，无阻塞。真机点击报 `agent-preset/invalid: tool-fs-search ... sampleOverCapGlobResults missing`，已给 `preset-resident` 补该配置并加回归测试。
+- 看：`cordis.patch.yml` 的 `preset-resident` fs-search 配置、`client.js` 的 `display:contents` 层与 `workspaceExists`、`client.test.js` 的 openSession/startSession 断言。
+- 复现：`cd plugins/dsh; node test/run.mjs`；真机点 Zeus 新建会话。
 - 没碰：派发/账本/记忆/审批逻辑。
 - 偏差：`display:contents` 让宿主 `.railIn` 动画不命中，纯视觉；工作区 `phase` 未判，列表加载中且无当前会话的瞬间点入口可能清空主视图，留人工验。
 - 建议：人工验窄栏（图标不溢出）与无工作区时按钮禁用；无 DSH 安装时 preset 解析测试 skip。

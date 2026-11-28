@@ -65,6 +65,11 @@ test('the preset children are uniquely identified and every entry names a module
   assert.ok(ids.includes('hnflow'), 'the preset no longer mounts dsh-hnflow itself')
 })
 
+test('both presets configure fs-search with the required sample cap', () => {
+  const matches = patch.match(/sampleOverCapGlobResults:\s*false/gu) ?? []
+  assert.ok(matches.length >= 2, 'the resident preset is missing tool-fs-search sampleOverCapGlobResults')
+})
+
 test('the preset does not reference the retired list-agents subpath', () => {
   const names = presetChildren().map((child) => child.name)
   // 0.2.2 moved `list_agents` into dsh-tool-subagent-control itself; the
