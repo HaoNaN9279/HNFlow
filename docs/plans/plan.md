@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：62
+- revision：63
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,8 +8,8 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0039 已验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）、`docs/designs/athena-intent.md`（`decided`；M25 待建）、`docs/designs/review-batching.md`（`decided`；M26 待建）。
-- 下一步：建 M23（Zeus 首次打开不选工作区）；建 M25/M26 契约。
+- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）、`docs/designs/athena-intent.md`（`decided`；M25 待建）、`docs/designs/review-batching.md`（`decided`；M26b 待建）、`docs/designs/context-budget.md`（`decided`；M26a 待建）。
+- 下一步：建 M23（Zeus 首次打开不选工作区）；建 M25、M26a/M26b 契约。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 6976B、技能索引 660 字（10 技能，§3）。
@@ -53,7 +53,7 @@
 
 - M23 Zeus 会话自举（设计 `decided`，待建一个 M 契约）。
 - M25 Athena 四类意图（设计 `decided`，待建一个 M 契约）。
-- M26 批量独立复核（设计 `decided`，待建一个 M 契约）。
+- M26 上下文预算与批量复核（设计 `decided`，拆 M26a/M26b 两个契约）。
 
 未启动：
 
@@ -130,3 +130,4 @@
 | 60 | 2026-11-28 | T0039 归档提交 |
 | 61 | 2026-11-28 | M25 Athena 四类意图、M26 批量独立复核设计定稿：Athena 加意图门，M 任务按批、L 任务单审；待建契约 |
 | 62 | 2026-11-28 | M26 批次改为不设条数上限：3 条只作触发线，按 40k token/600 行预算拆批（ADR-0026）；待建契约 |
+| 63 | 2026-11-28 | M26 扩为上下文预算 + 批量复核：启动 `brief`、AGENTS 去重、task-loop 精简；复核改为用户/里程碑触发，批次共享设计/verify 摘要/reviewer 自读 diff（ADR-0027）；拆 M26a/M26b |

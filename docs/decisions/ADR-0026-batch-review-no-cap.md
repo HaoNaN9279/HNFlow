@@ -1,6 +1,8 @@
 # ADR-0026 批量复核不设条数上限
 
-- 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 修正：ADR-0025 ｜ 影响：`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`
+- 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 修正：ADR-0025 ｜ 后续修正：ADR-0027（触发线改为用户要求/里程碑） ｜ 影响：`capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`
+
+> 触发线已由 ADR-0027 改为用户要求或里程碑；以下“3 条仍是开批触发线”不再生效，条数上限仍不生效。
 
 ## 问题
 
