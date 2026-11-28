@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from hnflow_stack.brief import build, render
@@ -43,6 +44,33 @@ def _task(root: Path, task_id: str, status: str) -> None:
         "scope:\n  - src/a.py\nverify: \"true\"\ndone_means: \"done\"\n---\n\n正文\n",
         encoding="utf-8",
     )
+
+
+def _blocked_task(root: Path, task_id: str, design: str = "a") -> None:
+    (root / f".tasks/{task_id}-x.md").write_text(
+        f"---\nid: {task_id}\ntitle: 设计问题\nstatus: blocked\nkind: feature\n"
+        "scope:\n  - src/a.py\nverify: \"true\"\ndone_means: \"done\"\n---\n\n"
+        "## 设计变更请求\n\n"
+        "blocked_on: design\n"
+        f"设计: {design}\n"
+        "失败假设: 设计假设不成立\n"
+        "证据: src/a.py:1\n",
+        encoding="utf-8",
+    )
+
+
+def _commit_design(root: Path) -> str:
+    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.com"], check=True)
+    subprocess.run(["git", "-C", str(root), "config", "user.name", "test"], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "docs/designs/a.md"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", "add design"], check=True)
+    return subprocess.run(
+        ["git", "-C", str(root), "log", "-1", "--format=%h", "--", "docs/designs/a.md"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
 
 
 def test_brief_collects_a_single_doing_task(tmp_path: Path) -> None:
@@ -109,3 +137,43 @@ def test_brief_caps_long_output(tmp_path: Path) -> None:
         _task(root, f"T{index:04d}", "doing")
 
     assert len(render(build(root)).splitlines()) <= 20
+
+
+def test_brief_reports_blocked_design_and_design_commit(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    commit = _commit_design(root)
+    _blocked_task(root, "T0007")
+
+    data = build(root)
+
+    assert data["blocked"] == [
+        {"id": "T0007", "title": "设计问题", "reason": "design", "design": "a"}
+    ]
+    assert data["designs"][0]["commit"] == commit
+    text = render(data)
+    assert "blocked: T0007 设计问题 (design, a @" in text
+    assert f"designs: a (decided @{commit})" in text
+
+
+def test_brief_caps_blocked_entries_to_two(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    for index in range(3):
+        _blocked_task(root, f"T000{index + 7}", "a")
+
+    text = render(build(root))
+
+    assert "+1" in text
+    assert "blocked: T0007" in text
+    assert "T0009" not in text
+
+
+def test_brief_marks_non_design_blocked(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _task(root, "T0010", "blocked")
+
+    data = build(root)
+
+    assert data["blocked"] == [
+        {"id": "T0010", "title": "任务", "reason": "blocked", "design": ""}
+    ]
+    assert "blocked: T0010 任务 (blocked)" in render(data)

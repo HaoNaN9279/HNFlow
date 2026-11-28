@@ -40,7 +40,7 @@ core 自带一套通用开发闭环（设计 → 文档 → 任务 → 复核）
 开关是 `capability-groups/core/rules/project-protocol.md`——删掉它就回到普通对话。
 
 开工先跑 `hnflow-stack brief`：它只读 `plan.md`、`.tasks/`、`docs/designs/`、
-`docs/plans/history.md` 与 git，输出 ≤20 行启动简报；`--json` 给脚本消费。
+`docs/plans/history.md` 与 git，输出 ≤20 行启动简报；列出 `blocked`（含 `design` 主题与提交）和活动设计的短提交；`--json` 给脚本消费。
 用真人项目接入时，先跑 `hnflow-stack brief`，再按它指向的当前契约/设计建立真相层。
 
 ## 目录

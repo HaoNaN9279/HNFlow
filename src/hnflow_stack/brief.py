@@ -102,14 +102,43 @@ def _designs(root: Path) -> list[dict[str, str]]:
         status = str(data.get("status", ""))
         if status not in {"draft", "proposed", "decided"}:
             continue
+        rel = path.relative_to(root).as_posix()
         active.append(
             {
                 "topic": str(data.get("topic", path.stem)),
                 "title": str(data.get("title", "")),
                 "status": status,
+                "commit": _git(root, "log", "-1", "--format=%h", "--", rel),
             }
         )
     return active
+
+
+BLOCKED_ON_DESIGN_RE = re.compile(r"^\s*blocked_on:\s*design\s*$", re.MULTILINE)
+DESIGN_TOPIC_RE = re.compile(r"^\s*设计[：:]\s*(.+?)\s*$", re.MULTILINE)
+
+
+def _blocked(tasks: list[object]) -> list[dict[str, str]]:
+    blocked: list[dict[str, str]] = []
+    for task in tasks:
+        if task.status != "blocked":  # type: ignore[attr-defined]
+            continue
+        design = ""
+        if BLOCKED_ON_DESIGN_RE.search(task.body):  # type: ignore[attr-defined]
+            match = DESIGN_TOPIC_RE.search(task.body)  # type: ignore[attr-defined]
+            design = match.group(1).strip() if match else "-"
+            reason = "design"
+        else:
+            reason = "blocked"
+        blocked.append(
+            {
+                "id": task.id,  # type: ignore[attr-defined]
+                "title": str(task.data.get("title", "")),  # type: ignore[attr-defined]
+                "reason": reason,
+                "design": design,
+            }
+        )
+    return blocked
 
 
 def build(root: Path) -> dict[str, object]:
@@ -138,6 +167,8 @@ def build(root: Path) -> dict[str, object]:
         if task.status == "review"
     ]
     next_lines = _next(now)
+    designs = _designs(root)
+    blocked = _blocked(tasks)
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
     head = _git(root, "rev-parse", "--short", "HEAD")
     baseline = ""
@@ -153,7 +184,8 @@ def build(root: Path) -> dict[str, object]:
         "plan_updated": updated.group(1) if updated else "",
         "now": _bullets(now),
         "doing": doing,
-        "designs": _designs(root),
+        "blocked": blocked,
+        "designs": designs,
         "review": review,
         "next": [line for line in next_lines if not line.startswith("下一步候选")],
         "baseline": baseline,
@@ -177,13 +209,37 @@ def render(data: dict[str, object]) -> str:
         lines.append("doing: -")
     designs = data["designs"] or []
     if designs:
-        lines.append("designs: " + ", ".join(f"{item['topic']} ({item['status']})" for item in designs))  # type: ignore[index]
+        lines.append(
+            "designs: "
+            + ", ".join(
+                f"{item['topic']} ({item['status']}"
+                + (f" @{item['commit']}" if item.get("commit") else "")
+                + ")"
+                for item in designs  # type: ignore[union-attr]
+            )
+        )
     else:
         lines.append("designs: -")
     review = data["review"] or []
     lines.append(
         "review: " + (", ".join(f"{item['id']} {item['title']}" for item in review) if review else "-")  # type: ignore[index]
     )
+    blocked = data["blocked"] or []
+    if blocked:
+        commits = {item["topic"]: item.get("commit", "") for item in designs}  # type: ignore[union-attr]
+        parts = []
+        for item in blocked[:2]:  # type: ignore[union-attr]
+            suffix = ""
+            if item["reason"] == "design":
+                topic = item["design"]
+                commit = commits.get(topic, "")
+                suffix = f", {topic}" + (f" @{commit}" if commit else "")
+            parts.append(f"{item['id']} {item['title']} ({item['reason']}{suffix})")
+        if len(blocked) > 2:  # type: ignore[arg-type]
+            parts.append(f"+{len(blocked) - 2}")
+        lines.append("blocked: " + "; ".join(parts))
+    else:
+        lines.append("blocked: -")
     for item in (data["next"] or [])[:2]:  # type: ignore[index]
         lines.append(f"next: {item}")
     if data["baseline"]:

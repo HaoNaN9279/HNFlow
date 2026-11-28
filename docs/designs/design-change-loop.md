@@ -1,7 +1,7 @@
 ---
 topic: design-change-loop
 title: 设计变更回流与双会话指针
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0012, ADR-0023, ADR-0025, ADR-0027]
 ---
@@ -172,9 +172,9 @@ M27，单个 L 任务，`kind: feature`、`user_surface: true`、`change_kind: f
 
 ## 6. 下一步与恢复入口
 
-1. 建 M27 契约，按 §4.7 实施；`user_surface: true`，完成后人验一次完整流程：
-   - 造一个 `blocked_on: design` 的 task，确认 `brief` 显示；
-   - 走一遍 Metis 更新设计 → Hephaestus 按新依据恢复；
-   - 确认 reviewer 的 `FAIL(design)` 只暂停依赖 task。
-2. 实现完成后把本草案标 `implemented`，在 `docs/specs/` 或 `ARCHITECTURE.md` 记录 `brief` 字段与 task 段契约；不在本草案里补实现细节。
-3. 新会话恢复：先读本文件 §4.1、§4.4、§4.6，再读当前 task 的 `## 设计变更请求` 与 `plan.md` 的 `revision`。
+M27/T0044 已实现（实现提交见本任务）：
+
+- `task-loop` §2 与 `task-loop-advanced.md` 已有 `## 设计变更请求` 模板、`blocked` 规则与 `FAIL(design)` 分类；Hephaestus、Metis 与 `review-policy` §4.4 已同步。
+- `brief` 输出 `blocked` 与活动设计短提交，`--json` 提供 `blocked[].reason/design`、`designs[].commit`。
+- 测试 `tests/test_brief.py` 覆盖 blocked/design/hash 与截断；提示词测试覆盖 `FAIL(design)`、模板与恢复关键词。
+- 当前实现以 `brief.py`、`task-loop` §2/§5 与 `task-loop-advanced.md` 为准；本文件保留触发条件、取舍与双会话路由。

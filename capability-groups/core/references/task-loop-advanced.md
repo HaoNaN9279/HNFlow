@@ -32,6 +32,30 @@ done_means: 可判定的完成标准
 
 L 档（改架构或公共契约）另加 `adr`、`depends_on` 与可选 `## 阻塞`，契约 ≤50 行。M 档 ≤30 行。
 
+## 设计变更请求
+
+开发或复核发现设计前提不成立时，frontmatter 改 `status: blocked`，在正文追加：
+
+```markdown
+## 设计变更请求
+
+blocked_on: design
+设计: <topic 或 ->
+失败假设: <哪条设计假设>
+证据: <path:line / verify 输出 / 失败测试>
+影响: <当前 diff、契约、依赖 task>
+可选方案: <A ... 代价 ...；B ... 代价 ...>
+需要决定: <一个可回答的问题>
+冻结点: commit <hash>；未提交: <files>
+```
+
+- 先停手，不继续按错误前提写；已写改动原样保留，不提交 `T####: 实现`。
+- 证据必须可定位；无证据的“感觉不对”先记 `CONCERN`，不进 `blocked`。
+- 不新增 frontmatter 字段；`blocked_on: design` 是正文固定行，供 `brief`/grep 识别。
+- 只有 Metis 改设计；Hephaestus 不改 `docs/designs/`。恢复时在契约记 `依据: design@<hash>; plan rev N`，再改回 `doing`。
+
+复核结论用 `PASS`/`FAIL(code)`/`FAIL(design)`/`CONCERN(design)`：`FAIL(design)` 退 `blocked` 并写上面的固定段，`CONCERN(design)` 留 `review` 补证据。
+
 ## 评审卡
 
 `review` 前写 ≤8 行卡：结论、看这三处、复现、没碰、建议；并写明 `code_review`/`user_surface`/

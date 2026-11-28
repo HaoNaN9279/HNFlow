@@ -88,7 +88,7 @@ auto_done: refactor        # 仅纯重构且满足 §4.5 时出现
 ### 4.4 批量复核、验收与提交
 
 - 非 UI、无下游依赖的任务完成后：写卡、`status: review`、继续下一个 task；默认不立刻开 subagent。
-- 代码复核按批：用户要求或里程碑收尾时，开一个**新上下文** subagent 审整批；不设条数上限，按 40k token / 600 行拆批；L 单审；共享设计 §5/§6 与 verify 摘要，reviewer 自读 diff；逐 task 给 `PASS`/`FAIL`/`CONCERN`，失败只退回该 task。详见 `docs/designs/review-batching.md`。
+- 代码复核按批：用户要求或里程碑收尾时，开一个**新上下文** subagent 审整批；不设条数上限，按 40k token / 600 行拆批；L 单审；共享设计 §5/§6 与 verify 摘要，reviewer 自读 diff；逐 task 给 `PASS`/`FAIL(code)`/`FAIL(design)`/`CONCERN(design)`，`FAIL(code)` 退 `doing`，`FAIL(design)` 由 Hephaestus 写 `## 设计变更请求` 并退 `blocked`，`CONCERN(design)` 留 `review`。详见 `docs/designs/review-batching.md` 与 `design-change-loop.md`。
 - 里程碑时人对这批任务做一次批量功能验收；批量复核不替代人验，`user_surface: true` 仍须人确认。
 - `auto_done`：批次内其他 task 失败不影响本 task 判定，但本 task 必须自身逐条 `PASS`；§4.5 六条件缺一条仍回批量人验。
 - 里程碑来自 `plan.md` 的里程碑；不新建“验收批次”对象。批量验收时人看卡、测试证据；`code_review: diff` 的 task 还要逐个看 diff。

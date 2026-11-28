@@ -86,6 +86,22 @@ def test_batch_and_diff_route_are_written() -> None:
     assert "每个 task 新开" not in hephaestus
 
 
+def test_design_change_flow_is_written() -> None:
+    task_loop = read("capability-groups/core/skills/task-loop/SKILL.md")
+    advanced = read("capability-groups/core/references/task-loop-advanced.md")
+    hephaestus = read("capability-groups/core/agents/hephaestus.md")
+    metis = read("capability-groups/core/agents/metis.md")
+    policy = read("docs/designs/review-policy.md")
+
+    for text in (task_loop, advanced, hephaestus):
+        assert "FAIL(design)" in text
+    assert "blocked_on: design" in advanced
+    assert "## 设计变更请求" in task_loop
+    assert "设计变更请求" in metis
+    assert "FAIL(design)" in policy
+    assert "设计变更请求" in policy
+
+
 def test_no_absolute_done_or_card_claim() -> None:
     assert "done 永远是人的决定" not in read("capability-groups/core/references/project-truth.md")
     assert "不把 diff 甩给人" not in read("capability-groups/core/references/project-truth.md")

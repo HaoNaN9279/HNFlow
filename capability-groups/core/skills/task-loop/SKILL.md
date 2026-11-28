@@ -11,7 +11,7 @@ license: MIT
 `grep -l '^status: doing' .tasks/*.md` 有就接手；没有就取 `todo` 里依赖已满足的第一条，改 `doing`、`updated` 改今天。一次只认领一条，除非两条改的文件互不相交。认领时读 `AGENTS.md` 的 `code_review` 与契约的 `kind`/`scope`/`also`/`user_surface`/`change_kind`；项目没有策略字段先问一次（推荐 `skip`），未写 `user_surface` 按 `true`。
 ## 2. 计划
 
-动文件前在「做完是什么样」写清：改哪些文件、每步怎么验证、退路在哪、本次 `code_review`/`user_surface`/`change_kind` 路由。文件必须落在 `scope`/`also` 内；越界先开新任务或请设计侧补范围，不自行扩 scope。先读 `hnflow-stack brief` 给出的活动设计入口与草案 §5/§6；契约是实现依据，草案不是契约。发现方案缺口就停下，把问题写进 `## 阻塞` 交回设计顾问——不要自己补设计。
+动文件前在「做完是什么样」写清：改哪些文件、每步怎么验证、退路在哪、本次 `code_review`/`user_surface`/`change_kind` 路由。文件必须落在 `scope`/`also` 内；越界先开新任务或请设计侧补范围，不自行扩 scope。先读 `hnflow-stack brief` 给出的活动设计入口与草案 §5/§6；契约是实现依据，草案不是契约。证据表明设计前提不成立时，停下，在契约写 `## 设计变更请求`（模板见 advanced）、frontmatter 改 `blocked`，交回设计顾问；不改设计、不继续按错误前提写。
 ## 3. 实现
 
 一次一个可验证的改动，改完立刻验证。优先小而集中、修根因。不重构计划外的代码；顺手发现的问题记一行，另开任务。提交/amend 用 `hnflow-stack commit`，它先跑 guard；路径越界、`done` 契约被改或 plan/history 不合规都会被拒绝。
@@ -24,7 +24,7 @@ license: MIT
 
 - 2 条以上成批，单条按原流程；不设条数上限，输入合计 ≤40k token、diff ≤600 行，超出拆批。L 任务单审；按依赖排序，同文件任务相邻并查交叉影响，冲突拆开。
 - 同一设计 §5/§6 只在批首给一次；每 task 只给契约 `done_means`/`scope`/`kind`/`user_surface`/`change_kind`、提交范围、`verify` 摘要（≤20 行，完整日志给路径）；reviewer 用 `git diff <range> -- <files>` 自读 diff，>300 行只给分文件 `--stat` 与可疑文件。
-- reviewer 不改代码/契约；逐 task 给 `PASS`/`FAIL`/`CONCERN` 与 ≤3 条证据（合计 ≤120 字），禁止“整批通过”；跨 task 问题单独 ≤3 条。任一 `FAIL` 只退回该 task 到 `doing`，其余留 `review`。
+- reviewer 不改代码/契约/设计；逐 task 给 `PASS`/`FAIL(code)`/`FAIL(design)`/`CONCERN(design)` 与 ≤3 条证据（合计 ≤120 字），禁止“整批通过”；`FAIL(code)` 退 `doing`，`FAIL(design)` 退 `blocked` 由 Hephaestus 写请求，`CONCERN(design)` 留 `review`；跨 task 问题单独 ≤3 条。任一 `FAIL` 只退回该 task，其余留 `review`。
 - 清单：完成定义；隐藏行为变更；新分支测试；死代码/跳过；文档与代码一致；策略门（`diff` 人看、`skip` 不写成已审核、`user_surface` 人验、下游依赖、`auto_done` 六条件）。
 - 复核意见要么修掉，要么在该 task 契约写清为什么不修；契约/卡记 `复核批次: YYYY-MM-DD-N`。L 档、`auto_done` 与模板见 `references/task-loop-advanced.md`。
 ## 6. 收尾

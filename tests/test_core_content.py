@@ -95,5 +95,8 @@ def test_task_loop_keeps_the_default_path_short() -> None:
     protocol = REPO / "capability-groups" / "core" / "rules" / "project-protocol.md"
 
     assert len(skill.read_text(encoding="utf-8").splitlines()) <= 45
-    assert "auto_done" in advanced.read_text(encoding="utf-8")
+    advanced_text = advanced.read_text(encoding="utf-8")
+    assert "auto_done" in advanced_text
+    assert "blocked_on: design" in advanced_text
+    assert "冻结点" in advanced_text
     assert "hnflow-stack brief" in protocol.read_text(encoding="utf-8")
