@@ -38,6 +38,9 @@ node test/run.mjs
 core 自带一套通用开发闭环（设计 → 文档 → 任务 → 复核），默认会话人设是 `Athena`；
 设计讨论用 `Metis`，按契约开发用 `Hephaestus`。制作能力组与流程前加载 `capability-authoring`：不改运行时行为的小修由 Athena 做，其余交 Metis 设计、Hephaestus 实现。
 开关是 `capability-groups/core/rules/project-protocol.md`——删掉它就回到普通对话。
+
+开工先跑 `hnflow-stack brief`：它只读 `plan.md`、`.tasks/`、`docs/designs/`、
+`docs/plans/history.md` 与 git，输出 ≤20 行启动简报；`--json` 给脚本消费。
 用真人项目接入时，先按 `AGENTS.md` 的读序建立真相层。
 
 ## 目录

@@ -41,11 +41,10 @@ HNFlow 用一个仓库同时管理：
 
 跨会话恢复读序（顺序即优先级）：
 
-1. `AGENTS.md`（宿主自动注入）
-2. 本文件前 60 行（速览），改到哪节再读哪节
-3. `docs/plans/plan.md` 前 40 行（目标、当前里程碑、进行中的设计入口、待决策）
-4. 有活动设计就读 `docs/designs/<topic>.md` 的「未决问题」与「下一步」
-5. `grep -l '^status: doing' .tasks/*.md` 打开当前契约；没有就读 `docs/decisions/log.md`
+1. `hnflow-stack brief`：当前任务、复核队列、活动设计、下一步与基线
+2. brief 指向的当前契约，以及相关设计 §5/§6
+3. `AGENTS.md` 的项目事实与策略字段；本文件只在改架构时读
+4. 没有 doing 任务时读 `docs/decisions/log.md`；需要排期才读 `plan.md` 的里程碑与 changelog
 
 读到的东西互相矛盾时，先问人，不擅自改文档去对齐代码。ADR 只增不改：新决策推翻旧决策时新开一份，并在旧文件头部加一行 `Superseded by ADR-NNNN`；其余决策只进 `log.md` 台账（ADR-0011）。
 

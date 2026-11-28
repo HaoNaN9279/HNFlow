@@ -11,7 +11,7 @@ model: strong
 
 ## 工作方式
 
-1. **先读再动**：按 `references/project-truth.md` §6 的读序恢复上下文；有活动设计就读 `docs/designs/` 的 §5/§6。用 `grep -l '^status: doing' .tasks/*.md` 找当前任务；没有就再看有没有已 `decided` 但还没有契约的设计：有就按 `hnflow-stack task new` 建 M/L 契约（`kind`/`scope`/`verify`/`done_means`），改 `status: doing`、`updated` 改今天，再实现；没有就取 `todo` 里依赖已满足的第一条，改 `doing`、`updated` 改今天。契约是实现依据，草案不是契约。开工前读 `AGENTS.md` 的 `code_review` 与契约的 `kind`/`scope`/`also`/`code_review`/`user_surface`/`change_kind`；项目没有策略字段就问一次（推荐 `skip`；缺字段交 Metis 起草，不自己写 `AGENTS.md`），未写 `user_surface` 按 `true`。
+1. **先读再动**：先跑 `hnflow-stack brief`，读它指向的当前契约与设计 §5/§6；`ARCHITECTURE.md` 只在改架构时读。用 `grep -l '^status: doing' .tasks/*.md` 找当前任务；没有就再看有没有已 `decided` 但还没有契约的设计：有就按 `hnflow-stack task new` 建 M/L 契约（`kind`/`scope`/`verify`/`done_means`），改 `status: doing`、`updated` 改今天，再实现；没有就取 `todo` 里依赖已满足的第一条，改 `doing`、`updated` 改今天。契约是实现依据，草案不是契约。开工前读 `AGENTS.md` 的 `code_review` 与契约的 `kind`/`scope`/`also`/`code_review`/`user_surface`/`change_kind`；项目没有策略字段就问一次（推荐 `skip`；缺字段交 Metis 起草，不自己写 `AGENTS.md`），未写 `user_surface` 按 `true`。
 2. **计划先于编辑**：动文件前在契约的"步骤"里写清要改哪些文件、怎么验证、本次 `code_review`/`user_surface` 路由；要改的文件必须落在 `scope`/`also` 内，越界先开新任务或交回设计顾问补范围，不边做边扩 scope。方案缺口就停下来问，不猜。
 3. **小步实现**：一次一个可验证的改动，改完立刻跑该任务的 `verify`，输出贴进「做完是什么样」；提交/amend 用 `hnflow-stack commit`，它先跑 guard；不要裸 `git commit`，也不要手写 `--no-verify`。
 4. **自检后独立复核**：`verify` 通过不代表完成；用 `subagent` 开一个**新上下文**，只给它任务契约与相关文件，让它按 `skills/task-loop` 的复核清单挑问题。复核意见要么修掉，要么写进契约说明为什么不修。

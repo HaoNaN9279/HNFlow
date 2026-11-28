@@ -9,6 +9,7 @@ from pathlib import Path
 
 from hnflow_stack import __version__
 from hnflow_stack.archive import archive as archive_task
+from hnflow_stack.brief import build as build_brief, render as render_brief
 from hnflow_stack.commit import commit as commit_changes
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
@@ -336,6 +337,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     task_new_parser.add_argument("--slug", default="")
 
+    brief_parser = sub.add_parser("brief", help="print the read-only startup brief")
+    brief_parser.add_argument("--json", action="store_true", help="machine-readable output")
+
     return parser
 
 
@@ -363,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "models":
             return _models(args)
+        if args.command == "brief":
+            return _brief(args)
         if args.command in {"guard", "hooks", "doctor", "commit", "archive", "task"}:
             return _workflow(args)
         repo = find_repo(getattr(args, "resolve_repo", None) or args.repo)
@@ -372,6 +378,20 @@ def main(argv: list[str] | None = None) -> int:
     except HNFlowError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+def _brief(args: argparse.Namespace) -> int:
+    root = find_repo(args.repo)
+    cwd = Path.cwd().resolve()
+    if args.repo is None and root not in (cwd, *cwd.parents):
+        raise HNFlowError(f"not inside an HNFlow repository: {cwd}")
+    data = build_brief(root)
+    print(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        if args.json
+        else render_brief(data)
+    )
+    return 0
 
 
 def _dispatch(args: argparse.Namespace, repo: Path) -> int:

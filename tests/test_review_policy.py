@@ -14,11 +14,9 @@ def test_agents_project_policy() -> None:
     for phrase in (
         "code_review: skip",
         "auto_done_refactor: false",
-        "T####: 实现（待验收）",
-        "user_surface",
-        "change_kind",
-        "按里程碑批量人验",
-        "验收只归档",
+        "hnflow-stack brief",
+        "capability-groups/core/rules/project-protocol.md",
+        "capability-groups/core/skills/task-loop/SKILL.md",
     ):
         assert phrase in text, phrase
 
@@ -40,20 +38,27 @@ def test_protocol_route_and_downstream() -> None:
 
 
 def test_six_conditions_in_prompts() -> None:
-    for rel in (
-        "capability-groups/core/agents/hephaestus.md",
-        "capability-groups/core/skills/task-loop/SKILL.md",
+    text = read("capability-groups/core/agents/hephaestus.md")
+    for phrase in (
+        "不改行为、公开 API、CLI/UI、配置、依赖或迁移",
+        "user_surface: false",
+        "测试覆盖",
+        "独立复核",
+        "项目开关或用户授权",
+        "accepted_by: policy:refactor",
     ):
-        text = read(rel)
-        for phrase in (
-            "不改行为、公开 API、CLI/UI、配置、依赖或迁移",
-            "user_surface: false",
-            "测试覆盖",
-            "独立复核",
-            "项目开关或用户授权",
-            "accepted_by: policy:refactor",
-        ):
-            assert phrase in text, (rel, phrase)
+        assert phrase in text, phrase
+
+    advanced = read("capability-groups/core/references/task-loop-advanced.md")
+    for phrase in (
+        "不改行为",
+        "公开 API",
+        "测试覆盖且未削弱",
+        "独立复核",
+        "项目开关或用户授权",
+        "accepted_by: policy:refactor",
+    ):
+        assert phrase in advanced, phrase
 
 
 def test_batch_and_diff_route_are_written() -> None:

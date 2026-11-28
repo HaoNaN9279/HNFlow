@@ -76,11 +76,10 @@ todo → doing → review → done
 
 ## 6. 恢复读序
 
-1. `AGENTS.md`（宿主自动注入）。
-2. `ARCHITECTURE.md` 前 60 行：速览够开工，改到哪节读哪节。
-3. `docs/plans/plan.md` 前 40 行：目标、当前里程碑、待决策、进行中的设计入口。
-4. 有活动设计就读 `docs/designs/<topic>.md` 的 §5/§6：未决问题与下一步。
-5. `grep -l '^status: doing' .tasks/*.md`，有就打开那份契约；没有就读 `docs/decisions/log.md` 与 `todo`。
+1. `hnflow-stack brief`：当前任务、复核队列、活动设计、下一步与基线；这是唯一起点。
+2. brief 指向的当前契约，以及相关设计 §5/§6。
+3. `AGENTS.md` 的项目事实与策略字段；`ARCHITECTURE.md` 只在改架构时读。
+4. 没有 doing 任务时读 `docs/decisions/log.md` 与 `todo`；需要排期才读 `plan.md` 的里程碑与 changelog。
 
 事实互相矛盾时先问人，不擅自改文档去对齐代码。
 
