@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0047 | Work Thread 账本、路由与 handoff | Thread 账本可创建/读取/更新；显式路由触发才切换，未 handoff 拒绝；resident_thread 工具可操作；右侧线程页列出 Thread 与 active session；测试全绿。 | 7c8f8fc | HaoNaN 2026-11-28 |
 | T0046 | Zeus 普通会话归属 DSHWorkspace | Zeus 会话属于 DSHWorkspace 并 attach/pin；标题 Zeus；分段/历史/epochs 移除；workspaceDir 与 zeus 记忆默认生效；测试全绿。 | 38c10f5 | HaoNaN 2026-11-28 |
 | T0045 | Zeus 独立会话与标题 | resident 会话不再归属任何 workspace，打开时解绑旧归属，标题固定为 Zeus；普通 New Session 不受影响；测试覆盖解绑、标题与无 workspace 路径。 | 813cda2 | HaoNaN 2026-11-28 |
 | T0044 | 设计变更回流与双会话指针 | task-loop/Hephaestus/Metis 有固定设计变更段与 FAIL(design) 分流；brief 显示 blocked 与活动设计提交；测试覆盖 blocked/design 解析与提示词关键词；设计标 impleme… | 764d8f2 | HaoNaN 2026-11-28 |

@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：82
+- revision：83
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -158,3 +158,4 @@
 | 80 | 2026-11-28 | M29 Zeus 普通会话归 DSHWorkspace 设计定稿（ADR-0030）：会话 attach/pin、标题 Zeus、取消分段、billion-context 可选、自有产物与记忆进 `DSHWorkspace/zeus`；待建 L 契约 |
 | 81 | 2026-11-28 | Zeus 工作与编排设计定稿（ADR-0031）：单入口 Work Thread、active Agent 前台路由；知识/能力/计划/派发并入 `zeus-operations.md`；不保留独立 work-thread 草案；M30a/M30b 待建 |
 | 82 | 2026-11-28 | T0046 验收归档：Zeus 普通会话归属 DSHWorkspace |
+| 83 | 2026-11-28 | T0047 验收归档：Work Thread 账本、路由与 handoff |
