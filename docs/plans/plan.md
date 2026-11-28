@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：67
+- revision：68
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -137,3 +137,4 @@
 | 65 | 2026-11-28 | M23 完成（T0040 已归档）；下一步 M25、M26a/M26b |
 | 66 | 2026-11-28 | M26a 实现：brief、AGENTS 去重、task-loop 45 行与 advanced references；规则基线 7239B |
 | 67 | 2026-11-28 | 恢复 `athena-intent.md` 为 `decided` 并重新链入活动设计；T0041 待 Metis 回填成本与收尾 |
+| 68 | 2026-11-28 | T0041 验收归档：Athena 四类意图判断 |
