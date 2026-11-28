@@ -3693,6 +3693,9 @@ function createHnflowModule(require) {
     /** Resident task page type. */
     const RESIDENT_KIND = "resident.tasks";
 
+    /** Sidebar Zeus entry id. */
+    const ZEUS_ENTRY_ID = "dsh-hnflow/sidebar/zeus";
+
     /** Resident history tab id. */
     const RESIDENT_HISTORY_VIEW = "resident.history";
 
@@ -4229,6 +4232,158 @@ function createHnflowModule(require) {
     }
 
     /**
+     * Latest resident session in a session-list snapshot.
+     *
+     * The sidebar row offers one entry, so the most recently updated resident
+     * session wins; equal timestamps fall back to the id so a refresh cannot
+     * reorder the choice.
+     * @param {Record<string, any>} snapshot - `sessions.list` snapshot.
+     * @returns {Record<string, any> | undefined} resident session.
+     */
+    function latestResidentSession(snapshot) {
+      const sessions = Object.values(snapshot?.byId ?? {});
+      return sessions
+        .filter((session) => session && typeof session.id === "string" && session.projectionValues?.agentPreset === "resident")
+        .sort((left, right) => Number(right.updatedAt ?? 0) - Number(left.updatedAt ?? 0) || String(left.id).localeCompare(String(right.id)))[0];
+    }
+
+    /**
+     * A workspace must exist before the entry can start a session; the host
+     * clears the main view instead when the list is empty.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {boolean} false only when the workspace list is known empty.
+     */
+    function workspaceExists(ctx) {
+      let service;
+      try {
+        service = ctx.get?.("workspaces") ?? ctx.workspaces;
+      } catch {
+        return true;
+      }
+      if (service === undefined) return true;
+      try {
+        const items = service.list?.getSnapshot?.()?.items;
+        return !Array.isArray(items) || items.length > 0;
+      } catch {
+        return true;
+      }
+    }
+
+    /**
+     * Resolve the Zeus entry's target and availability.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {{latestId: string | null, canOpen: boolean, canStart: boolean, disabled: boolean, reason: string}} entry state.
+     */
+    function zeusEntryState(ctx) {
+      const workspace = residentWorkspace(ctx);
+      let snapshot;
+      let sessionError = false;
+      try {
+        snapshot = residentSessionScope(ctx).sessions?.list?.getSnapshot?.();
+      } catch {
+        sessionError = true;
+        snapshot = undefined;
+      }
+      const latest = latestResidentSession(snapshot);
+      const canOpen = typeof workspace?.openSession === "function";
+      const canStart = typeof workspace?.startSession === "function";
+      const hasWorkspace = workspaceExists(ctx);
+      const disabled = workspace === undefined || !hasWorkspace || sessionError || (latest === undefined ? !canStart : !canOpen);
+      let reason = "";
+      if (workspace === undefined) reason = "宿主未提供工作区导航";
+      else if (!hasWorkspace) reason = "没有可用工作区";
+      else if (sessionError) reason = "会话列表不可用";
+      else if (latest !== undefined && !canOpen) reason = "宿主不支持打开已有会话";
+      else if (latest === undefined && !canStart) reason = "宿主不支持新建会话";
+      return { latestId: latest?.id ?? null, canOpen, canStart, disabled, reason };
+    }
+
+    /**
+     * Enter the latest resident session, or start one when none exists.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {void}
+     */
+    function openZeus(ctx) {
+      const state = zeusEntryState(ctx);
+      if (state.disabled) return;
+      const workspace = residentWorkspace(ctx);
+      if (state.latestId !== null) workspace.openSession(state.latestId);
+      else workspace.startSession(undefined, { agentPreset: "resident" });
+    }
+
+    /**
+     * The resident entry that shares the New Session row.
+     *
+     * The slot owner hands the row's `wide` flag and the original button as
+     * `children`; a `display: contents` layer keeps both as direct flex items
+     * so the host row's wide/collapsed layout still applies.
+     * @param {Record<string, any>} props - slot props (`ctx`, `wide`, `children`).
+     * @returns {any} entry node.
+     */
+    function ZeusEntry(props) {
+      const ctx = props.ctx ?? {};
+      const state = zeusEntryState(ctx);
+      const wide = props.wide === true;
+      const title = state.disabled
+        ? state.reason
+        : state.latestId === null
+          ? "新建 Zeus 常驻会话"
+          : "打开 Zeus 常驻会话";
+      const button = h(
+        "button",
+        {
+          type: "button",
+          disabled: state.disabled,
+          title,
+          "aria-label": "Zeus",
+          onClick: () => openZeus(ctx),
+          style: {
+            alignItems: "center",
+            background: "var(--dsw-alias-button-elevated-fill, transparent)",
+            border: "0.5px solid var(--dsw-alias-border-l1, rgba(127,127,127,0.24))",
+            borderRadius: "var(--dsw-radius-md, 8px)",
+            color: "var(--dsw-alias-label-primary)",
+            cursor: state.disabled ? "not-allowed" : "pointer",
+            display: "flex",
+            flex: "0 0 auto",
+            gap: "6px",
+            height: "38px",
+            justifyContent: "center",
+            opacity: state.disabled ? 0.5 : 1,
+            padding: wide ? "0 10px" : "0",
+            width: wide ? "auto" : "38px",
+          },
+        },
+        h(
+          "span",
+          {
+            "aria-hidden": "true",
+            style: {
+              alignItems: "center",
+              background: "linear-gradient(135deg, #6d5efc, #16a3a3)",
+              borderRadius: "50%",
+              color: "#fff",
+              display: "inline-flex",
+              fontSize: "12px",
+              fontWeight: 700,
+              height: "20px",
+              justifyContent: "center",
+              width: "20px",
+            },
+          },
+          "Z",
+        ),
+        wide ? h("span", { style: { fontSize: "13px", whiteSpace: "nowrap" } }, "Zeus") : null,
+      );
+      return h(
+        "div",
+        { style: { display: "contents" } },
+        button,
+        props.children ?? null,
+      );
+    }
+
+    /**
      * The resident task tab type registration.
      * @returns {Record<string, any>} definition.
      */
@@ -4743,13 +4898,18 @@ function createHnflowModule(require) {
         // profiles without a settings page still keep the task tab
       }
 
+      registerSlot(ctx, "sidebar.session.action", (slots) => slots.register(
+        { name: "sidebar.session.action", id: ZEUS_ENTRY_ID, inject: () => ({ ctx }) },
+        ZeusEntry,
+      ));
+
       registerSlot(ctx, "shell.overlay", (slots) => slots.register({ name: "shell.overlay", id: NOTICE_ID }, Notifier));
     }
 
     exports.apply = apply;
     exports.inject = inject;
     /** Pure helpers, exported for the contract tests. */
-    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, runLabel, mermaidFenceDefinition, sanitizeMermaid };
+    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, latestResidentSession, zeusEntryState, ZeusEntry, openZeus, runLabel, mermaidFenceDefinition, sanitizeMermaid };
     return module.exports;
 }
 

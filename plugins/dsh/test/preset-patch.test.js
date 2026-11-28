@@ -124,6 +124,11 @@ function resolveSpecifier(roots, specifier) {
   return null
 }
 
+test('the resident preset is displayed as Zeus while its id stays resident', () => {
+  assert.match(patch, /id: resident\n\s+name: Zeus/u)
+  assert.match(patch, /prefix: You are Zeus, a resident HNFlow agent/u)
+})
+
 test('every preset child resolves against the installed DSH', { skip: installRoots().length === 0 ? 'no DSH install on this machine' : false }, () => {
   const roots = installRoots()
   /** @type {string[]} */

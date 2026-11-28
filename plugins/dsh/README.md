@@ -45,6 +45,8 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
 `$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口八条（P0 四条、历史三条、换段一条）：
 
+左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话，没有则新建一个；宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace`、没有可用工作区、会话列表不可用或对应接口缺失时禁用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，历史会话不迁移。
+
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`
 - `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"...","sessionId":"<常驻会话 id>"}`；`sessionId` 可省略

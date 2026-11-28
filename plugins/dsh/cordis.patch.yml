@@ -191,14 +191,14 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: resident
-        name: 常驻
-        description: 任务账本与卡片回复（P0 不派发）
+        name: Zeus
+        description: 常驻 Agent：任务账本、派发与卡片回复
         order: 11
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a resident HNFlow agent powered by the {{model}} model.
+              prefix: You are Zeus, a resident HNFlow agent powered by the {{model}} model.
           - id: resident
             name: dsh-hnflow
             config:
