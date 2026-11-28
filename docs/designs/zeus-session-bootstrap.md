@@ -1,7 +1,7 @@
 ---
 topic: zeus-session-bootstrap
 title: Zeus 会话自举：不依赖工作区选择
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0022, ADR-0024, ADR-0015]
 ---
@@ -21,7 +21,7 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 
 - 不做 workspace-less 的 DSH 会话模型；普通 New Session 仍要求工作区。
 - 不改变 resident 的记忆、任务账本、派发与审批边界。
-- 不把 Zeus 会话绑定到某个项目工作区；默认不 `attachSession`。
+- 不把 Zeus 会话做成 workspace-less：会话自动归属 `cwd` 对应的 workspace（不存在则创建），普通 New Session 仍要求工作区。
 - 不增加“选择默认目录”的设置项或配置项。
 
 ## 2. 约束与已定决策
@@ -50,7 +50,7 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 - 改 DSH 会话模型做完全 workspace-less：跨上游、范围过大；当前只需要去掉“选择”，不需要去掉 `cwd`。
 - 每次点击都新建：常驻上下文会碎片化；已有最近会话时应复用。
 
-代价：不绑定工作区时，Zeus 会话可能不出现在左侧工作区列表，只能从 Zeus 入口或历史进入。接受；未来需要侧栏可见时再显式 attach，不默认绑定。
+代价：Zeus 会话会进入 `cwd` 对应的工作区列表；若目录没有 workspace，会自动创建一个。这样会话能直接使用 composer，但会在侧栏留下一个工作区。接受；不把会话绑定到无关项目。
 
 ## 4. 当前设计
 
@@ -58,16 +58,16 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 
 `plugins/dsh/lib/resident/segments.js` 增加 `bootstrap({ sessionId?, cwd? })`：
 
-1. 若 `sessionId` 存在且 `agents.get(sessionId)` 返回的会话 `agentPreset === 'resident'`，直接返回 `{ sessionId, created: false, cwd }`。
+1. 若 `sessionId` 存在且 `agents.get(sessionId)` 返回的会话 `agentPreset === 'resident'` 且该会话的 `cwd` 仍存在，则复用它，并确保其归属 `cwd` 对应 workspace；返回 `{ sessionId, created: false, cwd }`。
 2. 否则创建新会话：
    - `cwd` 优先取请求里存在的绝对路径；其次取传入 `sessionId` 对应会话的 `cwd`；再次取 `residentDir`（确保目录存在）；最后取 `os.homedir()`。
    - 不创建请求里不存在的任意目录；`residentDir` 不存在时才 `mkdir -p`。
    - 模型选择沿用 `segments.js` 的 `agentDefaultModel.currentSelection()` 与 `agentOptions` getter。
    - `sessionId = session-${randomUUID()}`，`meta: { cwd, agentPreset: 'resident' }`，`setup: mount('resident')`。
-   - 不调用 `attachSession`；不写段种子，不归档旧段。
+   - `workspaceRegistry.resolveByPath(cwd)`；缺失则 `create(cwd)`，再 `attachSession(sessionId)`。不写段种子，不归档旧段。
 3. 同一个进程内只允许一个 bootstrap 在飞；并发点击共享同一个 Promise，避免两个入口点击创建两个会话。
 
-`plugins/dsh/lib/resident/service.js` 增加 `bootstrapSession(input)` 透传；`plugins/dsh/index.js` 注入 `residentDir` 与 `defaultCwd`。
+`plugins/dsh/lib/resident/service.js` 增加 `bootstrapSession(input)` 透传；`plugins/dsh/index.js` 注入 `residentDir`、`defaultCwd` 与 `workspaceRegistry`。
 
 ### 4.2 宿主：路由
 
@@ -82,16 +82,17 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 
 - `zeusEntryState` 去掉 `workspaceExists` 判断；只要求 `uiWorkspace.openSession` 存在。缺失时按钮禁用，原因改为“宿主不支持打开会话”。
 - `openZeus` 改为 async：
-  1. 从 `sessions.list` 取 `agentPreset === 'resident'` 且 `updatedAt` 最大的会话；有则 `openSession(id)`，结束。
-  2. 没有则 `postJson('/api/resident/session', {})`，拿到 `sessionId` 后 `openSession(sessionId)`。
-  3. 不调用 `startSession`，不调用 `clearMain`，不选工作区。
+  1. 从 `sessions.list` 取 `agentPreset === 'resident'` 且 `updatedAt` 最大的会话；若该会话已归属 workspace，直接 `openSession(id)`，结束。
+  2. 若有最近会话但未归属，带 `{ sessionId, cwd }` POST `/api/resident/session`，由宿主补齐归属。
+  3. 若无最近会话，POST `{}`，由宿主创建并归属。
+  4. 成功后刷新 workspace/session 快照，再 `openSession(result.sessionId)`；不调用 `startSession`/`clearMain`，不选工作区。
 - `ZeusEntry` 增加本地 `creating` 状态：请求期间按钮 disabled，`title` 显示“正在创建常驻会话”；失败后恢复可点，`title` 显示“创建失败，点击重试”。不弹全局 toast。
 - 双击只发一个请求；成功后以打开的会话为准。
 
 ### 4.4 界面与 `cwd`
 
 - 工作区选择器属于空白会话 hero；自举会话直接进入 Conversation，不经过 hero，因此不出现选择器。
-- 会话没有 workspace 时，`openSession` 仍可替换主视图；不依赖 `workspaces.list` 非空。
+- 会话归属 `cwd` 对应 workspace 后，`openSession` 的 composer 可直接使用；不再依赖空白 hero。
 - `cwd` 只影响工具默认目录与文件操作，不等于 workspace；不显示成“当前工作区”。
 - 普通 New Session、worker 会话、已有 resident 会话的标题与 `agentPreset` 都不改。
 
@@ -101,7 +102,7 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 - 没有默认模型：route 返回 `model-unavailable`，不创建半成品会话。
 - 没有 `uiWorkspace.openSession`：入口禁用，不创建会话，避免创建后打不开。
 - 多个 resident 会话：仍只打开最近一个；不合并、不迁移。
-- 零工作区：可以创建并打开；会话不进入工作区列表。
+- 零工作区：可以创建；宿主会为 `cwd` 创建 workspace 并归属，会话随后出现在该工作区列表。
 - 完全 workspace-less 的 DSH 会话：不在本任务范围。
 
 ### 4.6 验证
@@ -116,7 +117,7 @@ related: [ADR-0022, ADR-0024, ADR-0015]
   - `bootstrap` 创建 `agentPreset: 'resident'`、`meta.cwd` 正确的会话。
   - 传入已存在的 resident `sessionId` 时返回 `created: false`，不新建。
   - `cwd` 非法时不创建；无默认模型时报错。
-  - 不调用 `attachSession`。
+  - 新建/复用都会确保 workspace 存在并 `attachSession`；没有 registry 时报 `workspace-unavailable`。
 - 手动：删掉所有工作区后点 Zeus，直接进入会话；有最近会话时直接打开；检查会话头部不出现工作区选择器。
 - 命令：`cd plugins/dsh; node test/run.mjs`。
 
@@ -133,12 +134,14 @@ related: [ADR-0022, ADR-0024, ADR-0015]
 
 无。以下已定：
 
-- 默认不绑定工作区；侧栏工作区列表看不到 Zeus 会话，接受。
+- 会话自动归属 `cwd` 对应 workspace；侧栏会出现该工作区，接受。
 - `cwd` 默认 `$DSH_HOME/resident`，取不到则用户主目录；不让用户选。
-- 不自动新建第二个 resident 会话；已有最近会话优先复用。
+- 不自动新建第二个 resident 会话；已有最近会话优先复用；旧会话 cwd 失效时新建。
 
 ## 6. 下一步与恢复入口
 
-- 建一个 M 契约实现 §4；`verify` 用 `cd plugins/dsh; node test/run.mjs` 加手动零工作区检查。
-- 实现完成、人验收后，把本草案标 `implemented`，并在 `docs/specs/` 补 route 与会话自举的现状契约；若实际仍出现工作区选择器，另开任务定位宿主限制，不在本任务猜改。
-- 恢复入口：先读本文件 §2、§4.1–§4.5，再读 `plugins/dsh/client.js` 的 `zeusEntryState`/`openZeus`、`lib/resident/segments.js` 的 `create`、`routes.js` 的 `segmentRoute`。
+M23/T0040 已实现并归档（实现 `3e64a14`、`a603b13`，归档 `d5c3b2b`）：
+
+- 宿主 `bootstrap` 创建或复用 resident 会话，并在 `cwd` 对应 workspace 上 `attachSession`；客户端 `openZeus` 先刷新、必要时 POST 补齐归属，再 `openSession`。
+- 测试覆盖创建/复用 attach、非 live 补齐、已归属跳过、attach 失败、legacy 无 cwd 新建、并发只建一次；`cd plugins/dsh; node test/run.mjs` 为 295/294/1。
+- 设计原文“默认不 attach”已被实测推翻，本节与 §4 已回填。后续改会话自举，先读 §4.1–§4.5 与 `plugins/dsh/lib/resident/segments.js` 的 `bootstrap`/`ensureWorkspace`。

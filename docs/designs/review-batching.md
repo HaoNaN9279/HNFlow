@@ -1,7 +1,7 @@
 ---
 topic: review-batching
 title: 批量独立复核
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0018, ADR-0023, ADR-0025, ADR-0026, ADR-0027]
 ---
@@ -110,11 +110,8 @@ related: [ADR-0018, ADR-0023, ADR-0025, ADR-0026, ADR-0027]
 
 ## 6. 下一步与恢复入口
 
-实现 M26b（一个 M 任务）：
+M26b 已实现并归档（T0043，实现 `cae291b`，归档 `2e92421`）：
 
-- `kind: feature`，`user_surface: true`，`change_kind: feature`。
-- `scope: capability-groups/core/skills/task-loop/SKILL.md`、`capability-groups/core/agents/hephaestus.md`、`docs/designs/review-policy.md`、`tests/test_review_policy.py`。
-- 完成定义：task-loop 与 Hephaestus 都写“默认按批复核、用户/里程碑触发、批次不设条数上限、共享设计上下文、verify 摘要、reviewer 自读 diff、逐 task 结论、L 单审、失败只退回本 task”；review-policy §4.4 同步；测试覆盖关键词。
-- 验证：`hnflow-stack validate`；`grep -n "批量复核" capability-groups/core/skills/task-loop/SKILL.md capability-groups/core/agents/hephaestus.md`；`grep -n "逐 task" capability-groups/core/skills/task-loop/SKILL.md`；`python -m pytest tests/test_review_policy.py -q`（Windows 用 `pytest-sandbox.py`）。
-
-恢复入口：读本文件 §4、`docs/designs/review-policy.md` §4.4、`plan.md` M26；实现完成后把本文件标 `implemented`。
+- `task-loop` §5 与 `hephaestus.md` 工作方式第 4 条已改为按批复核：用户/里程碑触发、不设条数上限、40k token/600 行拆批、L 单审、共享设计 §5/§6、verify 摘要、reviewer 自读 diff、逐 task 结论、失败只退回本 task。
+- `review-policy.md` §4.4 已补批量复核与人验、`diff`、`auto_done` 的边界；测试 `tests/test_review_policy.py` 覆盖关键词。
+- 当前状态以 `docs/designs/review-policy.md` §4.4 与 `capability-groups/core/skills/task-loop/SKILL.md` §5 为准；本文件保留取舍与成本账。

@@ -1,7 +1,7 @@
 ---
 topic: athena-intent
 title: Athena 的四类意图判断
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0023]
 ---
@@ -27,7 +27,7 @@ related: [ADR-0023]
 ## 2. 约束与已定决策
 
 - `docs/designs/design-status-check.md` 已实现 Metis 的四类意图与写入门；`capability-groups/core/agents/metis.md` §0 是当前正文。该设计的非目标写着“不改 Athena”，本设计只扩展 Athena，不修改 Metis 已实现的行为。
-- `capability-groups/core/agents/athena.md` 当前 46 行：默认通用执行，S 档全流程，工作方式第 3 条是“直接动手”；没有意图入口。
+- `capability-groups/core/agents/athena.md` 实现前 46 行：默认通用执行，S 档全流程，工作方式第 3 条是“直接动手”；没有意图入口。实现后 59 行，增加 §0 四类与 S 档排除。
 - ADR-0023 已定：Athena 只独立完成 S 档；M/L、设计文档与已契约化实现分别交 Metis/Hephaestus；切换由人。
 - 项目 `code_review: skip`；本设计 `user_surface: true`、`change_kind: feature`，由人验收。
 - 用户 m01512 要求：四类意图判断不仅限于 Metis，使用该工作流的 Athena 也需要。
@@ -37,7 +37,7 @@ related: [ADR-0023]
 - **A. 放进 `global.md`，所有 Agent 共用**：规则只有一份，但 Hephaestus 按契约执行时不需要“先判是否落盘”，且增加所有会话的常驻 token；否决。
 - **B. 把 Metis §0 全文复制进 Athena**：行为一致，但两份长文容易漂移；Athena 的第 4 类还要区分 S 实现与设计交接，不能原样复制；否决。
 - **C. 只放进 `design-review` skill**：Athena 做 S 档时通常不加载该 skill，规则不会生效；否决。
-- **D. 在 Athena 人设内加紧凑 §0，第 4 类按角色改写**：只在需要的地方增加约 300 字，S 档路径不变；采用。
+- **D. 在 Athena 人设内加紧凑 §0，第 4 类按角色改写**：只在需要的地方增加约 490 字符（+36%），S 档路径不变；采用。
 
 ## 4. 当前设计
 
@@ -55,7 +55,7 @@ related: [ADR-0023]
 - 第 1–3 类不改 `docs/`、`.tasks/`、代码或配置，不提交；不因为“顺手”进入 S 档。
 - 第 4 类才动作，且按归属分流：
   - S 档：回复内联设计（≤6 行），实现、跑验证、`small:` 提交；不建契约、不写 `docs/designs/`。
-  - 需要设计文档、改架构、M/L、改规则/公共接口/用户可见面：停，写交接卡给 Metis；不自己写设计。
+  - 需要设计文档、改架构、M/L、改规则/公共接口/用户可见面：停，只提醒归属并问是否切换；用户同意后再写交接卡，不自己写设计。
   - 已有契约：交 Hephaestus；Athena 不接管 `.tasks/`。
 - 用户对 Athena 说“写进设计 / 落盘”时，理解为“把方案交给 Metis 落盘”，不是 Athena 自己写 `docs/`。
 - 不确定是第 3 还是第 4 类时只问一句：“先给判断，还是直接改？”默认先判断。
@@ -70,7 +70,7 @@ related: [ADR-0023]
 
 ### 4.4 成本
 
-- Athena 常驻增加约 300 字；Metis 不变；Hephaestus 不增加。
+- Athena 常驻增加 490 字符（相对任务前基线 1344→1834，约 +36%）；Metis 不变；Hephaestus 不增加。
 - 不新增模型调用、工具或索引；分类是每轮一次判断，不产生额外文件。
 - 第 1–3 类不写文件，减少“问一句就改代码”的无请求变更。
 
@@ -80,11 +80,8 @@ related: [ADR-0023]
 
 ## 6. 下一步与恢复入口
 
-实现一个 M 任务：
+M25 已实现并归档（T0041，实现 `5366c8a`/`ef83f98`，归档 `34a93a9`）：
 
-- `kind: feature`，`user_surface: true`，`change_kind: feature`。
-- `scope: capability-groups/core/agents/athena.md`、`tests/test_core_content.py`。
-- 完成定义：Athena 有 §0 四类与写入门；1–3 类不改；第 4 类按 S/M-L/契约分流；工作方式与 S 档节不再与 §0 冲突；Metis 不变。
-- 验证：`hnflow-stack validate`；`grep -n "每轮先判断意图" capability-groups/core/agents/athena.md capability-groups/core/agents/metis.md`；`grep -n "第 1–3 类不改" capability-groups/core/agents/athena.md`；`python -m pytest tests/test_core_content.py -q`（Windows 用 `pytest-sandbox.py`）。
-
-恢复入口：读本文件 §4、`docs/designs/design-status-check.md` §4.1–§4.2、`plan.md` M25；实现完成后把本文件标 `implemented`。
+- `capability-groups/core/agents/athena.md` 已有 §0 四类、写入门、第 4 类分流、S 档排除；工作方式第 3 条限定“第 4 类下直接动手”。
+- `tests/test_core_content.py` 覆盖 Athena/Metis 的意图门与 S 档分支。
+- 当前实现以 `athena.md` 与 `metis.md` §0 为准；本文件保留取舍与成本账。后续若再改四类定义，先更新本节再改人设。
