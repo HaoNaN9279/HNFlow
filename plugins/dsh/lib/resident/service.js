@@ -15,6 +15,7 @@
  *   memory?: Record<string, any>,
  *   settings?: Record<string, any>,
  *   session?: Record<string, any>,
+ *   threads?: Record<string, any>,
  *   logger?: Record<string, any>,
  * }} options - wiring.
  * @returns {Record<string, any>} service.
@@ -27,6 +28,7 @@ export function createResidentService(options) {
   const memory = options.memory
   const settings = options.settings
   const session = options.session
+  const threads = options.threads
   /** @type {Promise<void> | null} */
   let opening = null
 
@@ -35,6 +37,8 @@ export function createResidentService(options) {
     memory,
     /** The persisted user choices, when the settings row is wired. */
     settings,
+    /** The Work Thread surface, when M30a is wired. */
+    threads,
     /**
      * Read the settings page document.
      * @returns {Promise<Record<string, any>>} view.
@@ -66,6 +70,7 @@ export function createResidentService(options) {
           await store.open()
           await dispatcher?.recover?.()
           await memory?.open?.()
+          await threads?.open?.()
         })().catch((error) => {
           opening = null
           throw error

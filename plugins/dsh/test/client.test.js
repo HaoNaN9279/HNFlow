@@ -200,15 +200,21 @@ test("the bundle registers the sidebar entry, the page and the notice", () => {
   assert.ok(names.includes("shell.overlay:hnflow.notice"));
 });
 
-test("the bundle registers the resident task tab and its pane", () => {
+test("the bundle registers the resident task and work-thread tabs and their panes", () => {
   const { entries, rightTabs } = applyBundle();
   assert.ok(
     rightTabs.some((definition) => definition.kind === "resident.tasks"),
     "the resident tab type is missing",
   );
+  assert.ok(
+    rightTabs.some((definition) => definition.kind === "resident.threads"),
+    "the work-thread tab type is missing",
+  );
   const names = entryNames(entries);
   assert.ok(names.includes("sidebar.right.pane.tab:resident.tasks"), "the resident pane is missing");
   assert.ok(names.includes("sidebar.right.pane.tab.title:resident.tasks"), "the resident pane title is missing");
+  assert.ok(names.includes("sidebar.right.pane.tab:resident.threads"), "the work-thread pane is missing");
+  assert.ok(names.includes("sidebar.right.pane.tab.title:resident.threads"), "the work-thread pane title is missing");
   assert.ok(names.includes("settings.section:resident"), "the resident settings page is missing");
 });
 
@@ -255,6 +261,18 @@ test("the bundle exposes pure layout helpers", () => {
   assert.equal(exports.internals.runLabel({ flowName: "f", status: "succeeded" }), "f · succeeded");
   assert.equal(exports.internals.rightTabDefinition().kind, "hnflow.inbox");
   assert.equal(exports.internals.residentTabDefinition().kind, "resident.tasks");
+  assert.equal(exports.internals.workThreadTabDefinition().kind, "resident.threads");
+  assert.deepEqual(
+    exports.internals.workThreadCardLines({
+      phase: "implement",
+      mode: "foreground",
+      activeAgent: "Hephaestus",
+      taskRef: "T0047",
+      designRef: "docs/designs/zeus-operations.md",
+      pendingDecision: { text: "pick" },
+    }),
+    ["implement/foreground", "Hephaestus", "task T0047", "design docs/designs/zeus-operations.md", "待决策"],
+  );
   assert.deepEqual(
     exports.internals.residentCardLines({
       status: "waiting",

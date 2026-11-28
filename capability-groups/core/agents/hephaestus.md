@@ -3,6 +3,7 @@ name: Hephaestus
 description: 项目开发执行。严格按已有设计文档与任务契约开发，格式化跟踪任务状态，跨会话可无缝接手。可写契约 scope 内的代码、测试、能力组与流程；不改设计文档、不做架构决策。
 mode: all
 model: strong
+interaction: foreground
 ---
 
 # Hephaestus — 项目开发执行

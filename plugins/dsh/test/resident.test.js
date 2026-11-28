@@ -190,6 +190,10 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
       RESIDENT_ROUTES.reply,
       RESIDENT_ROUTES.config,
       RESIDENT_ROUTES.session,
+      RESIDENT_ROUTES.threads,
+      RESIDENT_ROUTES.thread,
+      RESIDENT_ROUTES.threadHandoff,
+      RESIDENT_ROUTES.threadRoute,
     ],
   )
   for (const entry of routes) {
@@ -444,7 +448,7 @@ test('dispatch reports readable errors for a missing seam and an invalid task', 
   )
 })
 
-test('the resident row provides ctx.resident and registers its five routes', async (t) => {
+test('the resident row provides ctx.resident and registers its nine routes', async (t) => {
   const { root } = await temporaryRoot(t)
   /** @type {Record<string, any>} */
   const services = {}
@@ -472,6 +476,10 @@ test('the resident row provides ctx.resident and registers its five routes', asy
     RESIDENT_ROUTES.reply,
     RESIDENT_ROUTES.config,
     RESIDENT_ROUTES.session,
+    RESIDENT_ROUTES.threads,
+    RESIDENT_ROUTES.thread,
+    RESIDENT_ROUTES.threadHandoff,
+    RESIDENT_ROUTES.threadRoute,
   ])
   assert.equal(effects.length, 1)
   await services.resident.open()

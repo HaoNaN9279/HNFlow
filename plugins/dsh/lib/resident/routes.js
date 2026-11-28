@@ -13,6 +13,10 @@ export const RESIDENT_ROUTES = Object.freeze({
   reply: '/api/resident/reply',
   config: '/api/resident/config',
   session: '/api/resident/session',
+  threads: '/api/resident/threads',
+  thread: '/api/resident/thread',
+  threadHandoff: '/api/resident/thread/handoff',
+  threadRoute: '/api/resident/thread/route',
 })
 
 /**
@@ -108,12 +112,84 @@ export function createResidentRoutes(options) {
     },
   }
 
+  const threadsRoute = {
+    path: RESIDENT_ROUTES.threads,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async () => {
+      try {
+        return json({ ok: true, threads: await service.threads.listThreads() })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const threadRoute = {
+    path: RESIDENT_ROUTES.thread,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const id = (new URL(request.url).searchParams.get('id') ?? '').trim()
+        if (id.length === 0) return json({ ok: false, code: 'field-required', message: 'id is required' }, 400)
+        return json({ ok: true, thread: await service.threads.getThread(id) })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const handoffRoute = {
+    path: RESIDENT_ROUTES.threadHandoff,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const thread = await service.threads.recordHandoff(required(body, 'threadId'), body)
+        return json({ ok: true, thread })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  const routeThreadRoute = {
+    path: RESIDENT_ROUTES.threadRoute,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const thread = await service.threads.route(required(body, 'threadId'), {
+          toAgent: required(body, 'toAgent'),
+          sessionId: optional(body, 'sessionId'),
+          trigger: required(body, 'trigger'),
+          phase: optional(body, 'phase'),
+          note: optional(body, 'note'),
+        })
+        return json({ ok: true, thread })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
   return [
     tasksRoute,
     taskRoute,
     replyRoute,
     configRoute,
     sessionRoute,
+    threadsRoute,
+    threadRoute,
+    handoffRoute,
+    routeThreadRoute,
   ]
 }
 
@@ -174,12 +250,23 @@ function failure(error) {
     'repo-opt-in-required',
     'workspace-dir-invalid',
     'workspace-dir-not-writable',
+    'phase-invalid',
+    'mode-invalid',
+    'trigger-invalid',
+    'agent-background',
+    'thread-ledger-invalid',
   ].includes(code)
   const notFound = typeof code === 'string' && code.endsWith('-missing')
+  const conflict = typeof code === 'string' && [
+    'handoff-required',
+    'handoff-stale',
+    'handoff-target-mismatch',
+    'route-required',
+  ].includes(code)
   const unavailable = typeof code === 'string' && (
     code.endsWith('-unavailable') || code === 'workspace-pin-failed' || code === 'workspace-attach-failed'
   )
-  const status = badRequest ? 400 : notFound ? 404 : unavailable ? 503 : 500
+  const status = badRequest ? 400 : notFound ? 404 : conflict ? 409 : unavailable ? 503 : 500
   return json(
     {
       ok: false,

@@ -87,6 +87,13 @@ def test_athena_and_metis_share_the_intent_gate() -> None:
     assert "交 Hephaestus" in athena
 
 
+def test_foreground_agents_declare_their_interaction() -> None:
+    agents = REPO / "capability-groups" / "core" / "agents"
+    for name in ("athena", "metis", "hephaestus"):
+        text = (agents / f"{name}.md").read_text(encoding="utf-8")
+        assert "interaction: foreground" in text
+
+
 def test_task_loop_keeps_the_default_path_short() -> None:
     skill = REPO / "capability-groups" / "core" / "skills" / "task-loop" / "SKILL.md"
     advanced = (

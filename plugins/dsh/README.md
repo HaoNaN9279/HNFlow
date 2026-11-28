@@ -43,7 +43,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 ## 常驻 Agent（可选）
 
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
-`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口五条（任务三条、设置一条、会话一条）：
+`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口九条（任务三条、设置一条、会话一条、线程四条）：
 
 左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则创建一个常驻会话并打开。常驻会话归属 `DSHWorkspace`，`cwd` 固定为该工作区根，默认 `d:/workspace/DSHworkspace/`（不存在时创建），因此会出现在左侧工作区树中；创建或复用时附加到工作区并置顶，标题固定为 `Zeus`。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，旧会话不迁移。
 
@@ -52,10 +52,15 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 - `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"...","sessionId":"<常驻会话 id>"}`；`sessionId` 可省略
 - `GET/PUT /api/resident/config`，设置 body `{"workspaceDir":"<绝对路径>","memoryDir":"<绝对路径>","allowInRepo":true}`
 - `POST /api/resident/session`，JSON body 可选 `{"sessionId":"..."}`；复用该 resident 会话或创建一个，返回 `sessionId`、`created`、`cwd`；客户端刷新会话目录后再打开
+- `GET /api/resident/threads`、`GET /api/resident/thread?id=WT-0001`
+- `POST /api/resident/thread/handoff`，body `{"threadId":"WT-0001","state":"...","next":"...","verify":"..."}`
+- `POST /api/resident/thread/route`，body `{"threadId":"WT-0001","toAgent":"Metis","trigger":"user"}`
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
-`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`resident_capability` 能力地图、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
+`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`resident_thread` 线程工具、`resident_capability` 能力地图、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“任务”页 4 秒轮询账本：卡片列出状态、brief、worker、最近事件与未读/待批；回复带当前主视图会话 id；`打开 worker` 调 `uiWorkspace.openSession`，宿主没这个服务时按钮禁用并给出提示。宿主不能按会话注册 tab 类型，所以“任务”页全局出现，非 resident 会话只显示一行说明。
+
+右侧“线程”页列出 Work Thread（`WT-0001`），显示阶段、前台 Agent、任务/设计指针与最近报告，可直接打开其 `activeSessionId`。`resident_thread` 的 `route` 才能换前台 Agent：跨 Agent 必须先由当前 Agent 写 handoff（state/next/verify），否则返回 `handoff-required`；未知 Agent 或后台 Agent 不能成为前台。该页是账本视图，统一的多会话输入在后续里程碑。
 
 `resident_task dispatch` 把 queued/blocked 任务派给一个工作会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。派发用 `delivery: 'caller'`：成功完成只写账本，不打断常驻会话；失败、超时与非完成停止原因标记卡片未读并唤醒常驻会话。`cancel` 停掉 worker 并释放并发位；审批仍由人在 worker 会话里回答。
 

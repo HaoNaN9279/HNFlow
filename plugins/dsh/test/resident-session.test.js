@@ -148,6 +148,10 @@ test('the session route maps creation and errors without history routes', async 
     RESIDENT_ROUTES.reply,
     RESIDENT_ROUTES.config,
     RESIDENT_ROUTES.session,
+    RESIDENT_ROUTES.threads,
+    RESIDENT_ROUTES.thread,
+    RESIDENT_ROUTES.threadHandoff,
+    RESIDENT_ROUTES.threadRoute,
   ])
   const entry = routes.find((route) => route.path === RESIDENT_ROUTES.session)
   const response = await entry.fetch(new Request('http://host/api/resident/session', {

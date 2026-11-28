@@ -3693,6 +3693,9 @@ function createHnflowModule(require) {
     /** Resident task page type. */
     const RESIDENT_KIND = "resident.tasks";
 
+    /** Work Thread page type. */
+    const WORK_THREAD_KIND = "resident.threads";
+
     /** Sidebar Zeus entry id. */
     const ZEUS_ENTRY_ID = "dsh-hnflow/sidebar/zeus";
 
@@ -3701,6 +3704,7 @@ function createHnflowModule(require) {
     const RESIDENT_REPLY_PATH = "/api/resident/reply";
     const RESIDENT_CONFIG_PATH = "/api/resident/config";
     const RESIDENT_SESSION_PATH = "/api/resident/session";
+    const RESIDENT_THREADS_PATH = "/api/resident/threads";
 
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
@@ -3990,6 +3994,107 @@ function createHnflowModule(require) {
             )),
         ),
       );
+    }
+
+    /**
+     * Read-only Work Thread ledger page.
+     *
+     * M30a stores and routes Threads; the unified multi-session input is M30b.
+     * This page deliberately exposes only the ledger and a deep link into the
+     * active session.
+     * @param {Record<string, any>} props - slot props.
+     * @returns {unknown} React element.
+     */
+    function WorkThreadPage(props) {
+      const ctx = props.ctx;
+      const scope = residentSessionScope(ctx);
+      const preset = typeof props.useProjection === "function"
+        ? props.useProjection("agentPreset")
+        : (mainSessionId(scope) !== null ? sessionPreset(scope, mainSessionId(scope)) : null);
+      const [threads, setThreads] = react.useState([]);
+      const [error, setError] = react.useState("");
+
+      const reload = async () => {
+        if (preset !== null && preset !== "resident") return;
+        try {
+          const payload = await requestJson(RESIDENT_THREADS_PATH);
+          setThreads(Array.isArray(payload.threads) ? payload.threads : []);
+          setError("");
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        }
+      };
+
+      react.useEffect(() => {
+        if (preset !== null && preset !== "resident") return undefined;
+        void reload();
+        const timer = window.setInterval(() => { void reload(); }, 4000);
+        return () => { window.clearInterval(timer); };
+      }, [preset]);
+
+      if (preset !== null && preset !== "resident") {
+        return h("div", { style: styles.empty }, "只在常驻（resident）会话显示线程。");
+      }
+
+      const opener = residentWorkspace(ctx);
+      const openSession = (sessionId) => {
+        if (typeof opener?.openSession !== "function") {
+          setError("宿主没有打开会话的接口；请到会话列表打开该会话。");
+          return;
+        }
+        try {
+          opener.openSession(sessionId);
+        } catch (failure) {
+          setError(`打开会话失败：${String(failure?.message ?? failure)}`);
+        }
+      };
+
+      return h("div", { style: styles.page },
+        h("div", { style: styles.tabbar },
+          h("span", { style: { fontSize: "13px", fontWeight: 600 } }, "线程"),
+          h("button", { style: styles.linkButton, onClick: () => { void reload(); } }, "刷新"),
+        ),
+        error.length > 0 ? h("div", { style: styles.errorBox }, error) : null,
+        h("div", { style: styles.pane },
+          threads.length === 0
+            ? h("div", { style: styles.empty }, "还没有 Work Thread。常驻会话用 resident_thread 创建。")
+            : threads.map((thread) => h("div", { key: thread.id, style: styles.card },
+              h("div", { style: styles.cardTitle }, `${thread.id} ${thread.goal}`),
+              h("div", { style: styles.meta }, workThreadCardLines(thread).join(" · ")),
+              thread.lastReport ? h("div", { style: styles.meta }, thread.lastReport) : null,
+              typeof thread.activeSessionId === "string" && thread.activeSessionId.length > 0
+                ? h("div", { style: { display: "flex", gap: "8px", alignItems: "center" } },
+                  h("button", {
+                    style: styles.button,
+                    disabled: typeof opener?.openSession !== "function",
+                    onClick: () => { openSession(thread.activeSessionId); },
+                  }, "打开当前会话"),
+                )
+                : null,
+            )),
+        ),
+      );
+    }
+
+    /**
+     * One Work Thread card line.
+     * @param {Record<string, any>} thread - thread record.
+     * @returns {string[]} pieces.
+     */
+    function workThreadCardLines(thread) {
+      const pieces = [`${thread.phase}/${thread.mode}`, thread.activeAgent];
+      if (thread.taskRef) pieces.push(`task ${thread.taskRef}`);
+      if (thread.designRef) pieces.push(`design ${thread.designRef}`);
+      if (thread.pendingDecision) pieces.push("待决策");
+      return pieces;
+    }
+
+    /**
+     * Work Thread tab definition.
+     * @returns {Record<string, any>} tab.
+     */
+    function workThreadTabDefinition() {
+      return { id: WORK_THREAD_KIND, kind: WORK_THREAD_KIND, title: "线程" };
     }
 
     /**
@@ -4731,14 +4836,18 @@ function createHnflowModule(require) {
           if (typeof scope.effect === "function") {
             scope.effect(() => tabs.register(rightTabDefinition()), "hnflow: right tab type");
             scope.effect(() => tabs.register(residentTabDefinition()), "resident: task tab type");
+            scope.effect(() => tabs.register(workThreadTabDefinition()), "resident: thread tab type");
           } else {
             tabs.register(rightTabDefinition());
             tabs.register(residentTabDefinition());
+            tabs.register(workThreadTabDefinition());
           }
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RIGHT_KIND, inject: () => ({ ctx }) }, HnflowPage));
           registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RIGHT_KIND }, () => h("span", null, "HNFlow")));
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RESIDENT_KIND, inject: () => ({ ctx }) }, ResidentPage));
           registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RESIDENT_KIND }, () => h("span", null, "任务")));
+          registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: WORK_THREAD_KIND, inject: () => ({ ctx }) }, WorkThreadPage));
+          registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: WORK_THREAD_KIND }, () => h("span", null, "线程")));
         });
       } catch {
         // this profile has no right sidebar; the page still shows the inbox
@@ -4773,7 +4882,7 @@ function createHnflowModule(require) {
     exports.apply = apply;
     exports.inject = inject;
     /** Pure helpers, exported for the contract tests. */
-    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, latestResidentSession, zeusEntryState, ZeusEntry, openZeus, runLabel, mermaidFenceDefinition, sanitizeMermaid };
+    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, latestResidentSession, zeusEntryState, ZeusEntry, openZeus, workThreadTabDefinition, workThreadCardLines, runLabel, mermaidFenceDefinition, sanitizeMermaid };
     return module.exports;
 }
 

@@ -41,6 +41,9 @@ import { createResidentStore } from './lib/resident/store.js'
 import { createResidentTool } from './lib/resident/tool.js'
 import { RESIDENT_PROMPT } from './lib/resident/prompt.js'
 import { createResidentWake } from './lib/resident/wake.js'
+import { createWorkThreadStore } from './lib/work-thread/store.js'
+import { createWorkThreadService } from './lib/work-thread/service.js'
+import { createResidentThreadTool } from './lib/work-thread/tool.js'
 import { apply as applyCapability } from './capability/index.js'
 
 /** Plugin name shown in Loader diagnostics. */
@@ -277,7 +280,11 @@ export function applyResident(ctx, config) {
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, memory, settings, session, logger })
+  const threads = createWorkThreadService({
+    store: createWorkThreadStore({ root: residentRoot(config), logger }),
+    logger,
+  })
+  const service = createResidentService({ store, wake, dispatch, memory, settings, session, threads, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')
@@ -337,6 +344,9 @@ export function applyResidentPreset(ctx, config) {
   }
   ctx.inject(['resident', 'tools'], (scope) => {
     const tools = [createResidentTool({ service: scope.resident, cwdOf })]
+    if (scope.resident?.threads !== undefined && scope.resident?.threads !== null) {
+      tools.push(createResidentThreadTool({ service: scope.resident.threads }))
+    }
     if (scope.resident?.memory !== undefined && scope.resident?.memory !== null) {
       tools.push(...createResidentMemoryTools({ memory: scope.resident.memory }))
     }
