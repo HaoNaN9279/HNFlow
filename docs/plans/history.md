@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0046 | Zeus 普通会话归属 DSHWorkspace | Zeus 会话属于 DSHWorkspace 并 attach/pin；标题 Zeus；分段/历史/epochs 移除；workspaceDir 与 zeus 记忆默认生效；测试全绿。 | 38c10f5 | HaoNaN 2026-11-28 |
 | T0045 | Zeus 独立会话与标题 | resident 会话不再归属任何 workspace，打开时解绑旧归属，标题固定为 Zeus；普通 New Session 不受影响；测试覆盖解绑、标题与无 workspace 路径。 | 813cda2 | HaoNaN 2026-11-28 |
 | T0044 | 设计变更回流与双会话指针 | task-loop/Hephaestus/Metis 有固定设计变更段与 FAIL(design) 分流；brief 显示 blocked 与活动设计提交；测试覆盖 blocked/design 解析与提示词关键词；设计标 impleme… | 764d8f2 | HaoNaN 2026-11-28 |
 | T0043 | 批量独立复核 | task-loop 与 Hephaestus 都写默认按批复核、用户/里程碑触发、批次不设条数上限、共享设计上下文、verify 摘要、reviewer 自读 diff、逐 task 结论、L 单审、失败只退回本 task；review-… | cae291b | HaoNaN 2026-11-28 |
