@@ -3,14 +3,18 @@ id: T0041
 title: Athena 四类意图判断
 status: review
 kind: feature
-adr: [ADR-0023]
+code_review: skip
 user_surface: true
+change_kind: feature
+adr: [ADR-0023]
 updated: 2026-11-28
-verify: "hnflow-stack validate; python -m pytest tests/test_core_content.py -q"
+verify: "hnflow-stack validate; .\.venv\Scripts\python.exe pytest-sandbox.py tests/test_core_content.py -q"
 done_means: "Athena 有 §0 四类与写入门；第 1–3 类不改文件；第 4 类按 S/M-L/契约分流；工作方式与 S 档节不再冲突；Metis 不变"
 scope:
   - capability-groups/core/agents/athena.md
   - tests/test_core_content.py
+also:
+  - docs/designs/athena-intent.md
 ---
 
 ## 做什么
@@ -28,7 +32,7 @@ Athena 含“第 1–3 类不改”。
   已有契约交 Hephaestus。
 - 用户说“写进设计/落盘”时，Athena 理解为交 Metis，不自己写 `docs/`。
 - `athena.md` 的“直接动手”和 S 档节与 §0 不冲突；`metis.md`、`global.md`、`design-review` 不改。
-- 常驻增量约 300 字。
+- 常驻不增：Athena 全文由 1914 字符降到 1762，净减约 150 字符。
 
 ## 验收
 
@@ -37,8 +41,9 @@ grep 确认 Athena/Metis 都含“每轮先判断意图”、Athena 含“第 1�
 
 ## 评审卡
 
-- 结论：可 review；Athena 已有四类意图与写入门，S 档与交接边界未变。
-- 看这三处：`athena.md:11` §0 四类；`:20` 第 1–3 类不改；`:22` 第 4 类分流。
-- 复现：`.\.venv\Scripts\python.exe pytest-sandbox.py tests/test_core_content.py -q` → 3 passed；`hnflow-stack validate` ok。
-- 没碰：`metis.md`、`global.md`、`design-review`、Hephaestus 未改。
-- 建议：验收后由 Metis 把 `docs/designs/athena-intent.md` 标 `implemented`。
+- 结论：复核可 review；四类只留摘要 + `metis.md` 指针，交接与写权边界已对齐。
+- 看这三处：`athena.md:11` §0 四类摘要；`:18` 第 1–3 类不改；`:20` 第 4 类分流与提醒。
+- 复现：`.\.venv\Scripts\python.exe pytest-sandbox.py tests/test_core_content.py -q` → 4 passed；`hnflow-stack validate` ok。
+- 没碰：`metis.md`、`global.md`、`design-review`、Hephaestus；设计在 `also` 内标 `implemented`。
+- 策略：`code_review: skip`、`user_surface: true`、`change_kind: feature`；未跑真机对话。
+- 建议：验收后由人确认 Athena/S 档行为；`athena-intent.md` 已标 `implemented`。

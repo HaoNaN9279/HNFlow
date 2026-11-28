@@ -82,3 +82,6 @@ def test_athena_and_metis_share_the_intent_gate() -> None:
     assert "每轮先判断意图" in athena
     assert "每轮先判断意图" in metis
     assert "第 1–3 类不改" in athena
+    assert "第 4 类下直接动手" in athena
+    assert "第 1–3 类不进入本节" in athena
+    assert "交 Hephaestus" in athena
