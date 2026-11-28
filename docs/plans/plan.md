@@ -1,13 +1,14 @@
 # HNFlow 开发计划
 
-- revision：35
+- revision：37
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门已落地（ADR-0011 至 ADR-0019）；T0019–T0029 已验收。
-- 进行中：M17 提交包装（T0030）：`hnflow-stack commit` 先 guard 再 `--no-verify`，避开 DSH 沙箱下会失败的 sh hook。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装已落地（ADR-0011 至 ADR-0019）；T0019–T0030 已验收。
+- 进行中：无。
+- 下一步：M18 会话内 mermaid 图（渲染层 + core 规则/skill），设计见 `docs/designs/mermaid-diagrams.md`（`decided`，待建三个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 5937B、技能索引 497 字（§3）。
@@ -37,11 +38,14 @@
 - M14 设计草案落点（T0018，ADR-0016）
 - M15 审核策略实现（T0023，ADR-0018）
 - M16 提交门与任务变更边界（T0029，ADR-0019）
+- M17 提交包装（T0030）
 - M6 常驻 super agent（T0019–T0028，ADR-0015、ADR-0017）
 
-进行中：
+进行中：无。
 
-- M17 提交包装（T0030）：`hnflow-stack commit` 先 guard 再 `--no-verify`。
+下一步：
+
+- M18 会话内 mermaid 图（设计 `decided`，待建渲染层、skill/规则与收尾三个任务）。
 
 未启动：
 
@@ -91,3 +95,5 @@
 | 33 | 2026-11-28 | T0029 验收归档：提交门与任务变更边界 |
 | 34 | 2026-11-28 | 提交包装（T0030）：`hnflow-stack commit` 先 guard 再 `--no-verify`，避开 DSH 沙箱下会失败的 sh hook；M17 进行中 |
 | 35 | 2026-11-28 | T0030 验收归档：提交包装命令 |
+| 36 | 2026-11-28 | M18 会话内 mermaid 图设计定稿（ADR-0020）：渲染层进 `plugins/dsh`，vendor UMD 懒加载；core 加常驻规则与 `mermaid-diagrams` 技能；待建两个 M 与一个 docs 任务 |
+| 37 | 2026-11-28 | M17 状态修正：T0030 已归档、M17 完成；当前无进行中任务；M18 待建契约 |
