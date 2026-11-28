@@ -59,3 +59,4 @@
 | D0023 | 2026-11-28 | 本项目开发默认以最终 token 成本与缓存命中为约束；能用代码完成的功能不交给 AI，AI 只做内容生成与决策 | 常驻提示词与会话前缀是固定成本，确定性逻辑用代码更稳、更省 token | 本项目 |
 | D0024 | 2026-11-28 | 常驻 Agent 入口用 `sidebar.session.action` 注入 Zeus 按钮；SOUL.md 静态进 resident prompt；preset id 保持 `resident` | 面板入口只切 main，无法绑定会话；静态 SOUL 稳定缓存前缀；保留旧会话 meta | M20；ADR-0022 |
 | D0025 | 2026-11-28 | 删除 Daedalus；Athena 独立 S 档；切换仍由人，三人设用五行交接卡；制作流程新增 `capability-authoring` 薄 skill | Daedalus 只加载已有制作 skill，流程可由 skill 承担；自动切换需推翻 ADR-0012；交接卡把状态压回真相层 | M21；ADR-0023 |
+| D0026 | 2026-11-28 | 设计前现状问答按需读代码：先真相层定位，再用 `glob`/`grep`/`read` 追实现；回答带路径/行号并区分代码事实与文档；只读，不因问现状落草案 | 文档会滞后，用户问“现在”需要代码证据；全量审查成本高 | M22 |
