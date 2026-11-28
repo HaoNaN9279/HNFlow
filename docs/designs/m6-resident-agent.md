@@ -48,7 +48,7 @@ related: [ADR-0015, ADR-0016, ADR-0017]
 - worker 可见性（D0017/ADR-0017）：任务卡片是索引不是唯一窗口，卡片必须能进入 worker 会话；宿主没有打开接口时退只读 transcript，不做黑盒。
 - 审批（D0019/ADR-0017）：worker 触发 DSH 审批时由人在 worker 会话回答；resident 不转发、不代答、不缓存授权；卡片标“待批”并给入口。
 - 能力清单（D0014）：运行时只读 `ctx.capability`（组/流程/Agent/模型层）与 `ctx.hnflow` 服务面，不落 md 快照；跨项目按目标 `.hnflow/stack.json` 解析；服务不可用时降级为问人。清单回答“派给谁、该项目该用哪个组、何时做新组/新流程”，不加载组规则、不替人激活、不裁决门禁。
-- 派发决策表（`procedures/dispatch.md`）：设计→Metis，开发→Hephaestus，制作→Daedalus，组/流程制作→对应制作技能；跨项目复用→core/domain 组，单项目→项目 `.hnflow/groups`，重复步骤→flow。
+- 派发决策表（`procedures/dispatch.md`）：设计→Metis，开发→Hephaestus，小制作→Athena，中大型组/流程制作→Metis 设计后交 Hephaestus；组/流程细节加载 `capability-authoring` 与对应制作技能。跨项目复用→core/domain 组，单项目→项目 `.hnflow/groups`，重复步骤→flow。
 - 项目激活/关闭由人执行；resident 只按项目类型与当前 stack 给建议，不代跑 `hnflow-stack activate`。
 - 不等待：不 sleep、不轮询、不等 job；回合结束即停；后台变化以 notice 注入，按上面的分级规则决定是否唤醒。
 

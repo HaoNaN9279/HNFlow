@@ -1,16 +1,17 @@
 # HNFlow 开发计划
 
-- revision：44
+- revision：45
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道已落地（ADR-0011 至 ADR-0019、ADR-0021）；T0019–T0032 已验收。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染已落地（ADR-0011 至 ADR-0023）；T0019–T0033 已验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）、`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）。
+- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）、`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）、`docs/designs/agent-workflow.md`（`decided`；M21 待建）。
 - 下一步：M18 会话内 mermaid 图（渲染层 + core 规则/skill），设计见 `docs/designs/mermaid-diagrams.md`（`decided`，待建三个契约）。
 - 下一步：M20 Zeus 常驻 Agent 侧栏入口（`sidebar.session.action` + SOUL.md + 显示名），设计见 `docs/designs/zeus-resident-entry.md`（`decided`，待建一个契约）。
+- 下一步：M21 三 Agent 协作与制作技能化（删 Daedalus + Athena S 档 + `capability-authoring`），设计见 `docs/designs/agent-workflow.md`（`decided`，待建两个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 6207B、技能索引 497 字（§3）。
@@ -18,7 +19,7 @@
 ## 1. 目标
 
 1. 设计 → 落盘 → 开发 → 复核在一个模式内闭环，跨会话可恢复。
-2. core 只留任何项目都要用的内容：一个通用执行、一个设计顾问、一个开发执行、一个制作 Agent。
+2. core 只留任何项目都要用的内容：一个通用执行（Athena）、一个设计顾问（Metis）、一个开发执行（Hephaestus），以及按需加载的制作技能。
 3. 删掉跑不起来、无人使用、重复的内容；按项目需要的内容移进领域组。
 
 ## 2. 里程碑
@@ -50,6 +51,7 @@
 
 - M18 会话内 mermaid 图（设计 `decided`，待建渲染层、skill/规则与收尾三个任务）。
 - M20 Zeus 常驻 Agent 侧栏入口（设计 `decided`，待建一个 M 契约）。
+- M21 三 Agent 协作与制作技能化（设计 `decided`，待建人设/skill 与文档两个任务）。
 
 未启动：
 
@@ -108,3 +110,4 @@
 | 42 | 2026-11-28 | M20 Zeus 常驻 Agent 入口设计定稿（ADR-0022）：`sidebar.session.action` 入口、SOUL.md、显示名 Zeus；preset id 保持 `resident`；待建一个 M 契约 |
 | 43 | 2026-11-28 | T0032 验收归档：记录 D0023 开发原则 |
 | 44 | 2026-11-28 | T0033 验收归档：会话 mermaid 围栏渲染层 |
+| 45 | 2026-11-28 | M21 三 Agent 协作与制作技能化设计定稿（ADR-0023）：删 Daedalus；人切换 + 五行交接卡；Athena 独立 S 档；新增 `capability-authoring` skill；待建两个契约 |

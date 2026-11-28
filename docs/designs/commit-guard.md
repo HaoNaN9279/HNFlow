@@ -14,7 +14,7 @@ related: [ADR-0018, ADR-0019]
 
 非目标：
 
-- 不新增 Agent、角色、任务状态或交付阶段；Athena/Metis/Hephaestus/Daedalus 与 `todo/doing/review/blocked/done` 不变。
+- 不新增任务状态或交付阶段；Agent 人设变化由 ADR-0023 管理，不影响 guard 的契约与 scope 校验；`todo/doing/review/blocked/done` 不变。
 - 不替代 `hnflow-stack validate` 的能力组校验；guard 只校验工作流文档与变更边界。
 - 不承诺防恶意绕过；`--no-verify` 仍可跳过本地 hook。
 - 不重写已完成任务的正文，不补造不存在的 `scope`/`kind`。

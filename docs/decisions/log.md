@@ -28,6 +28,7 @@
 | ADR-0020 | 2026-11-28 | 会话内 mermaid 图渲染 | fence 层 + vendor UMD 懒加载；core 规则触发、skill 管语法 |
 | ADR-0021 | 2026-11-28 | 设计文档提交通道 | 设计文档用 `docs:` 提交，不需要活动任务；代码仍走任务 |
 | ADR-0022 | 2026-11-28 | Zeus 常驻 Agent 侧栏入口与身份 | `sidebar.session.action` 注入入口；SOUL.md 静态进 prompt；preset id 保持 `resident` |
+| ADR-0023 | 2026-11-28 | 三 Agent 协作、交接与制作技能化 | 删 Daedalus；人切换 + 交接卡；Athena 独立 S 档；制作流程进 `capability-authoring` skill |
 
 ## 台账
 
@@ -57,3 +58,4 @@
 | D0022 | 2026-11-28 | mermaid 大图只读查看：左键拖拽平移、滚轮缩放、双击复位；“图/源码”两个互斥按钮切换 | 大图按 fit 显示后文字不可读；交互只改 transform，不引入编辑与 pan/zoom 依赖 | M18 |
 | D0023 | 2026-11-28 | 本项目开发默认以最终 token 成本与缓存命中为约束；能用代码完成的功能不交给 AI，AI 只做内容生成与决策 | 常驻提示词与会话前缀是固定成本，确定性逻辑用代码更稳、更省 token | 本项目 |
 | D0024 | 2026-11-28 | 常驻 Agent 入口用 `sidebar.session.action` 注入 Zeus 按钮；SOUL.md 静态进 resident prompt；preset id 保持 `resident` | 面板入口只切 main，无法绑定会话；静态 SOUL 稳定缓存前缀；保留旧会话 meta | M20；ADR-0022 |
+| D0025 | 2026-11-28 | 删除 Daedalus；Athena 独立 S 档；切换仍由人，三人设用五行交接卡；制作流程新增 `capability-authoring` 薄 skill | Daedalus 只加载已有制作 skill，流程可由 skill 承担；自动切换需推翻 ADR-0012；交接卡把状态压回真相层 | M21；ADR-0023 |

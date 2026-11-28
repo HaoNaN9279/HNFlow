@@ -1,4 +1,6 @@
-﻿# ADR-0003 core Agent 收敛与希腊命名
+# ADR-0003 core Agent 收敛与希腊命名
+
+> Superseded by [ADR-0023](ADR-0023-agent-workflow.md)（2026-11-28）。
 
 - 状态：已采纳（实现待任务 T0003）
 - 日期：2026-11-25
