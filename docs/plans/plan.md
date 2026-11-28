@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：66
+- revision：67
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,7 +8,7 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0040 已验收。
 - 进行中：M25（T0041 `review`）、M26a（T0042 `review`）。
-- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；T0040 已实现，待回填 attach 偏差）、`docs/designs/review-batching.md`（`decided`；M26b 待建）。
+- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；T0040 已实现，待回填 attach 偏差）、`docs/designs/athena-intent.md`（`decided`；T0041 已实现，待回填成本与收尾）、`docs/designs/review-batching.md`（`decided`；M26b 待建）。
 - 下一步：建 M26b 契约。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
@@ -136,3 +136,4 @@
 | 64 | 2026-11-28 | T0040 验收归档：Zeus 会话自动归属工作区 |
 | 65 | 2026-11-28 | M23 完成（T0040 已归档）；下一步 M25、M26a/M26b |
 | 66 | 2026-11-28 | M26a 实现：brief、AGENTS 去重、task-loop 45 行与 advanced references；规则基线 7239B |
+| 67 | 2026-11-28 | 恢复 `athena-intent.md` 为 `decided` 并重新链入活动设计；T0041 待 Metis 回填成本与收尾 |

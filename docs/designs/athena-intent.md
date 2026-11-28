@@ -1,7 +1,7 @@
 ---
 topic: athena-intent
 title: Athena 的四类意图判断
-status: implemented
+status: decided
 updated: 2026-11-28
 related: [ADR-0023]
 ---
@@ -27,7 +27,7 @@ related: [ADR-0023]
 ## 2. 约束与已定决策
 
 - `docs/designs/design-status-check.md` 已实现 Metis 的四类意图与写入门；`capability-groups/core/agents/metis.md` §0 是当前正文。该设计的非目标写着“不改 Athena”，本设计只扩展 Athena，不修改 Metis 已实现的行为。
-- `capability-groups/core/agents/athena.md` 设计时 46 行，实现后 59 行：默认通用执行，S 档全流程，工作方式第 3 条是“第 4 类下直接动手”。
+- `capability-groups/core/agents/athena.md` 当前 46 行：默认通用执行，S 档全流程，工作方式第 3 条是“直接动手”；没有意图入口。
 - ADR-0023 已定：Athena 只独立完成 S 档；M/L、设计文档与已契约化实现分别交 Metis/Hephaestus；切换由人。
 - 项目 `code_review: skip`；本设计 `user_surface: true`、`change_kind: feature`，由人验收。
 - 用户 m01512 要求：四类意图判断不仅限于 Metis，使用该工作流的 Athena 也需要。
@@ -55,7 +55,7 @@ related: [ADR-0023]
 - 第 1–3 类不改 `docs/`、`.tasks/`、代码或配置，不提交；不因为“顺手”进入 S 档。
 - 第 4 类才动作，且按归属分流：
   - S 档：回复内联设计（≤6 行），实现、跑验证、`small:` 提交；不建契约、不写 `docs/designs/`。
-  - 需要设计文档、改架构、M/L、改规则/公共接口/用户可见面：停，只提醒归属并问是否切换（卡见「交接卡」节）；不自己写设计。
+  - 需要设计文档、改架构、M/L、改规则/公共接口/用户可见面：停，写交接卡给 Metis；不自己写设计。
   - 已有契约：交 Hephaestus；Athena 不接管 `.tasks/`。
 - 用户对 Athena 说“写进设计 / 落盘”时，理解为“把方案交给 Metis 落盘”，不是 Athena 自己写 `docs/`。
 - 不确定是第 3 还是第 4 类时只问一句：“先给判断，还是直接改？”默认先判断。
@@ -63,14 +63,14 @@ related: [ADR-0023]
 
 ### 4.3 落点
 
-- `capability-groups/core/agents/athena.md`：在“工作方式”前新增 `## 0. 每轮先判断意图`，只写一行四类摘要 + 指向 `metis.md` §0，不复制四类定义；写入门、归属分流、歧义处理写全。
+- `capability-groups/core/agents/athena.md`：在“工作方式”前新增 `## 0. 每轮先判断意图`，写四类、写入门、归属分流、歧义处理。
 - 工作方式第 3 条“直接动手”改为“在第 4 类下直接动手”；S 档节补一句“第 1–3 类不进入本节”。
-- 不改 `metis.md`、`design-review`、`global.md`；四类定义只有 `metis.md` §0 一份，Athena 只写角色差异。
-- `tests/test_core_content.py` 增加机械检查：Athena 与 Metis 都含“每轮先判断意图”，Athena 含“第 1–3 类不改”、“第 4 类下直接动手”、“第 1–3 类不进入本节”、“交 Hephaestus”，防止后续只改一边。
+- 不改 `metis.md`、`design-review`、`global.md`；四类细节与 Metis 保持同一套定义，Athena 只写角色差异。
+- `tests/test_core_content.py` 增加一条机械检查：Athena 与 Metis 都含“每轮先判断意图”，Athena 含“第 1–3 类不改”，防止后续只改一边。
 
 ### 4.4 成本
 
-- Athena 常驻不增：§0 压缩为四类摘要 + `metis.md` 指针后，全文由 1914 字符降到 1762，净减约 150 字符。
+- Athena 常驻增加约 300 字；Metis 不变；Hephaestus 不增加。
 - 不新增模型调用、工具或索引；分类是每轮一次判断，不产生额外文件。
 - 第 1–3 类不写文件，减少“问一句就改代码”的无请求变更。
 
@@ -80,6 +80,11 @@ related: [ADR-0023]
 
 ## 6. 下一步与恢复入口
 
-本设计已实现（T0041）：Athena §0 为四类摘要 + `metis.md` §0 指针，写入门与归属分流已落地。
-恢复时读 `capability-groups/core/agents/athena.md` §0、`metis.md` §0 与 `tests/test_core_content.py`
-的意图测试；不再新增四类定义副本。
+实现一个 M 任务：
+
+- `kind: feature`，`user_surface: true`，`change_kind: feature`。
+- `scope: capability-groups/core/agents/athena.md`、`tests/test_core_content.py`。
+- 完成定义：Athena 有 §0 四类与写入门；1–3 类不改；第 4 类按 S/M-L/契约分流；工作方式与 S 档节不再与 §0 冲突；Metis 不变。
+- 验证：`hnflow-stack validate`；`grep -n "每轮先判断意图" capability-groups/core/agents/athena.md capability-groups/core/agents/metis.md`；`grep -n "第 1–3 类不改" capability-groups/core/agents/athena.md`；`python -m pytest tests/test_core_content.py -q`（Windows 用 `pytest-sandbox.py`）。
+
+恢复入口：读本文件 §4、`docs/designs/design-status-check.md` §4.1–§4.2、`plan.md` M25；实现完成后把本文件标 `implemented`。
