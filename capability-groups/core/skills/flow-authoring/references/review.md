@@ -76,7 +76,7 @@ hnflow triggers                                # 触发器、lastFiredAt、解�
 2. hnflow run { flow, input }  → 立即拿到 runId，不轮询
 3. 页面或 /hnflow inbox 处理门禁 / 交付
 4. hnflow status { run_id } / artifact { artifact_id } 核对产物与 usage；页面运行详情看 health 说明（等人 / 等模型 / 宿主不可用 / 超预算）
-5. 共享：由人把流程文件移入仓库能力组的 `flows/`，随组提交
+5. 共享：有任务契约且 scope 包含仓库 `flows/` 时由实现者直接写，否则由人把流程文件移入仓库能力组的 `flows/`，随组提交。
 6. 自动触发：人写 `.hnflow/triggers.json` 后等一个 `passIntervalMs`，`hnflow triggers` 的 lastFiredAt 前进，run 的 `trigger.source` 与预期一致
 ```
 

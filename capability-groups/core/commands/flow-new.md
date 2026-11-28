@@ -19,7 +19,7 @@ model: strong
 4. **校验**：先 `hnflow-stack tool run hnflow-forge -- lint <file> --json`（离线、退出码 0/1），再 `hnflow_author validate`（宿主权威）。错误按错误码逐条修，直到两边都 `ok`。
 5. **落库**：
    - 默认 `hnflow_author create`，写入 `.hnflow/groups/<group>/flows/`。
-   - 需要共享时，由人把文件移入仓库能力组的 `flows/` 并随组提交。
+   - 需要共享时，有任务契约且 scope 包含仓库 `flows/` 则由实现者直接写，否则由人把文件移入仓库能力组的 `flows/` 并随组提交。
    - 会话里没有 `hnflow_author`：把定义写到项目文件，说明它属于哪个组，由人放入仓库。
 6. **配套能力组**（`flow-authoring`，references/capability.md）：生成 `capability-groups/domain/<name>/`，并把组名加入项目 `.hnflow/stack.json` 的 `groups`，执行 `hnflow-stack sync`。
 7. **自查**（`flow-authoring`，references/review.md）：按清单走一遍，阻塞项清零再交付。

@@ -12,12 +12,14 @@ from hnflow_stack.resolve import MODE_CAPABILITIES, resolve_project
 REPO = Path(__file__).resolve().parents[1]
 
 AUTHORING_SKILLS = {
+    "capability-authoring",
     "design-review",
     "flow-authoring",
     "git-master",
     "grep-app",
     "group-authoring",
     "markitdown",
+    "mermaid-diagrams",
     "task-loop",
     "to-html",
 }
@@ -35,7 +37,7 @@ def test_core_ships_the_authoring_content() -> None:
     assert (group.root / "skills/flow-authoring/references/schema.md").is_file()
     assert (group.root / "agents/hephaestus.md").is_file()
     assert (group.root / "agents/metis.md").is_file()
-    assert (group.root / "agents/daedalus.md").is_file()
+    assert not (group.root / "agents/daedalus.md").exists()
     assert (group.root / "agents/athena.md").is_file()
     assert not (group.root / "agents/argus.md").exists()
     assert not (group.root / "agents/hermes.md").exists()
@@ -44,6 +46,7 @@ def test_core_ships_the_authoring_content() -> None:
     assert (group.root / "skills/design-review/SKILL.md").is_file()
     assert (group.root / "skills/task-loop/SKILL.md").is_file()
     assert (group.root / "skills/grep-app/SKILL.md").is_file()
+    assert (group.root / "skills/capability-authoring/SKILL.md").is_file()
     assert not (group.root / "rules/group-authoring.md").exists()
     assert not (group.root / "rules/hnflow-forge.md").exists()
     assert (group.root / "commands/group-new.md").is_file()
@@ -63,7 +66,7 @@ def test_core_loads_the_authoring_content_without_a_group(tmp_path: Path) -> Non
     assert plan.active is True
     assert plan.core is not None and plan.core.name == "core"
     assert plan.groups == []
-    assert {"Athena", "Metis", "Hephaestus", "Daedalus"} <= set(plan.agents)
+    assert set(plan.agents) == {"Athena", "Metis", "Hephaestus"}
     assert set(plan.commands) == {"group-new", "flow-new"}
     assert {skill.name for skill in plan.skills} == AUTHORING_SKILLS
     rules = {rule.name: rule for rule in plan.rules}

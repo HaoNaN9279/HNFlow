@@ -65,7 +65,7 @@ hnflow_author validate { "definition": ... }                # 宿主权威
 | 目标 | 动作 |
 | --- | --- |
 | 项目本地流程 | `hnflow_author create` 或 `draft`，写进 `.hnflow/groups/<group>/flows/` |
-| 仓库共享流程 | 由人把文件移入仓库能力组的 `flows/`，随组提交 |
+| 仓库共享流程 | 任务契约 scope 明确包含仓库组 `flows/` 时，实现者按 scope 直接写；无契约的临时流程由人移入，随组提交 |
 | 配套能力组 | 按 `references/capability.md` 生成，组名进项目 `stack.json` 后 `hnflow-stack sync`，或由人 `hnflow-stack activate` |
 | 触发器 | 人写项目 `.hnflow/triggers.json`；`hnflow triggers` 只读 |
 

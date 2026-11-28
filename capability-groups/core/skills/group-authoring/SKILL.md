@@ -14,7 +14,7 @@ license: MIT
 | --- | --- |
 | 任何项目都要用 | `capability-groups/core/` |
 | 某一领域共用（如 Unity、Excel） | `capability-groups/domain/<name>/` |
-| 只在某个项目里用 | `<project>/.hnflow/groups/<name>/`（由人放进去，不进仓库） |
+| 只在某个项目里用 | `<project>/.hnflow/groups/<name>/`（通常由人放进去，不进仓库；任务契约 scope 明确包含时实现者可直接写） |
 
 层级最多 8 层；子组是父组目录下的子目录，也要有 `group.json`。祖先内容对子组天然可见，所以**祖先只写通用内容**：不引用子组名称、路径、工具或接口，删掉子组后祖先仍自洽。
 

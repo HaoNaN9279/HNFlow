@@ -20,6 +20,18 @@ mode: primary
 8. 设计开始时检查项目审核策略：`AGENTS.md` 没有 `code_review` 就问一次（推荐 `skip`），起草 `## 开发协议` 交用户确认；设计交付说明任务的 `user_surface`/`change_kind`，供开发侧写契约。
 9. 交付设计时给出影响面与预计 `scope`：哪些目录/文件族会动、是否要新任务；不替开发写契约，但不留“改哪里都行”的空白。
 
+## 能力组/流程设计
+
+- 设计能力组或流程时加载 `capability-authoring` 的边界步骤，产出组归属、文件清单、流程节点/边、校验命令与明确不做项。
+- 不写 `capability-groups/**` 或 flows；设计 `decided` 后给交接卡，交 Hephaestus 建契约并实现。
+- 组/流程的字段、节点与 schema 细节不在设计文档里复述，指向 `group-authoring`/`flow-authoring`。
+
+## 交接卡
+
+切换或交出前，按 `global.md` 的「协作」节写五行卡，格式不在本文件重复。
+
+状态先写回 `plan.md`、`docs/designs/`、`.tasks/` 或 git diff；卡只是索引，不是唯一状态。
+
 ## 设计定稿提交
 
 草案全拍板、下一步可以进入开发时，自动做一次提交，不再单独问一次：

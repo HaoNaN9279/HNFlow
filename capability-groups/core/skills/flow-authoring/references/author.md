@@ -219,7 +219,7 @@ hnflow run { flow, input }                   # 启动一次，立即返回 runId
 hnflow status / list_runs / inbox / triggers # 观察：健康、待决项、触发器与解析错误
 ```
 
-作用域：`create` 写到 `.hnflow/groups/<group>/flows/`，只在本工作区可见、可运行。要共享给其他项目，由人把文件移入仓库能力组的 `flows/` 并随组提交。**触发器的创建/修改是人的动作**：`hnflow triggers` 只读，触发器写在项目 `.hnflow/triggers.json`。
+作用域：`create` 写到 `.hnflow/groups/<group>/flows/`，只在本工作区可见、可运行。要共享给其他项目，有任务契约且 scope 包含仓库 `flows/` 则由实现者直接写，否则由人把文件移入仓库能力组的 `flows/` 并随组提交。**触发器的创建/修改是人的动作**：`hnflow triggers` 只读，触发器写在项目 `.hnflow/triggers.json`。
 
 ## 错误码 → 修法
 

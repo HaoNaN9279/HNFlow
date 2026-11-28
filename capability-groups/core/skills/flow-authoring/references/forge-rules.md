@@ -52,7 +52,7 @@
 ## 交付路径
 
 1. 项目内流程：`hnflow_author create`，写到 `.hnflow/groups/<group>/flows/`。
-2. 共享：由人把流程文件移入仓库能力组的 `flows/`，随组提交。
+2. 共享：有任务契约且 scope 包含仓库 `flows/` 时由实现者直接写，否则由人把流程文件移入仓库能力组的 `flows/`，随组提交。
 3. 无 hnflow 工具：产出定义文件，说明它属于哪个能力组，由人放入仓库。
 4. 交付说明里写清触发方式：手动 `hnflow run`，或由人把 `.hnflow/triggers.json` 写好后依赖 `hnflow-pass` 行。
 

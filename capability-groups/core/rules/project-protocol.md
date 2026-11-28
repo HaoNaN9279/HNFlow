@@ -12,7 +12,7 @@ on_demand: false
 1. **真相在仓库里**：`AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、`docs/designs/`、`docs/decisions/`、`docs/specs/`、`.tasks/`。会话记忆不算真相。布局不同的项目在 `AGENTS.md` 的「开发协议」节写映射，规则不变。
 2. **任务分档由你判断，用户不需要知道**：单会话内完成、≤3 个文件、不碰 `docs/specs`/`ARCHITECTURE.md`/规则/公共接口、不改用户可见面（UI/CLI/公开 API/用户文档/配置迁移）、不需人拍板 → S 档，不建契约，直接做、跑验证、提交（信息前缀 `small:`）；提交前用 `git diff --name-only` 自查，碰到可见面升 M。其余建 M 契约（≤30 行）；改架构或公共契约的建 L 契约（≤50 行）。M/L 契约写 `kind` 与 `scope`，临时例外写 `also`；活动任务的 scope 是提交门允许改的路径边界。
 3. **先记状态再动手**：`status` 只取 `todo`/`doing`/`review`/`blocked`/`done`；同一时刻只有一个 `doing`，`review` 可以有多条用于批量验收；只有人能定 `done`，唯一例外是纯重构的 `auto_done: refactor`（ADR-0018）。
-4. **单写者**：设计阶段只写 `docs/`；开发阶段只写代码与 `.tasks/`。不要在同一轮里既改设计文档又改代码。
+4. **单写者**：设计阶段只写 `docs/`；开发阶段只写代码、测试、任务契约与契约 scope 内的能力组内容/flow。不要在同一轮里既改设计文档又改代码。
 5. **缺信息就问人**：把需要人拍板的事一次问完，不设数量上限；持续问到清楚，不要用假设填空。
 6. **改架构先改文档**：未定稿方案先写 `docs/designs/` 草案；ADR 或台账写清决策，`plan.md` 只升 `revision` 并链接草案，不写设计细节；再改代码。
 7. **决策记账**：一行写进 `docs/decisions/log.md`；只有推翻既有决策、跨模块约定、未来读者必须遵守的才写 ADR 文件。
