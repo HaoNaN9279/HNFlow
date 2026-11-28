@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：56
+- revision：57
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0038 已验收。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0038 已验收，T0039 待验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/design-status-check.md`（`decided`；M22 待建）、`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）。
-- 下一步：M22 设计前现状调查（按需读代码），设计见 `docs/designs/design-status-check.md`；M23 Zeus 会话自举排其后。
+- 进行中的设计：`docs/designs/design-status-check.md`（`decided`；T0039 待验收）、`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）、`docs/designs/metis-intent.md`（`decided`；M24 待建）。
+- 下一步：T0039 验收后先建 M23（Zeus 首次打开不选工作区），再排 M24（Metis 每轮意图判断）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 6976B、技能索引 660 字（10 技能，§3）。
@@ -46,12 +46,12 @@
 - M20 Zeus 常驻 Agent 侧栏入口（T0036；ADR-0022）
 - M21 三 Agent 协作与制作技能化（T0037–T0038；ADR-0023）
 
-进行中：无。
+进行中：M22 设计前现状调查（T0039 待验收）。
 
 下一步：
 
-- M22 设计前现状调查（设计 `decided`，待建一个 M 契约）。
-- M23 Zeus 会话自举（设计 `decided`，待建一个 M 契约；排在 M22 后）。
+- M23 Zeus 会话自举（设计 `decided`，待建一个 M 契约）。
+- M24 Metis 每轮意图判断（设计 `decided`，待建一个 M 契约；排在 T0039 验收后）。
 
 未启动：
 
@@ -122,3 +122,4 @@
 | 54 | 2026-11-28 | T0037 验收归档：三 Agent 人设与制作技能化 |
 | 55 | 2026-11-28 | T0038 验收归档：M21 用户文档同步 |
 | 56 | 2026-11-28 | M21 完成（T0037/T0038 已归档）；下一步 M22，M23 排后 |
+| 57 | 2026-11-28 | M24 Metis 每轮意图判断设计定稿：现状/只答/分析不落盘，只有“落盘方案”写 docs；待建一个 M 契约 |
