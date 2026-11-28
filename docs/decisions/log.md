@@ -36,6 +36,7 @@
 | ADR-0028 | 2026-11-28 | 设计变更回流与双会话指针 | task 固定段 `## 设计变更请求`、review `FAIL(design)`、`brief` 显示 blocked 与设计 hash；用户只传 task 编号，不复制正文 |
 | ADR-0029 | 2026-11-28 | Zeus 独立会话与固定标题 | resident 会话不归属工作区；打开时 `detachSession`；`sessionTitle.rename` 固定为 Zeus；普通会话仍要求工作区 |
 | ADR-0030 | 2026-11-28 | Zeus 普通会话归属 DSHWorkspace | 会话挂到默认 `d:/workspace/DSHworkspace/`；attach + pin + 标题 Zeus；取消分段；自有产物/记忆进 `zeus/`；billion-context 可选 |
+| ADR-0031 | 2026-11-28 | Zeus Work Thread 单入口与 Active Agent 路由 | 用户只面对一个 Thread，输入直接投给 active Agent，不做逐轮转发；阶段切换用 handoff；未就绪降级 deep link |
 
 ## 台账
 
@@ -77,3 +78,4 @@
 | D0034 | 2026-11-28 | 设计问题用 task 的 `## 设计变更请求` 固定段回流；`FAIL(design)` 退 `blocked`；用户只传 task 编号；`brief` 显示 blocked 与设计 hash | 当前只有一句“交回设计顾问”，复核把所有失败当代码问题；双会话靠聊天复制会丢状态 | M27；ADR-0028 |
 | D0035 | 2026-11-28 | Zeus 会话不归属 workspace，打开时用 `detachSession` 解绑；标题用 `sessionTitle.rename` 固定为 Zeus；新建与复用都执行 | 常驻 Agent 跨项目，工作区只是客户端分组；固定标题避免自动标题覆盖入口身份 | M28；ADR-0029 |
 | D0036 | 2026-11-28 | 取消 Zeus 分段；会话作为 DSHWorkspace 下普通 resident 会话 attach + pin，标题固定 Zeus；自有产物/记忆进 `<workspaceDir>/zeus/`，workspaceDir 默认 `d:/workspace/DSHworkspace/`；billion-context 不依赖 | 未分组无法只靠 HNFlow 隐藏；普通会话才能由 billion-context 管理；固定工作区给常驻 Agent 稳定 cwd；`zeus/` 靠规则约定而非硬沙箱 | M29；ADR-0030 |
+| D0037 | 2026-11-28 | Zeus 采用单入口 Work Thread：前台输入直接投 active Agent，Zeus 不做逐轮转发；阶段切换只写 handoff；自定义 Agent 用 `interaction` 契约接入；未声明 foreground 只能后台 | 逐轮转发双份 token；单会话切人设破坏缓存与写权边界；Thread 状态落盘，聊天不是状态 | M30；ADR-0031 |

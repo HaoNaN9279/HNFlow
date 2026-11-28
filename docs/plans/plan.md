@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：80
+- revision：81
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话已落地（ADR-0011 至 ADR-0030）；T0019–T0045 已验收。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话已落地（ADR-0011 至 ADR-0030）；T0019–T0045 已验收；M29 已由 T0046 实现（待验收）。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-workspace-session.md`（M29，待建契约）；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
-- 下一步：M29 Zeus 普通会话归 DSHWorkspace；其后 M7 Unity 后续层复核。
+- 进行中的设计：`docs/designs/zeus-operations.md`（M30，decided，待建契约）；`docs/designs/zeus-workspace-session.md` 已由 T0046 实现（待验收）；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
+- 下一步：M30a/M30b Zeus Work Thread；M29 待验收；其后 M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -58,12 +58,13 @@
 
 下一步：
 
-- M29 Zeus 普通会话归 DSHWorkspace（设计定稿，待建 L 契约）。
-- M7 Unity 后续层复核。
+- M30a Zeus Work Thread 插件面（账本、路由、handoff、brief；L 契约）。
+- M30b Zeus Work Thread 客户端 hub（依赖 DSH 多会话线程 API；未就绪则阻塞）。
+- M29 待验收；M7 Unity 后续层复核。
 
 未启动：
 
-- M29 Zeus 普通会话归 DSHWorkspace。
+- M30a/M30b Zeus Work Thread 单入口。
 - M7 后续：P1/P2 层内容补全与逐层复核按需排。
 
 ## 3. 测量基线
@@ -155,3 +156,4 @@
 | 78 | 2026-11-28 | T0045 验收归档：Zeus 独立会话与标题 |
 | 79 | 2026-11-28 | 回填 M28 设计为 implemented：非 live 只解绑、POST 带 catalog cwd、测试边界 |
 | 80 | 2026-11-28 | M29 Zeus 普通会话归 DSHWorkspace 设计定稿（ADR-0030）：会话 attach/pin、标题 Zeus、取消分段、billion-context 可选、自有产物与记忆进 `DSHWorkspace/zeus`；待建 L 契约 |
+| 81 | 2026-11-28 | Zeus 工作与编排设计定稿（ADR-0031）：单入口 Work Thread、active Agent 前台路由；知识/能力/计划/派发并入 `zeus-operations.md`；不保留独立 work-thread 草案；M30a/M30b 待建 |
