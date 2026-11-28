@@ -305,6 +305,9 @@ test("the Zeus entry opens the latest resident session without a request", async
     get: (name) => {
       if (name === "uiWorkspace") return workspace;
       if (name === "sessions") return { list: { getSnapshot: () => snapshot } };
+      if (name === "workspaces") {
+        return { list: { getSnapshot: () => ({ items: [{ workspaceId: "w1", sessionIds: ["resident-new"] }] }) } };
+      }
       return undefined;
     },
   };
@@ -320,6 +323,50 @@ test("the Zeus entry opens the latest resident session without a request", async
   assert.equal(opened, "resident-new");
   assert.equal(requested, 0);
   globalThis.fetch = savedFetch;
+});
+
+test("Zeus attaches an existing resident session before opening it", async () => {
+  let posted = null;
+  const { exports } = applyBundle({
+    fetch: async (url, options) => {
+      posted = { url, options };
+      return new Response(JSON.stringify({ ok: true, sessionId: "resident-old", created: false, cwd: "/tmp/old" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const snapshot = {
+    byId: {
+      "resident-old": {
+        id: "resident-old",
+        cwd: "/tmp/old",
+        updatedAt: 10,
+        projectionValues: { agentPreset: "resident" },
+      },
+    },
+  };
+  let opened = "";
+  let workspacePath = "";
+  const ctx = {
+    get: (name) => {
+      if (name === "uiWorkspace") return { openSession: (id) => { opened = id; } };
+      if (name === "sessions") return { list: { getSnapshot: () => snapshot }, refresh: async () => {} };
+      if (name === "workspaces") {
+        return {
+          list: { getSnapshot: () => ({ items: [] }) },
+          create: async (input) => { workspacePath = input.path; },
+        };
+      }
+      return undefined;
+    },
+  };
+  const result = await exports.internals.openZeus(ctx);
+  assert.deepEqual(result, { sessionId: "resident-old", created: false });
+  assert.equal(posted.url, "/api/resident/session");
+  assert.deepEqual(JSON.parse(posted.options.body), { sessionId: "resident-old", cwd: "/tmp/old" });
+  assert.equal(workspacePath, "/tmp/old");
+  assert.equal(opened, "resident-old");
 });
 
 test("equal timestamps pick a stable resident session", () => {
@@ -347,6 +394,7 @@ test("the Zeus entry creates and opens a resident session without a workspace", 
   let opened = "";
   let refreshed = 0;
   let snapshot = { byId: {} };
+  let workspaceItems = [];
   const order = [];
   const workspace = { openSession: (id) => { assert.ok(snapshot.byId[id], `opens a retained session: ${id}`); opened = id; order.push("open"); } };
   const ctx = {
@@ -360,6 +408,14 @@ test("the Zeus entry creates and opens a resident session without a workspace", 
             snapshot = { byId: { "s-new": { id: "s-new", updatedAt: 1, projectionValues: { agentPreset: "resident" } } } };
           }
           order.push("refresh");
+        },
+      };
+      if (name === "workspaces") return {
+        list: { getSnapshot: () => ({ items: workspaceItems }) },
+        create: async (input) => {
+          order.push("workspace");
+          assert.deepEqual(input, { path: "/tmp" });
+          workspaceItems = [{ id: "w-1", sessionIds: ["s-new"] }];
         },
       };
       return undefined;
@@ -376,8 +432,9 @@ test("the Zeus entry creates and opens a resident session without a workspace", 
   assert.equal(posted.url, "/api/resident/session");
   assert.deepEqual(JSON.parse(posted.options.body), {});
   assert.equal(opened, "s-new");
+  assert.deepEqual(workspaceItems, [{ id: "w-1", sessionIds: ["s-new"] }]);
   assert.equal(refreshed, 2);
-  assert.deepEqual(order, ["refresh", "refresh", "open"]);
+  assert.deepEqual(order, ["refresh", "workspace", "refresh", "open"]);
 });
 
 test("Zeus refreshes a pending catalog before deciding to create", async () => {
@@ -400,6 +457,9 @@ test("Zeus refreshes a pending catalog before deciding to create", async () => {
             snapshot = { byId: { "resident-late": { id: "resident-late", updatedAt: 5, projectionValues: { agentPreset: "resident" } } } };
           },
         };
+      }
+      if (name === "workspaces") {
+        return { list: { getSnapshot: () => ({ items: [{ workspaceId: "w1", sessionIds: ["resident-late"] }] }) } };
       }
       return undefined;
     },
@@ -441,6 +501,9 @@ test("Zeus retries opening once after refreshing the catalog", async () => {
             };
           },
         };
+      }
+      if (name === "workspaces") {
+        return { list: { getSnapshot: () => ({ items: [{ workspaceId: "w1", sessionIds: ["resident-a"] }] }) } };
       }
       return undefined;
     },

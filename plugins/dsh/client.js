@@ -4294,6 +4294,59 @@ function createHnflowModule(require) {
     }
 
     /**
+     * Whether a session already belongs to any workspace in the client snapshot.
+     * A session created before Zeus learned to attach sessions is missing here,
+     * so the entry asks the route to fill the membership before opening.
+     * @param {Record<string, any>} ctx - client context.
+     * @param {string} sessionId - session to check.
+     * @returns {boolean} true when a workspace already lists it.
+     */
+    function residentWorkspaceMember(ctx, sessionId) {
+      try {
+        const items = ctx.get?.("workspaces")?.list?.getSnapshot?.()?.items;
+        return Array.isArray(items)
+          && items.some((item) => Array.isArray(item?.sessionIds) && item.sessionIds.includes(sessionId));
+      } catch {
+        return false;
+      }
+    }
+
+    /**
+     * Refresh the client workspace snapshot after the host registers or attaches
+     * a workspace. The unary create is idempotent and merges the authoritative
+     * membership row before the conversation view decides it has no workspace.
+     * @param {Record<string, any>} ctx - client context.
+     * @param {string} cwd - workspace path.
+     * @returns {Promise<void>} refresh finished.
+     */
+    async function refreshResidentWorkspace(ctx, cwd) {
+      const workspaces = ctx.get?.("workspaces");
+      if (typeof cwd !== "string" || cwd.length === 0 || typeof workspaces?.create !== "function") return;
+      try {
+        await workspaces.create({ path: cwd });
+      } catch {
+        // The session is already attached on the host; a stale row is not fatal.
+      }
+    }
+
+    /**
+     * Read a resident session's last durable cwd from the client catalog.
+     * The host keeps sessions across restarts, but their agent may not be live;
+     * the session row still carries the cwd needed to rebuild workspace membership.
+     * @param {Record<string, any>} ctx - client context.
+     * @param {string} sessionId - session to inspect.
+     * @returns {string | undefined} absolute cwd when known.
+     */
+    function residentSessionCwd(ctx, sessionId) {
+      try {
+        const cwd = residentSessionScope(ctx).sessions?.list?.getSnapshot?.()?.byId?.[sessionId]?.cwd;
+        return typeof cwd === "string" && cwd.length > 0 ? cwd : undefined;
+      } catch {
+        return undefined;
+      }
+    }
+
+    /**
      * Open a resident session, refreshing the catalog once if the id is not
      * known yet. A created session reaches the client catalog only after a
      * refresh, and a stale row may need one retry after it was deleted.
@@ -4328,11 +4381,17 @@ function createHnflowModule(require) {
         state = zeusEntryState(ctx);
         if (state.disabled) return undefined;
       }
-      if (state.latestId !== null) {
+      const member = state.latestId !== null && residentWorkspaceMember(ctx, state.latestId);
+      if (state.latestId !== null && member) {
         await openResidentSession(ctx, state.latestId);
         return { sessionId: state.latestId, created: false };
       }
-      const result = await postJson(RESIDENT_SESSION_PATH, {});
+      const cwd = state.latestId === null ? undefined : residentSessionCwd(ctx, state.latestId);
+      const request = state.latestId === null
+        ? {}
+        : { sessionId: state.latestId, ...(cwd === undefined ? {} : { cwd }) };
+      const result = await postJson(RESIDENT_SESSION_PATH, request);
+      await refreshResidentWorkspace(ctx, result.cwd);
       await refreshResidentSessions(ctx);
       await openResidentSession(ctx, result.sessionId);
       return { sessionId: result.sessionId, created: result.created === true };

@@ -273,6 +273,7 @@ export function applyResident(ctx, config) {
     agentPresets: () => ctx.get?.('agentPresets'),
     agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
     workspaces: () => ctx.get?.('workspaceRegistry'),
+    workspaceRegistry: () => ctx.get?.('workspaceRegistry'),
     loadUserMessage,
     residentDir: residentRoot(config),
     defaultCwd: () => homedir(),

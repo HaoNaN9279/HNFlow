@@ -219,7 +219,7 @@ test('the segment route returns the new session and maps errors', async () => {
   assert.equal((await unavailable.json()).code, 'segment-unavailable')
 })
 
-test('the session route bootstraps without a workspace and maps failures', async () => {
+test('the session route bootstraps and maps failures', async () => {
   const service = createResidentService({
     store: {},
     segments: {
@@ -258,6 +258,20 @@ test('the session route bootstraps without a workspace and maps failures', async
   }))
   assert.equal(unavailable.status, 503)
   assert.equal((await unavailable.json()).code, 'session-unavailable')
+
+  const noWorkspace = createResidentRoutes({
+    service: createResidentService({
+      store: {},
+      segments: { bootstrap: async () => { const error = new Error('no registry'); error.code = 'workspace-unavailable'; throw error } },
+    }),
+  }).find((route) => route.path === RESIDENT_ROUTES.session)
+  const workspaceFailure = await noWorkspace.fetch(new Request('http://host/api/resident/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  }))
+  assert.equal(workspaceFailure.status, 503)
+  assert.equal((await workspaceFailure.json()).code, 'workspace-unavailable')
 })
 
 /**
@@ -267,7 +281,14 @@ test('the session route bootstraps without a workspace and maps failures', async
  */
 function bootstrapHarness(options) {
   const calls = []
-  const counts = { archive: 0, attach: 0, inject: 0, mount: 0, create: 0 }
+  const counts = { archive: 0, attach: 0, inject: 0, mount: 0, create: 0, workspace: 0 }
+  const workspace = {
+    sessionIds: options.workspaceSessionIds ?? [],
+    attachSession: async () => {
+      if (options.attachFails === true) throw new Error('cwd mismatch')
+      counts.attach += 1
+    },
+  }
   const segments = createResidentSegments({
     epochs: { archive: async () => { counts.archive += 1; return fakeEpoch() } },
     store: { listTasks: async () => { throw new Error('bootstrap must not read the ledger') } },
@@ -293,6 +314,16 @@ function bootstrapHarness(options) {
     }),
     agentDefaultModel: () => ({ currentSelection: () => options.selection ?? { provider: 'deepseek', model: 'chat' } }),
     workspaces: () => ({ list: () => [{ path: options.root, attachSession: async () => { counts.attach += 1 } }] }),
+    workspaceRegistry: options.workspaceRegistry === undefined
+      ? () => ({
+          resolveByPath: async () => (options.newWorkspace === true ? undefined : workspace),
+          create: async (cwd) => {
+            counts.workspace += 1
+            calls.push({ workspaceCwd: cwd })
+            return workspace
+          },
+        })
+      : options.workspaceRegistry,
     loadUserMessage: () => (input) => { counts.inject += 1; return input },
     residentDir: options.root,
   })
@@ -306,10 +337,10 @@ test('bootstrap reuses a resident session without creating or archiving one', as
   const { segments, counts } = bootstrapHarness({ root, prior })
   const result = await segments.bootstrap({ sessionId: 's-prior' })
   assert.deepEqual(result, { sessionId: 's-prior', created: false, cwd: root })
-  assert.deepEqual(counts, { archive: 0, attach: 0, inject: 0, mount: 0, create: 0 })
+  assert.deepEqual(counts, { archive: 0, attach: 1, inject: 0, mount: 0, create: 0, workspace: 0 })
 })
 
-test('bootstrap creates one session for concurrent clicks and never attaches or seeds', async (t) => {
+test('bootstrap creates one session for concurrent clicks, attaches it and never seeds', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const { segments, calls, counts } = bootstrapHarness({ root })
@@ -323,7 +354,82 @@ test('bootstrap creates one session for concurrent clicks and never attaches or 
   assert.equal(calls[0].meta.cwd, root)
   assert.equal(calls[0].agentOptions.provider, 'deepseek')
   assert.match(String(calls[0].sessionId), /^session-[0-9a-f-]{36}$/u)
-  assert.deepEqual(counts, { archive: 0, attach: 0, inject: 0, mount: 1, create: 1 })
+  assert.deepEqual(counts, { archive: 0, attach: 1, inject: 0, mount: 1, create: 1, workspace: 0 })
+})
+
+test('bootstrap replaces a resident session whose cwd is gone', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const prior = {
+    session: {
+      id: 's-prior',
+      header: { cwd: path.join(root, 'gone') },
+      agentPreset: 'resident',
+    },
+  }
+  const { segments, counts } = bootstrapHarness({ root, prior })
+  const result = await segments.bootstrap({ sessionId: 's-prior', cwd: path.join(root, 'gone') })
+  assert.deepEqual(result, { sessionId: 's-created', created: true, cwd: root })
+  assert.equal(counts.create, 1)
+  assert.equal(counts.attach, 1)
+})
+
+test('bootstrap skips attach when the workspace already lists the session', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const prior = { session: { id: 's-prior', header: { cwd: root }, agentPreset: 'resident' } }
+  const { segments, counts } = bootstrapHarness({ root, prior, workspaceSessionIds: ['s-prior'] })
+  const result = await segments.bootstrap({ sessionId: 's-prior' })
+  assert.equal(result.sessionId, 's-prior')
+  assert.equal(counts.attach, 0)
+})
+
+test('bootstrap reports a readable error when attach fails', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const prior = { session: { id: 's-prior', header: { cwd: root }, agentPreset: 'resident' } }
+  const { segments } = bootstrapHarness({ root, prior, attachFails: true })
+  await assert.rejects(segments.bootstrap({ sessionId: 's-prior' }), { code: 'workspace-attach-failed' })
+})
+
+test('bootstrap attaches a persisted resident session that is not loaded', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { segments, counts } = bootstrapHarness({ root })
+  const result = await segments.bootstrap({ sessionId: 's-old', cwd: root })
+  assert.deepEqual(result, { sessionId: 's-old', created: false, cwd: root })
+  assert.equal(counts.create, 0)
+  assert.equal(counts.attach, 1)
+})
+
+test('bootstrap creates a new session for a legacy id without a cwd', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { segments, counts } = bootstrapHarness({ root })
+  const result = await segments.bootstrap({ sessionId: 's-legacy' })
+  assert.deepEqual(result, { sessionId: 's-created', created: true, cwd: root })
+  assert.equal(counts.create, 1)
+})
+
+test('bootstrap creates the missing workspace before attaching the session', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { segments, calls, counts } = bootstrapHarness({ root, newWorkspace: true })
+  const result = await segments.bootstrap({ cwd: root })
+  assert.equal(result.sessionId, 's-created')
+  assert.equal(counts.workspace, 1)
+  assert.equal(counts.attach, 1)
+  assert.deepEqual(calls.find((call) => call.workspaceCwd !== undefined), { workspaceCwd: root })
+})
+
+test('bootstrap fails readably without a workspace registry', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'resident-bootstrap-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const { segments } = bootstrapHarness({ root, workspaceRegistry: () => undefined })
+  await assert.rejects(
+    () => segments.bootstrap({ cwd: root }),
+    (error) => error.code === 'workspace-unavailable',
+  )
 })
 
 test('bootstrap rejects an invalid cwd and a host without a default model', async (t) => {
@@ -342,10 +448,8 @@ test('bootstrap rejects an invalid cwd and a host without a default model', asyn
     root,
     prior: { session: { id: 's-prior', header: { cwd: root }, agentPreset: 'resident' } },
   })
-  await assert.rejects(
-    () => reuse.segments.bootstrap({ sessionId: 's-prior', cwd: 'relative' }),
-    (error) => error.code === 'cwd-invalid',
-  )
+  const reused = await reuse.segments.bootstrap({ sessionId: 's-prior', cwd: 'relative' })
+  assert.equal(reused.sessionId, 's-prior')
   const noModel = bootstrapHarness({ root, selection: {} })
   await assert.rejects(
     () => noModel.segments.bootstrap({ cwd: root }),

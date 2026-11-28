@@ -103,6 +103,7 @@ export function createResidentSegments(options) {
     agentPresets,
     agentDefaultModel,
     workspaces,
+    workspaceRegistry,
     loadUserMessage,
     residentDir,
     defaultCwd,
@@ -225,7 +226,9 @@ export function createResidentSegments(options) {
       return path.resolve(inputCwd)
     }
     const priorCwd = prior?.session?.header?.cwd ?? prior?.session?.cwd
-    if (typeof priorCwd === 'string' && priorCwd.length > 0) return priorCwd
+    if (typeof priorCwd === 'string' && path.isAbsolute(priorCwd) && directoryExists(priorCwd)) {
+      return path.resolve(priorCwd)
+    }
     const configured = typeof residentDir === 'function' ? residentDir() : residentDir
     if (typeof configured === 'string' && configured.length > 0) {
       const target = path.resolve(configured)
@@ -243,12 +246,63 @@ export function createResidentSegments(options) {
   }
 
   /**
+   * Find or create the workspace for a session cwd and make the session a member.
+   *
+   * A blank conversation only enables its composer when the Session belongs to
+   * a Workspace. Creating the Agent alone leaves it unlisted, so the host would
+   * still show the workspace picker. Attachment validates the stored cwd and is
+   * a no-op when the session is already a member.
+   * @param {string} cwd - canonical session directory.
+   * @param {string} sessionId - session to attach.
+   * @returns {Promise<Record<string, any>>} the owning workspace.
+   */
+  const ensureWorkspace = async (cwd, sessionId) => {
+    const registry = typeof workspaceRegistry === 'function' ? workspaceRegistry() : workspaceRegistry
+    if (registry === undefined || registry === null
+      || typeof registry.resolveByPath !== 'function' || typeof registry.create !== 'function') {
+      throw coded('workspace-unavailable', 'the host cannot place the resident session in a workspace')
+    }
+    let workspace
+    try {
+      workspace = await registry.resolveByPath(cwd)
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot resolve the workspace for the Zeus session: %o', error)
+      throw coded('workspace-unavailable', 'the host cannot resolve a workspace for the resident session')
+    }
+    if (workspace === undefined) {
+      try {
+        workspace = await registry.create(cwd)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot create the workspace for the Zeus session: %o', error)
+        throw coded('workspace-unavailable', 'the host cannot create a workspace for the resident session')
+      }
+    }
+    let attached = false
+    try {
+      attached = Array.isArray(workspace?.sessionIds) && workspace.sessionIds.includes(sessionId)
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot inspect the Zeus workspace membership: %o', error)
+    }
+    if (!attached) {
+      if (typeof workspace?.attachSession !== 'function') {
+        throw coded('workspace-attach-failed', 'the host workspace cannot attach the resident session')
+      }
+      try {
+        await workspace.attachSession(sessionId)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot attach the Zeus session to its workspace: %o', error)
+        throw coded('workspace-attach-failed', 'the host could not attach the resident session to its workspace')
+      }
+    }
+    return workspace
+  }
+
+  /**
    * Open the latest resident session or create one without a workspace.
    * @param {{sessionId?: string, cwd?: string}} input - optional session and cwd.
    * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
    */
   const runBootstrap = async (input) => {
-    if (input?.cwd !== undefined) chooseBootstrapCwd(input.cwd, undefined)
     const registry = typeof agents === 'function' ? agents() : agents
     if (registry === undefined || registry === null
       || (typeof registry.get !== 'function' && typeof registry.create !== 'function')) {
@@ -256,6 +310,15 @@ export function createResidentSegments(options) {
     }
     const presets = typeof agentPresets === 'function' ? agentPresets() : agentPresets
     const sessionId = typeof input?.sessionId === 'string' ? input.sessionId.trim() : ''
+    let hintedCwd
+    if (input?.cwd !== undefined) {
+      try {
+        hintedCwd = chooseBootstrapCwd(input.cwd, undefined)
+      } catch (error) {
+        if (sessionId.length === 0) throw error
+        logger?.warn?.('hnflow: ignoring the stale cwd of an existing Zeus session: %o', error)
+      }
+    }
     let prior
     if (sessionId.length > 0) {
       try {
@@ -264,8 +327,26 @@ export function createResidentSegments(options) {
         logger?.warn?.('hnflow: cannot read the resident session to reuse: %o', error)
       }
     }
+    const priorCwd = prior?.session?.header?.cwd ?? prior?.session?.cwd
+    const priorReusable = prior !== undefined
+      && presets?.presetForSession?.(prior.session) === 'resident'
+      && typeof priorCwd === 'string'
+      && path.isAbsolute(priorCwd)
+      && directoryExists(priorCwd)
+    if (priorReusable) {
+      const cwd = path.resolve(priorCwd)
+      await ensureWorkspace(cwd, sessionId)
+      return { sessionId, created: false, cwd }
+    }
     if (prior !== undefined && presets?.presetForSession?.(prior.session) === 'resident') {
-      return { sessionId, created: false, cwd: chooseBootstrapCwd(undefined, prior) }
+      logger?.warn?.('hnflow: the latest Zeus session cwd is gone; creating a new session')
+    }
+    if (sessionId.length > 0 && prior === undefined && hintedCwd !== undefined) {
+      await ensureWorkspace(hintedCwd, sessionId)
+      return { sessionId, created: false, cwd: hintedCwd }
+    }
+    if (sessionId.length > 0 && prior === undefined) {
+      logger?.warn?.('hnflow: the requested Zeus session is not loaded and has no usable cwd; creating a new session')
     }
     if (typeof registry.create !== 'function') {
       throw coded('agents-unavailable', 'the host cannot create a resident session')
@@ -273,7 +354,7 @@ export function createResidentSegments(options) {
     if (presets === undefined || presets === null || typeof presets.mount !== 'function') {
       throw coded('preset-unavailable', 'the host cannot mount the resident preset')
     }
-    const cwd = chooseBootstrapCwd(input?.cwd, prior)
+    const cwd = chooseBootstrapCwd(hintedCwd, prior)
     const defaults = typeof agentDefaultModel === 'function' ? agentDefaultModel() : agentDefaultModel
     let selection
     try {
@@ -310,6 +391,7 @@ export function createResidentSegments(options) {
     if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
       throw coded('session-failed', 'the host returned no session id')
     }
+    await ensureWorkspace(cwd, agent.id)
     return { sessionId: agent.id, created: true, cwd }
   }
 
