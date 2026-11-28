@@ -402,7 +402,7 @@ test('a worker that never settles times out and wakes the resident', async (t) =
   const { store, service, wakes } = await dispatchHarness(t, { timeoutMs: 100 })
   const task = await service.createTask({ title: 'slow', brief: 'wait', cwd: '/w' })
   await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
-  await waitFor(async () => (await store.getTask(task.id)).status === 'blocked')
+  await waitFor(async () => (await store.getTask(task.id)).status === 'blocked' && wakes.length === 1)
   assert.equal(wakes.length, 1)
   assert.match(wakes[0].text, /timed out/u)
 })
