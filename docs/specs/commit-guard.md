@@ -36,7 +36,7 @@ HNFlow CLI；项目里的 `.githooks` 只是定位 CLI 的薄壳（ADR-0019）�
 hnflow-stack [--project <root>] guard [--staged|--all] [--message <file>] [--json]
 ```
 
-- 无 `--staged` 时等价 `--all`：检查 `.tasks/T*.md`、`docs/designs/*.md`、
+- 无 `--staged` 时等价 `--all`：检查 `.tasks/T*.md`、`docs/designs/**/*.md`、
   `docs/plans/plan.md`、`docs/plans/history.md`。
 - `--staged`：在 `--all` 基础上检查 `git diff --cached --name-only` 的路径与提交信息。
 - `--message <file>`：读该文件的提交信息；不传则只看路径。
@@ -87,7 +87,7 @@ guard；普通提交没有暂存文件会直接报错。
 
 - 允许路径：`docs/designs/**`、`docs/decisions/**`、`docs/specs/**`、`docs/plans/plan.md`、
   `ARCHITECTURE.md`。
-- 暂存区至少有一份 `docs/designs/*.md`；`<topic>` 必须与其中一份的 frontmatter `topic` 一致。
+- 暂存区至少有一份存在的 `docs/designs/**/*.md`（不含 README）；`<topic>` 必须与其中一份的文件名和 frontmatter `topic` 一致。
 - 暂存含 `plan.md` 时 `revision` 必须大于 `HEAD`；设计草案 schema 仍按 ADR-0016 校验。
 - `pre-commit` 没有提交信息时，纯设计形状先放行，交给 `commit-msg` 按 `docs:` 信息校验；
   混入代码、`tests/`、`.tasks/`、`AGENTS.md`、`history.md`、能力组或插件一律拒绝。

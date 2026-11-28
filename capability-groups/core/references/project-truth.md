@@ -103,6 +103,7 @@ frontmatter 五字段：`topic`、`title`、`status`、`updated`、`related`。`
 ## 9. 提交门
 
 - 活动任务的 `kind`/`scope`/`also` 与暂存文件由 `hnflow-stack guard --staged` 校验；无 CLI 时提交会被 `.githooks` 拒绝。
-- 规则：没有活动任务拒绝代码提交；暂存路径必须在 `scope`/`also`；`done` 契约不可改（`kind` 一次性迁移除外）；`plan.md` 只允许活动任务或归档提交改，且 `revision` 递增；`history.md` 只允许追加；提交信息 `T####:` 对应活动/归档任务，`small:` 只允许 ≤3 文件。
+- 规则：没有活动任务拒绝代码提交；暂存路径必须在 `scope`/`also`；`done` 契约不可改（`kind` 一次性迁移除外）；`plan.md` 只允许活动任务、归档提交或 `docs:` 设计提交改，且 `revision` 递增；`history.md` 只允许追加；提交信息 `T####:` 对应活动/归档任务，`small:` 只允许 ≤3 文件。
+- 设计文档定稿可用 `docs: <topic>` 提交，不需要活动任务：只允许 `docs/designs/**`、`docs/decisions/**`、`docs/specs/**`、`docs/plans/plan.md`、`ARCHITECTURE.md`，至少一份设计文件，`<topic>` 与设计 frontmatter 一致；代码、`tests/`、`.tasks/`、`AGENTS.md`、`history.md`、能力组与插件不能夹带。它只是本地检查点，不改 `done`、不写 history、不替代人验收。
 - `hnflow-stack guard --all` 做全树检查，`hnflow-stack doctor` 同时查 hook 与全树；提交/amend 用 `hnflow-stack commit`（`--amend` 复用 HEAD 信息），它先跑 guard 再以 `--no-verify` 提交；`hnflow-stack archive T####` 写 history、删契约、升 plan；`hnflow-stack task new` 生成契约骨架。
 - hook 是防误改，不是安全边界：手写 `--no-verify` 能绕过，绕过视为流程违规；工作流提交/amend 一律用 `hnflow-stack commit`。接口见 `docs/specs/commit-guard.md`。

@@ -18,6 +18,7 @@ def git(root: Path, *args: str) -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
     )
     return proc.stdout
 
@@ -135,8 +136,70 @@ def test_bare_git_commit_is_blocked_by_hook(tmp_path: Path) -> None:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
     )
     assert proc.returncode != 0
+    assert log_count(root) == before
+
+
+DESIGN = """---
+topic: demo
+title: Demo
+status: decided
+updated: 2026-01-01
+related: []
+---
+
+# Demo
+
+## 1. 目标与非目标
+
+x
+
+## 2. 约束与已定决策
+
+x
+
+## 3. 方案与取舍
+
+x
+
+## 4. 当前设计
+
+x
+
+## 5. 未决问题
+
+无
+
+## 6. 下一步与恢复入口
+
+x
+"""
+
+
+def stage_design(root: Path) -> None:
+    stage(root, "docs/designs/demo.md", DESIGN)
+    plan = root / "docs/plans/plan.md"
+    text = plan.read_text(encoding="utf-8")
+    text = text.replace("revision: 1", "revision: 2").replace("revision：1", "revision：2")
+    text += "\n- 进行中的设计：`docs/designs/demo.md`（`decided`）\n"
+    stage(root, "docs/plans/plan.md", text)
+
+
+def test_docs_commit_uses_docs_lane(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage_design(root)
+    assert commit(root, message="docs: demo 设计定稿") == 0
+    assert git(root, "log", "-1", "--pretty=%s").strip() == "docs: demo 设计定稿"
+
+
+def test_docs_commit_rejects_code_mix(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage_design(root)
+    stage(root, "src/a.py", "print(1)\n")
+    before = log_count(root)
+    assert commit(root, message="docs: demo 设计定稿") == 1
     assert log_count(root) == before
 
 

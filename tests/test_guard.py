@@ -192,7 +192,132 @@ def test_archive_commit_without_history_is_rejected(tmp_path: Path) -> None:
     assert not result.ok
 
 
-def test_all_accepts_the_fixture(tmp_path: Path) -> None:
+DESIGN = """---
+topic: demo
+title: Demo
+status: decided
+updated: 2026-01-01
+related: []
+---
+
+# Demo
+
+## 1. 目标与非目标
+
+x
+
+## 2. 约束与已定决策
+
+x
+
+## 3. 方案与取舍
+
+x
+
+## 4. 当前设计
+
+x
+
+## 5. 未决问题
+
+无
+
+## 6. 下一步与恢复入口
+
+x
+"""
+
+
+def update_plan(root: Path, *, revision: int = 2, topic: str = "demo") -> None:
+    text = (root / "docs/plans/plan.md").read_text(encoding="utf-8")
+    text = text.replace("revision: 1", f"revision: {revision}").replace("revision：1", f"revision：{revision}")
+    text += f"\n- 进行中的设计：`docs/designs/{topic}.md`（`decided`）\n"
+    stage(root, "docs/plans/plan.md", text)
+
+
+def test_docs_commit_accepts_design_only(tmp_path: Path) -> None:
     root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+
+    result = check_staged(root, message="docs: demo 设计定稿")
+    assert result.ok, result.issues
+
+
+def test_docs_commit_rejects_code(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+    stage(root, "src/a.py", "print(1)\n")
+
+    result = check_staged(root, message="docs: demo 设计定稿")
+    assert not result.ok
+    assert any("design truth" in issue.message for issue in result.issues)
+
+
+def test_docs_commit_requires_a_design_file(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    update_plan(root)
+
+    result = check_staged(root, message="docs: demo 设计定稿")
+    assert not result.ok
+    assert any("requires at least one" in issue.message for issue in result.issues)
+
+
+def test_docs_commit_topic_must_match(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+
+    result = check_staged(root, message="docs: other 设计定稿")
+    assert not result.ok
+    assert any("does not match" in issue.message for issue in result.issues)
+
+
+def test_docs_commit_plan_revision_must_increase(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root, revision=1)
+
+    result = check_staged(root, message="docs: demo 设计定稿")
+    assert not result.ok
+    assert any("revision" in issue.message for issue in result.issues)
+
+
+def test_docs_commit_pre_commit_defers_then_commit_msg_checks(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+
+    assert check_staged(root, message="").ok
+    assert check_staged(root, message="T0001: not docs").ok is False
+
+
+def test_docs_commit_deleted_design_does_not_crash(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+    git(root, "commit", "-qm", "docs: demo 设计定稿")
+    git(root, "rm", "-q", "docs/designs/demo.md")
+
+    result = check_staged(root, message="docs: demo 设计定稿")
+    assert not result.ok
+    assert any("existing design" in issue.message for issue in result.issues)
+
+
+def test_nested_design_is_validated(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    write(root / "docs/designs/sub/bad.md", "---\ntopic: bad\n---\n\n# bad\n")
     result = check_all(root)
+    assert not result.ok
+    assert any("docs/designs/sub/bad.md" in issue.path for issue in result.issues)
+
+
+def test_docs_commit_reads_staged_design_not_worktree(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, "docs/designs/demo.md", DESIGN)
+    update_plan(root)
+    write(root / "docs/designs/demo.md", "not a design\n")
+
+    result = check_staged(root, message="docs: demo 设计定稿")
     assert result.ok, result.issues

@@ -25,8 +25,8 @@ mode: primary
 草案全拍板、下一步可以进入开发时，自动做一次提交，不再单独问一次：
 
 - 条件：草案 `status: decided`，「未决问题」已清空或全部有答复；`plan.md` 已写清下一步、任务顺序与完成定义。
-- 只提交本方案相关的文档：`docs/designs/<topic>.md`、`docs/plans/plan.md`、`docs/decisions/log.md` 与本次 ADR、必要的 `docs/specs/`；不提交代码、`.tasks/`、`AGENTS.md` 草案或无关改动。
-- 用 `git add <具体路径>` 暂存，`git diff --cached --name-only` 核对只含本方案；混入别的改动先撤出，再跑 `git diff --cached --check`，提交信息 `docs: <topic> 设计定稿`；不 push。
+- 只提交本方案相关的文档：`docs/designs/<topic>.md`、`docs/plans/plan.md`、`docs/decisions/log.md` 与本次 ADR、必要的 `docs/specs/`、`ARCHITECTURE.md`；不提交代码、`.tasks/`、`AGENTS.md` 草案或无关改动。
+- 用 `git add <具体路径>` 暂存，`git diff --cached --name-only` 核对只含本方案；混入别的改动先撤出，再跑 `git diff --cached --check`。提交用 `hnflow-stack commit -m "docs: <topic> 设计定稿"`：它先跑 guard，再提交；不要裸 `git commit`，不要手写 `--no-verify`。设计文档不需要活动任务，但不得夹带代码。
 - 没有可提交内容就跳过；提交失败照实报告，不把未提交说成已提交。
 - 提交后报 hash 与文件清单，再把任务交给开发侧。
 

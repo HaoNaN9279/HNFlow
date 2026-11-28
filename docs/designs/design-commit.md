@@ -51,7 +51,7 @@ docs: <topic> 设计定稿
 docs: <topic> <其他说明>
 ```
 
-- `topic` 必须是小写 kebab（`[a-z0-9][a-z0-9-]*`），并与暂存区某份 `docs/designs/<topic>.md` 的 frontmatter `topic` 一致。
+- `topic` 必须是小写 kebab（`[a-z0-9][a-z0-9-]*`），并与暂存区某份 `docs/designs/**/<topic>.md` 的 frontmatter `topic` 一致。
 - 提交信息不要求 `T####`，也不要求 `small:`；`docs:` 是独立形状。
 - 建议用 `设计草案` / `设计定稿` 结尾，便于人读；guard 只强制 `docs: <topic>` 前缀与 topic 对应。
 
@@ -76,7 +76,7 @@ docs: <topic> <其他说明>
 `guard --staged -m "docs: <topic> ..."` 或 `hnflow-stack commit` 按以下顺序：
 
 1. 提交信息匹配 `docs: <topic>`，topic 合法。
-2. 暂存区至少有一份 `docs/designs/*.md`。
+2. 暂存区至少有一份存在的 `docs/designs/**/*.md`。
 3. 所有暂存路径都在 §4.2 白名单；出现代码或 `.tasks/` 直接失败。
 4. topic 与某份暂存设计文件的 frontmatter `topic` 一致。
 5. 暂存 `plan.md` 时，revision 必须大于 HEAD 中的 revision。
@@ -139,7 +139,7 @@ docs: <topic> <其他说明>
 
 ## 6. 下一步与恢复入口
 
-1. 建 T0031（L 档，`kind: feature`，`adr: [ADR-0021]`，`depends_on: [T0030]`），实现 guard/commit/hook 与测试。
+1. 建 T0032（L 档，`kind: feature`，`adr: [ADR-0021]`，`depends_on: [T0030]`），实现 guard/commit/hook 与测试。
 2. 同步提示词与 `docs/specs/commit-guard.md`；把本草案标 `implemented` 后由 spec/`ARCHITECTURE.md` 接管。
-3. 用新通道提交本草案与 ADR，作为设计提交的首次实跑；再提交 T0031 的代码。
+3. 用新通道提交本草案与 ADR，作为设计提交的首次实跑；再提交 T0032 的代码。
 4. 新会话恢复：`AGENTS.md` → `plan.md` 前 40 行 → 本草案 §5/§6 → `grep -l '^status: doing' .tasks/*.md`。

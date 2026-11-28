@@ -55,6 +55,10 @@ PLAN_REVISION_RE = re.compile(r"^-\s*revision[：:]\s*(\d+)\s*$", re.MULTILINE)
 PLAN_UPDATED_RE = re.compile(r"^-\s*更新[：:]\s*(\d{4}-\d{2}-\d{2})\s*$", re.MULTILINE)
 MESSAGE_ID_RE = re.compile(r"^(T\d{4})\s*[:,：]")
 SMALL_RE = re.compile(r"^small\s*[:,：]", re.IGNORECASE)
+DOCS_PREFIX_RE = re.compile(r"^docs\s*[:：]\s*")
+DOCS_TOPIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+DESIGN_COMMIT_PREFIXES = ("docs/designs/", "docs/decisions/", "docs/specs/")
+DESIGN_COMMIT_FILES = {"docs/plans/plan.md", "ARCHITECTURE.md"}
 
 
 @dataclass
@@ -129,6 +133,14 @@ def _head_file(root: Path, rel: str) -> str | None:
         check=False,
     )
     return result.stdout if result.returncode == 0 else None
+
+
+def _index_text(root: Path, rel: str) -> str:
+    """Read the staged version, so a later working-tree edit cannot bypass checks."""
+    try:
+        return _run_git(root, "show", f":{rel}")
+    except RuntimeError:
+        return ""
 
 
 def _norm(path: str) -> str:
@@ -258,9 +270,10 @@ def _validate_task(task: Task, *, strict_scope: bool) -> list[Issue]:
     return issues
 
 
-def _validate_design(path: Path, root: Path, plan: str) -> list[Issue]:
+def _validate_design(path: Path, root: Path, plan: str, *, text: str | None = None) -> list[Issue]:
     rel = path.relative_to(root).as_posix()
-    parsed = parse_frontmatter(path.read_text(encoding="utf-8-sig"))
+    raw = text if text is not None else path.read_text(encoding="utf-8-sig")
+    parsed = parse_frontmatter(raw)
     data = parsed.data
     if not data:
         return [Issue(rel, "missing frontmatter")]
@@ -293,12 +306,12 @@ def _validate_design(path: Path, root: Path, plan: str) -> list[Issue]:
     return issues
 
 
-def _validate_plan(path: Path) -> tuple[list[Issue], int | None]:
+def _validate_plan(path: Path, *, text: str | None = None) -> tuple[list[Issue], int | None]:
     rel = "docs/plans/plan.md"
-    text = path.read_text(encoding="utf-8-sig")
+    raw = text if text is not None else path.read_text(encoding="utf-8-sig")
     issues: list[Issue] = []
-    revision = PLAN_REVISION_RE.search(text)
-    updated = PLAN_UPDATED_RE.search(text)
+    revision = PLAN_REVISION_RE.search(raw)
+    updated = PLAN_UPDATED_RE.search(raw)
     if revision is None:
         issues.append(Issue(rel, "missing '- revision：N'"))
     if updated is None:
@@ -308,11 +321,11 @@ def _validate_plan(path: Path) -> tuple[list[Issue], int | None]:
     return issues, int(revision.group(1)) if revision else None
 
 
-def _validate_history(path: Path, *, staged: bool, root: Path) -> list[Issue]:
+def _validate_history(path: Path, *, staged: bool, root: Path, text: str | None = None) -> list[Issue]:
     rel = "docs/plans/history.md"
-    text = path.read_text(encoding="utf-8-sig")
+    raw = text if text is not None else path.read_text(encoding="utf-8-sig")
     issues: list[Issue] = []
-    if "| id | 主题 | 结果 | 提交 | 验收 |" not in text:
+    if "| id | 主题 | 结果 | 提交 | 验收 |" not in raw:
         issues.append(Issue(rel, "missing history table header"))
     if not staged:
         return issues
@@ -351,6 +364,76 @@ def _message_id(message: str) -> str:
     text = message.strip().splitlines()[0] if message.strip() else ""
     match = MESSAGE_ID_RE.match(text)
     return match.group(1) if match else ""
+
+
+def _docs_topic(message: str) -> str:
+    text = message.strip().splitlines()[0] if message.strip() else ""
+    match = DOCS_PREFIX_RE.match(text)
+    if not match:
+        return ""
+    rest = text[match.end() :].strip()
+    topic = rest.split(None, 1)[0] if rest else ""
+    return topic if DOCS_TOPIC_RE.fullmatch(topic) else ""
+
+
+def _is_design_commit_path(path: str) -> bool:
+    if path in DESIGN_COMMIT_FILES:
+        return True
+    return any(path.startswith(prefix) for prefix in DESIGN_COMMIT_PREFIXES)
+
+
+def _design_commit_files(staged: list[str]) -> list[str]:
+    return [
+        path
+        for path in staged
+        if path.startswith("docs/designs/") and path.endswith(".md") and path.rsplit("/", 1)[-1] != "README.md"
+    ]
+
+
+def _design_commit_shape(staged: list[str]) -> bool:
+    """A pre-commit has no message yet; defer a docs-only shape to commit-msg."""
+    return (
+        bool(staged)
+        and bool(_design_commit_files(staged))
+        and all(_is_design_commit_path(path) for path in staged)
+    )
+
+
+def _design_topic(path: str | Path, root: Path, text: str | None = None) -> str:
+    rel = Path(path).as_posix()
+    raw = text
+    if raw is None:
+        target = root / rel
+        if not target.is_file():
+            return ""
+        raw = target.read_text(encoding="utf-8-sig")
+    if not raw:
+        return ""
+    parsed = parse_frontmatter(raw)
+    return str(parsed.data.get("topic", "")).strip()
+
+
+def _validate_design_commit(root: Path, staged: list[str], topic: str, plan_text: str) -> list[Issue]:
+    issues: list[Issue] = []
+    designs = _design_commit_files(staged)
+    present = [(path, _index_text(root, path)) for path in designs]
+    present = [(path, text) for path, text in present if text]
+    if not designs:
+        issues.append(Issue("", "docs: commit requires at least one docs/designs/*.md"))
+    elif not present:
+        issues.append(Issue("", "docs: commit requires at least one existing design file"))
+    for path in staged:
+        if not _is_design_commit_path(path):
+            issues.append(Issue(path, "docs: commit may only touch design truth documents"))
+    if not topic:
+        issues.append(Issue("", "docs: commit message must start with 'docs: <topic>'"))
+    elif present and not any(
+        _design_topic(path, root, text) == topic and Path(path).stem == topic for path, text in present
+    ):
+        issues.append(Issue("", f"docs: topic {topic!r} does not match a staged design"))
+    for path, text in present:
+        issues.extend(_validate_design(root / path, root, plan_text, text=text))
+    return issues
 
 
 def _is_truth_path(path: str) -> bool:
@@ -399,32 +482,45 @@ def check_staged(root: Path, *, message: str = "") -> GuardResult:
     tasks = load_tasks(root)
     for task in tasks:
         result.issues.extend(_validate_task(task, strict_scope=True))
-    plan_path = root / "docs/plans/plan.md"
-    plan_text = plan_path.read_text(encoding="utf-8-sig") if plan_path.is_file() else ""
-    for design in sorted((root / "docs/designs").glob("*.md")):
-        if design.name != "README.md":
-            result.issues.extend(_validate_design(design, root, plan_text))
-
     staged = _staged_paths(root)
     result.checked = staged
     if not staged:
         return result
-    if not message.strip() and _archive_shape(staged):
+
+    plan_path = root / "docs/plans/plan.md"
+    plan_staged = "docs/plans/plan.md" in staged
+    plan_text = _index_text(root, "docs/plans/plan.md") if plan_staged else (
+        plan_path.read_text(encoding="utf-8-sig") if plan_path.is_file() else ""
+    )
+    for design in sorted((root / "docs/designs").rglob("*.md")):
+        rel = design.relative_to(root).as_posix()
+        if rel.endswith("/README.md") or rel == "docs/designs/README.md":
+            continue
+        design_text = _index_text(root, rel) if rel in staged else design.read_text(encoding="utf-8-sig")
+        if design_text:
+            result.issues.extend(_validate_design(design, root, plan_text, text=design_text))
+
+    text = message.strip()
+    docs_prefix = bool(text) and bool(DOCS_PREFIX_RE.match(text))
+    docs_topic = _docs_topic(message) if docs_prefix else ""
+    if not text and _archive_shape(staged):
+        return result
+    if not text and _design_commit_shape(staged):
         return result
 
     message_id = _message_id(message)
-    small = bool(SMALL_RE.match(message.strip())) if message.strip() else False
+    small = bool(SMALL_RE.match(text)) if text else False
     message_task = next((task for task in tasks if task.id == message_id), None) if message_id else None
     archive_commit = _archive_commit(message_id, staged) or (
         message_task is not None and message_task.status == "done"
     )
 
     if plan_path.is_file():
-        plan_issues, revision = _validate_plan(plan_path)
+        plan_issues, revision = _validate_plan(plan_path, text=plan_text)
         result.issues.extend(plan_issues)
-        if "docs/plans/plan.md" in staged:
+        if plan_staged:
             active = [task for task in tasks if task.status in {"doing", "review"}]
-            if not active and not archive_commit:
+            if not docs_prefix and not active and not archive_commit:
                 result.issues.append(Issue("docs/plans/plan.md", "plan can only change under an active task or archive"))
             head = _head_file(root, "docs/plans/plan.md")
             if head:
@@ -438,10 +534,15 @@ def check_staged(root: Path, *, message: str = "") -> GuardResult:
             active = [task for task in tasks if task.status in {"doing", "review"}]
             if not any(task.kind == "archive" for task in active) and not archive_commit:
                 result.issues.append(Issue("docs/plans/history.md", "history can only change under archive task"))
-        result.issues.extend(_validate_history(history_path, staged=history_staged, root=root))
+        history_text = _index_text(root, "docs/plans/history.md") if history_staged else None
+        result.issues.extend(_validate_history(history_path, staged=history_staged, root=root, text=history_text))
 
-    if message.strip() and not message_id and not small:
-        result.issues.append(Issue("", "commit message must start with T####: or small:"))
+    if text and not message_id and not small and not docs_prefix:
+        result.issues.append(Issue("", "commit message must start with T####:, small: or docs:"))
+
+    if docs_prefix:
+        result.issues.extend(_validate_design_commit(root, staged, docs_topic, plan_text))
+        return result
 
     if small:
         if len(staged) > 3:
@@ -508,9 +609,10 @@ def check_all(root: Path) -> GuardResult:
     else:
         plan_issues, _ = _validate_plan(plan_path)
         result.issues.extend(plan_issues)
-    for design in sorted((root / "docs/designs").glob("*.md")):
-        if design.name != "README.md":
-            result.issues.extend(_validate_design(design, root, plan_text))
+    for design in sorted((root / "docs/designs").rglob("*.md")):
+        if design.name == "README.md":
+            continue
+        result.issues.extend(_validate_design(design, root, plan_text))
     history_path = root / "docs/plans/history.md"
     if history_path.is_file():
         result.issues.extend(_validate_history(history_path, staged=False, root=root))

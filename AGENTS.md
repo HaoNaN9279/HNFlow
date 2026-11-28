@@ -31,6 +31,7 @@ auto_done_refactor: false
 - 提交前跑 `hnflow-stack guard --staged`；提交/amend 用 `hnflow-stack commit`（先 guard 再 `--no-verify`，不触发沙箱 sh hook）。新项目先跑一次 `hnflow-stack hooks install`，之后裸 `git commit` 自动检查。
 - 没有活动任务、路径越界、`done` 契约被改、`plan.md` revision 未递增、`history.md` 非追加、提交信息对不上任务，都会被拒绝。不要手写 `--no-verify`；`hnflow-stack commit` 内部用它跳过已由 guard 替代的 sh hook。
 - `hnflow-stack archive T####` 写 history、删契约、升 plan；`hnflow-stack task new` 生成契约骨架；`hnflow-stack doctor` 查 hook 与全树。
+- 设计文档定稿可用 `docs: <topic>` 直接提交，不需要活动任务：只允许 `docs/designs/**`、`docs/decisions/**`、`docs/specs/**`、`docs/plans/plan.md`、`ARCHITECTURE.md`，至少一份设计文件；暂存 `plan.md` 时 revision 必须递增；代码、`tests/`、`.tasks/`、`AGENTS.md`、`history.md` 一律不能夹带。用 `hnflow-stack commit -m "docs: <topic> 设计定稿"`，不要给 Metis 通用 git 权限。
 
 ## 项目登记表
 
