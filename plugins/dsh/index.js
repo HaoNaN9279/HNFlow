@@ -16,7 +16,6 @@
  */
 
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import { createFlowCommand } from './lib/commands.js'
@@ -32,8 +31,7 @@ import { createFlowTool } from './lib/tools.js'
 import { residentRoot } from './lib/resident/config.js'
 import { createResidentCapabilityTool } from './lib/resident/capability-tool.js'
 import { createResidentDispatch } from './lib/resident/dispatch.js'
-import { createResidentEpochs } from './lib/resident/epochs.js'
-import { createResidentSegments } from './lib/resident/segments.js'
+import { createResidentSession } from './lib/resident/session.js'
 import { createResidentMemory } from './lib/resident/memory.js'
 import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
@@ -103,6 +101,7 @@ try {
       inventoryTextBytes: z.number().default(65536),
       defaultAgent: z.string().default(''),
       residentDir: z.string().default(''),
+      zeusWorkspaceDir: z.string().default(''),
       memoryDir: z.string().default(''),
       modelsFile: z.string().default(''),
       command: z.string().default(''),
@@ -232,16 +231,12 @@ export function applyResident(ctx, config) {
   const store = createResidentStore({ root: residentRoot(config), logger })
   const settings = createResidentSettings({
     root: residentRoot(config),
+    fallbackWorkspaceDir: config.zeusWorkspaceDir,
     fallbackMemoryDir: config.memoryDir,
     logger,
   })
   const memory = createResidentMemory({ root: settings.memoryDir(), logger })
   settings.attach(memory)
-  const epochs = createResidentEpochs({
-    root: residentRoot(config),
-    sessions: () => ctx.get?.('sessions'),
-    logger,
-  })
   /**
    * Import the harness message factory through the Loader when possible.
    * @returns {Promise<Function>} `createUserMessage`.
@@ -266,17 +261,14 @@ export function applyResident(ctx, config) {
     return presets.presetForSession(agent.session) === 'resident'
   }
   const wake = createResidentWake({ agents: () => ctx.get?.('agents'), isWakeTarget, loadUserMessage, logger })
-  const segments = createResidentSegments({
-    epochs,
-    store,
+  const session = createResidentSession({
     agents: () => ctx.get?.('agents'),
     agentPresets: () => ctx.get?.('agentPresets'),
     agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
     workspaceRegistry: () => ctx.get?.('workspaceRegistry'),
+    sessionPersistence: () => ctx.get?.('sessionPersistence'),
     sessionTitle: () => ctx.get?.('sessionTitle'),
-    loadUserMessage,
-    residentDir: residentRoot(config),
-    defaultCwd: () => homedir(),
+    settings,
     logger,
   })
   const dispatch = createResidentDispatch({
@@ -285,7 +277,7 @@ export function applyResident(ctx, config) {
     wake,
     logger,
   })
-  const service = createResidentService({ store, wake, dispatch, memory, settings, epochs, segments, logger })
+  const service = createResidentService({ store, wake, dispatch, memory, settings, session, logger })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')

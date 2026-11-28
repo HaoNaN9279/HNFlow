@@ -32,23 +32,29 @@ async function residentRoot(t) {
  * @returns {Promise<{settings: Record<string, any>, memory: Record<string, any>}>} wiring.
  */
 async function settingsFor(root) {
-  const settings = createResidentSettings({ root, env: {} })
+  const settings = createResidentSettings({
+    root,
+    fallbackWorkspaceDir: path.join(root, 'workspace'),
+    env: {},
+  })
   const memory = createResidentMemory({ root: settings.memoryDir() })
   settings.attach(memory)
   await memory.open()
   return { settings, memory }
 }
 
-test('the default view points at the resident memory tree', async (t) => {
+test('the default view points at the workspace memory tree', async (t) => {
   const root = await residentRoot(t)
   const { settings } = await settingsFor(root)
   const view = settings.current()
+  assert.equal(view.workspaceDir, '')
+  assert.equal(view.workspaceDirEffective, path.join(root, 'workspace'))
   assert.equal(view.memoryDir, '')
   assert.equal(view.allowInRepo, false)
-  assert.equal(view.memoryDirEffective, path.join(root, 'memory'))
+  assert.equal(view.memoryDirEffective, path.join(root, 'workspace', 'zeus', 'memory'))
   assert.equal(view.memoryDirSource, 'default')
   assert.equal(view.envOverride, false)
-  assert.equal(await stat(path.join(root, 'memory', 'user.md')).then(() => true), true)
+  assert.equal(await stat(path.join(root, 'workspace', 'zeus', 'memory', 'user.md')).then(() => true), true)
 })
 
 test('saving an absolute directory switches the live memory root', async (t) => {
@@ -65,7 +71,26 @@ test('saving an absolute directory switches the live memory root', async (t) => 
   assert.equal(stored.memoryDir, target)
   const reloaded = createResidentSettings({ root, env: {} })
   assert.equal(reloaded.memoryDir(), target)
-  assert.deepEqual(reloaded.readSync(), { memoryDir: target, allowInRepo: false })
+  assert.deepEqual(reloaded.readSync(), { workspaceDir: '', memoryDir: target, allowInRepo: false })
+})
+
+test('saving a workspace directory creates the Zeus tree and moves memory', async (t) => {
+  const root = await residentRoot(t)
+  const target = path.join(root, 'new-workspace')
+  const { settings, memory } = await settingsFor(root)
+  const view = await settings.save({ workspaceDir: target })
+  assert.equal(view.workspaceDir, target)
+  assert.equal(view.workspaceDirEffective, target)
+  assert.equal(view.zeusDir, path.join(target, 'zeus'))
+  assert.equal(view.memoryDirEffective, path.join(target, 'zeus', 'memory'))
+  assert.equal(memory.rootPath(), path.join(target, 'zeus', 'memory'))
+  for (const name of ['work', 'memory', 'tmp']) {
+    assert.equal(await stat(path.join(target, 'zeus', name)).then(() => true), true)
+  }
+  const stored = JSON.parse(await readFile(path.join(root, 'config.json'), 'utf8'))
+  assert.equal(stored.workspaceDir, target)
+  await assert.rejects(settings.save({ workspaceDir: 'relative' }), { code: 'workspace-dir-invalid' })
+  await assert.rejects(settings.save({ workspaceDir: 7 }), { code: 'settings-invalid' })
 })
 
 test('invalid and repository paths are rejected before any write', async (t) => {
@@ -87,7 +112,7 @@ test('invalid and repository paths are rejected before any write', async (t) => 
 test('the environment variable wins without losing the saved choice', async (t) => {
   const root = await residentRoot(t)
   const env = { DSH_RESIDENT_MEMORY_DIR: path.join(root, 'env-memory') }
-  const settings = createResidentSettings({ root, env })
+  const settings = createResidentSettings({ root, fallbackWorkspaceDir: path.join(root, 'workspace'), env })
   const memory = createResidentMemory({ root: settings.memoryDir() })
   settings.attach(memory)
   await memory.open()
@@ -111,7 +136,7 @@ test('the config route reads and writes the same document', async (t) => {
   const read = await route.fetch(new Request('http://host/api/resident/config'))
   const readBody = await read.json()
   assert.equal(readBody.ok, true)
-  assert.equal(readBody.config.memoryDirEffective, path.join(root, 'memory'))
+  assert.equal(readBody.config.memoryDirEffective, path.join(root, 'workspace', 'zeus', 'memory'))
 
   const write = await route.fetch(new Request('http://host/api/resident/config', {
     method: 'PUT',

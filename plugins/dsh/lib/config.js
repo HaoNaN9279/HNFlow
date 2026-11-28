@@ -86,7 +86,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   defaultAgent: '',
   /** Resident ledger root; empty means `$DSH_HOME/resident`. */
   residentDir: '',
-  /** Resident memory root; empty means `<residentDir>/memory`. */
+  /** Zeus workspace root for the resident session; empty means the DSHWorkspace default. */
+  zeusWorkspaceDir: '',
+  /** Resident memory root; empty means `<zeusWorkspaceDir>/zeus/memory`. */
   memoryDir: '',
 })
 

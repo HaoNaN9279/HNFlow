@@ -3696,17 +3696,10 @@ function createHnflowModule(require) {
     /** Sidebar Zeus entry id. */
     const ZEUS_ENTRY_ID = "dsh-hnflow/sidebar/zeus";
 
-    /** Resident history tab id. */
-    const RESIDENT_HISTORY_VIEW = "resident.history";
-
     /** Resident ledger routes. */
     const RESIDENT_TASKS_PATH = "/api/resident/tasks";
     const RESIDENT_REPLY_PATH = "/api/resident/reply";
     const RESIDENT_CONFIG_PATH = "/api/resident/config";
-    const RESIDENT_EPOCHS_PATH = "/api/resident/epochs";
-    const RESIDENT_EPOCH_PATH = "/api/resident/epoch";
-    const RESIDENT_ARCHIVE_PATH = "/api/resident/archive";
-    const RESIDENT_SEGMENT_PATH = "/api/resident/segment";
     const RESIDENT_SESSION_PATH = "/api/resident/session";
 
     /** Overlay notice id. */
@@ -3746,21 +3739,6 @@ function createHnflowModule(require) {
     }
 
     /**
-     * Fetch one resident JSON endpoint.
-     * @param {string} path - URL.
-     * @param {RequestInit} [init] - fetch options.
-     * @returns {Promise<Record<string, any>>} payload.
-     */
-    async function requestResident(path, init) {
-      const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...init });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.ok === false) {
-        throw new Error(payload.message ?? payload.code ?? `HTTP ${response.status}`);
-      }
-      return payload;
-    }
-
-    /**
      * Display rows for the resident settings page.
      * @param {Record<string, any>} config - settings payload.
      * @returns {{label: string, value: string}[]} rows.
@@ -3770,7 +3748,11 @@ function createHnflowModule(require) {
       const source = value.envOverride === true
         ? "环境变量 DSH_RESIDENT_MEMORY_DIR 优先"
         : (value.memoryDirSource === "settings" ? "设置页" : "默认");
+      const workspaceSource = value.workspaceDirSource === "settings"
+        ? "设置页"
+        : (value.workspaceDirSource === "config" ? "配置" : "默认");
       return [
+        { label: "Zeus 工作区", value: `${value.workspaceDirEffective ?? "unknown"}（${workspaceSource}）` },
         { label: "生效记忆目录", value: `${value.memoryDirEffective ?? "unknown"}（${source}）` },
         { label: "常驻目录（只读）", value: value.residentDir ?? "unknown" }
       ];
@@ -3782,6 +3764,7 @@ function createHnflowModule(require) {
      */
     function ResidentSettings() {
       const [config, setConfig] = react.useState(null);
+      const [workspaceDir, setWorkspaceDir] = react.useState("");
       const [memoryDir, setMemoryDir] = react.useState("");
       const [allowInRepo, setAllowInRepo] = react.useState(false);
       const [busy, setBusy] = react.useState(false);
@@ -3795,6 +3778,7 @@ function createHnflowModule(require) {
         try {
           const next = await readResidentConfig();
           setConfig(next);
+          setWorkspaceDir(typeof next.workspaceDir === "string" ? next.workspaceDir : "");
           setMemoryDir(typeof next.memoryDir === "string" ? next.memoryDir : "");
           setAllowInRepo(next.allowInRepo === true);
           setMessage("");
@@ -3812,8 +3796,9 @@ function createHnflowModule(require) {
       const save = async () => {
         setBusy(true);
         try {
-          const next = await writeResidentConfig({ memoryDir, allowInRepo });
+          const next = await writeResidentConfig({ workspaceDir, memoryDir, allowInRepo });
           setConfig(next);
+          setWorkspaceDir(typeof next.workspaceDir === "string" ? next.workspaceDir : "");
           setMemoryDir(typeof next.memoryDir === "string" ? next.memoryDir : "");
           setMessage(next.envOverride === true ? "已保存；环境变量仍覆盖生效目录" : "已保存");
         } catch (failure) {
@@ -3832,7 +3817,19 @@ function createHnflowModule(require) {
 
       return h("div", { className: "hnflow-resident-settings" }, [
         h("h3", { key: "title" }, "常驻 Agent"),
-        h("p", { key: "hint" }, "记忆目录留空则用默认位置。切换后新记忆写入新目录，旧文件不迁移。"),
+        h("p", { key: "hint" }, "Zeus 工作区决定会话根目录与默认记忆位置；改动后新开 Zeus 会话，旧会话与记忆不迁移。"),
+        h("label", { key: "workspace", style: { display: "block", marginTop: "8px" } }, [
+          h("span", { key: "label" }, "Zeus 工作区（绝对路径）"),
+          h("input", {
+            key: "input",
+            type: "text",
+            value: workspaceDir,
+            placeholder: config.workspaceDirEffective ?? "",
+            onChange: (event) => setWorkspaceDir(event.target.value),
+            style: { width: "100%", marginTop: "4px" }
+          })
+        ]),
+        h("p", { key: "hint-memory" }, "记忆目录留空则用工作区内 zeus/memory；切换后新记忆写入新目录，旧文件不迁移。"),
         h("label", { key: "path", style: { display: "block", marginTop: "8px" } }, [
           h("span", { key: "label" }, "记忆目录（绝对路径）"),
           h("input", {
@@ -3860,170 +3857,6 @@ function createHnflowModule(require) {
         h("div", { key: "actions", style: { marginTop: "8px" } }, [
           h("button", { key: "save", type: "button", disabled: busy, onClick: () => { void save(); } }, busy ? "保存中…" : "保存"),
           h("span", { key: "message", style: { marginLeft: "8px" } }, message)
-        ])
-      ]);
-    }
-
-    /**
-     * Archived-segment list and reader for the resident conversation.
-     * @param {Record<string, any>} props - `sessionId` of the displayed resident.
-     * @returns {unknown} React element.
-     */
-    function ResidentHistory(props) {
-      const sessionId = typeof props.sessionId === "string" ? props.sessionId : "";
-      const [epochs, setEpochs] = react.useState([]);
-      const [selected, setSelected] = react.useState(0);
-      const [epoch, setEpoch] = react.useState(null);
-      const [busy, setBusy] = react.useState(false);
-      const [message, setMessage] = react.useState("");
-
-      /**
-       * Refresh the segment list.
-       * @returns {Promise<void>} resolves once rendered.
-       */
-      const load = async () => {
-        try {
-          const payload = await requestResident(`${RESIDENT_EPOCHS_PATH}?limit=50`);
-          setEpochs(Array.isArray(payload.epochs) ? payload.epochs : []);
-          setMessage("");
-          return true;
-        } catch (failure) {
-          setMessage(String(failure?.message ?? failure));
-          return false;
-        }
-      };
-
-      react.useEffect(() => {
-        setSelected(0);
-        setEpoch(null);
-        setMessage("");
-        void load();
-      }, [sessionId]);
-
-      /**
-       * Read one page of a segment.
-       * @param {number} id - epoch id.
-       * @param {number} offset - item offset.
-       * @returns {Promise<void>} resolves once rendered.
-       */
-      const open = async (id, offset = 0) => {
-        if (busy) return;
-        setBusy(true);
-        try {
-          const payload = await requestResident(`${RESIDENT_EPOCH_PATH}?id=${id}&offset=${offset}&limit=20`);
-          setSelected(id);
-          setEpoch(payload.epoch ?? null);
-          setMessage("");
-        } catch (failure) {
-          setMessage(String(failure?.message ?? failure));
-        } finally {
-          setBusy(false);
-        }
-      };
-
-      /**
-       * Archive the displayed segment, then refresh.
-       * @returns {Promise<void>} resolves once archived.
-       */
-      const archive = async () => {
-        if (sessionId.length === 0 || busy) return;
-        setBusy(true);
-        try {
-          await requestResident(RESIDENT_ARCHIVE_PATH, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ sessionId })
-          });
-          const refreshed = await load();
-          if (refreshed) setMessage("已归档");
-        } catch (failure) {
-          setMessage(String(failure?.message ?? failure));
-        } finally {
-          setBusy(false);
-        }
-      };
-
-      const segment = async () => {
-        if (sessionId.length === 0 || busy) return;
-        setBusy(true);
-        try {
-          const payload = await requestResident(RESIDENT_SEGMENT_PATH, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ sessionId })
-          });
-          const next = typeof payload.sessionId === "string" ? payload.sessionId : "";
-          let opened = false;
-          try {
-            const workspace = typeof props.ctx?.get === "function"
-              ? (props.ctx.get("uiWorkspace") ?? props.ctx.uiWorkspace)
-              : props.ctx?.uiWorkspace;
-            if (typeof workspace?.openSession === "function" && next.length > 0) {
-              workspace.openSession(next);
-              opened = true;
-            }
-          } catch {
-            // the history page still reports the new session id below
-          }
-          if (opened) return;
-          const refreshed = await load();
-          if (refreshed) {
-            setMessage(payload.seeded === false ? `已归档，新段 ${next}；种子未注入` : `已归档，新段 ${next}`);
-          }
-        } catch (failure) {
-          setMessage(String(failure?.message ?? failure));
-        } finally {
-          setBusy(false);
-        }
-      };
-
-      const rows = epochs.map((item) => h("button", {
-        key: item.id,
-        type: "button",
-        onClick: () => { void open(item.id); },
-        style: {
-          display: "block",
-          width: "100%",
-          textAlign: "left",
-          marginTop: "4px",
-          padding: "6px",
-          border: item.id === selected ? "1px solid currentColor" : "1px solid transparent",
-          background: "transparent",
-          cursor: "pointer"
-        }
-      }, [
-        h("strong", { key: "time" }, item.createdAt),
-        h("span", { key: "count", style: { opacity: 0.7, marginLeft: "8px" } }, `${item.messages} 条`),
-        h("div", { key: "summary", style: { fontSize: "12px", opacity: 0.8 } }, item.summary)
-      ]));
-
-      const items = Array.isArray(epoch?.items) ? epoch.items : [];
-      const messages = items.map((item, index) => h("div", {
-        key: `${index}-${item.role}`,
-        style: { marginTop: "8px" }
-      }, [
-        h("strong", { key: "role" }, item.role === "user" ? "你" : "常驻"),
-        h("div", { key: "text", style: { whiteSpace: "pre-wrap", marginTop: "2px" } }, item.text)
-      ]));
-
-      return h("div", { className: "hnflow-resident-history", style: { padding: "12px" } }, [
-        h("div", { key: "head", style: { display: "flex", gap: "8px", alignItems: "center" } }, [
-          h("h3", { key: "title", style: { margin: 0 } }, "历史"),
-          h("button", { key: "archive", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void archive(); } }, busy ? "归档中…" : "归档当前段"),
-          h("button", { key: "segment", type: "button", disabled: busy || sessionId.length === 0, onClick: () => { void segment(); } }, "归档并开新段")
-        ]),
-        h("p", { key: "hint", style: { fontSize: "12px", opacity: 0.7 } }, "归档是当前段的快照；开新段会新建 resident 会话并切过去。"),
-        message.length > 0 ? h("p", { key: "message" }, message) : null,
-        rows.length === 0 ? h("p", { key: "empty" }, "还没有归档段。") : h("div", { key: "rows" }, rows),
-        epoch === null ? null : h("div", { key: "reader", style: { marginTop: "12px", borderTop: "1px solid rgba(127,127,127,0.3)", paddingTop: "8px" } }, [
-          h("div", { key: "meta", style: { fontSize: "12px", opacity: 0.7 } }, `${epoch.createdAt} · ${epoch.messages} 条`),
-          ...messages,
-          epoch.nextOffset === null ? null : h("button", {
-            key: "more",
-            type: "button",
-            style: { marginTop: "8px" },
-            onClick: () => { void open(epoch.id, epoch.nextOffset); }
-          }, "下一批")
         ])
       ]);
     }
@@ -4316,27 +4149,9 @@ function createHnflowModule(require) {
     }
 
     /**
-     * Read the persisted cwd of a catalog row.
-     *
-     * The host keeps sessions across restarts, but their agent may not be
-     * live. The row still carries the cwd needed to reuse the same session
-     * instead of creating a new one.
-     * @param {Record<string, any>} ctx - client context.
-     * @param {string} sessionId - catalog row id.
-     * @returns {string | undefined} cwd when the row carries one.
-     */
-    function residentSessionCwd(ctx, sessionId) {
-      try {
-        const row = residentSessionScope(ctx).sessions?.list?.getSnapshot?.()?.byId?.[sessionId];
-        return typeof row?.cwd === "string" && row.cwd.length > 0 ? row.cwd : undefined;
-      } catch {
-        return undefined;
-      }
-    }
-
-    /**
      * Enter the latest resident session, or create and open one when none exists.
-     * The host detaches and titles the session; the client only navigates.
+     * The host attaches and titles the session under the Zeus workspace; the
+     * client only navigates.
      * @param {Record<string, any>} ctx - client context.
      * @returns {Promise<{sessionId: string, created: boolean} | undefined>} opened session.
      */
@@ -4348,10 +4163,7 @@ function createHnflowModule(require) {
         state = zeusEntryState(ctx);
         if (state.disabled) return undefined;
       }
-      const request = state.latestId === null
-        ? {}
-        : { sessionId: state.latestId, cwd: residentSessionCwd(ctx, state.latestId) };
-      const result = await postJson(RESIDENT_SESSION_PATH, request);
+      const result = await postJson(RESIDENT_SESSION_PATH, state.latestId === null ? {} : { sessionId: state.latestId });
       await refreshResidentSessions(ctx);
       await openResidentSession(ctx, result.sessionId);
       return { sessionId: result.sessionId, created: result.created === true };
@@ -4847,7 +4659,6 @@ function createHnflowModule(require) {
       registerSlot(ctx, "main", (slots) => slots.register({ name: "main", key: PANEL_ID, inject: () => ({ ctx }) }, HnflowPage));
 
       let disposeView = null;
-      let disposeHistory = null;
       try {
         ctx.inject(["sessions", "uiSession"], (scope) => {
           /** Session whose mode decides whether the tab exists. */
@@ -4865,16 +4676,6 @@ function createHnflowModule(require) {
             } else if (!wanted && disposeView !== null) {
               disposeView();
               disposeView = null;
-            }
-            const history = watched !== null && sessionPreset(scope, watched) === "resident";
-            if (history && disposeHistory === null) {
-              const dispose = ctx.slots.inject("conversation.view", () =>
-                ctx.slots.register({ name: "conversation.view", id: RESIDENT_HISTORY_VIEW, order: 30, label: () => "历史", inject: (sessionId) => ({ ctx, sessionId }) }, ResidentHistory),
-              );
-              disposeHistory = typeof dispose === "function" ? dispose : () => {};
-            } else if (!history && disposeHistory !== null) {
-              disposeHistory();
-              disposeHistory = null;
             }
           };
           /** Follow the displayed session and the projection that names its mode. */
@@ -4915,10 +4716,6 @@ function createHnflowModule(require) {
               if (disposeView !== null) {
                 disposeView();
                 disposeView = null;
-              }
-              if (disposeHistory !== null) {
-                disposeHistory();
-                disposeHistory = null;
               }
             }, "hnflow: session view");
           }

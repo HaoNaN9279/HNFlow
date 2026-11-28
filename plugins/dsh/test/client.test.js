@@ -268,23 +268,26 @@ test("the bundle exposes pure layout helpers", () => {
   assert.equal(exports.internals.residentWorkerId({ worker: { sessionId: "s-3" } }), "s-3");
   assert.deepEqual(
     exports.internals.residentSettingsSummary({
+      workspaceDirEffective: "D:\\DSH",
+      workspaceDirSource: "settings",
       memoryDirEffective: "C:\\memory",
       residentDir: "C:\\resident",
       memoryDirSource: "settings",
       envOverride: false,
     }),
     [
+      { label: "Zeus 工作区", value: "D:\\DSH（设置页）" },
       { label: "生效记忆目录", value: "C:\\memory（设置页）" },
       { label: "常驻目录（只读）", value: "C:\\resident" },
     ],
   );
   assert.match(
-    exports.internals.residentSettingsSummary({ memoryDirEffective: "D:\\env", envOverride: true })[0].value,
+    exports.internals.residentSettingsSummary({ memoryDirEffective: "D:\\env", envOverride: true })[1].value,
     /环境变量/u,
   );
 });
 
-test("Zeus asks the host to detach and title the latest resident session", async () => {
+test("Zeus posts the latest resident session and opens the returned one", async () => {
   let posted = null;
   const { exports } = applyBundle({
     fetch: async (url, options) => {
@@ -321,7 +324,7 @@ test("Zeus asks the host to detach and title the latest resident session", async
   const result = await exports.internals.openZeus(ctx);
   assert.deepEqual(result, { sessionId: "resident-new", created: false });
   assert.equal(posted.url, "/api/resident/session");
-  assert.deepEqual(JSON.parse(posted.options.body), { sessionId: "resident-new", cwd: "/tmp/new" });
+  assert.deepEqual(JSON.parse(posted.options.body), { sessionId: "resident-new" });
   assert.equal(opened, "resident-new");
 });
 
@@ -359,7 +362,7 @@ test("Zeus opens a reused session without touching workspace membership", async 
   const result = await exports.internals.openZeus(ctx);
   assert.deepEqual(result, { sessionId: "resident-old", created: false });
   assert.equal(posted.url, "/api/resident/session");
-  assert.deepEqual(JSON.parse(posted.options.body), { sessionId: "resident-old", cwd: "/tmp/old" });
+  assert.deepEqual(JSON.parse(posted.options.body), { sessionId: "resident-old" });
   assert.equal(opened, "resident-old");
   assert.equal(workspaceRead, 0);
 });
@@ -715,12 +718,7 @@ test("a session outside the HNFlow mode never registers the tab", () => {
   assert.ok(!entryNames(unknown.entries).includes("conversation.view:hnflow"), "an unknown preset shows no tab");
 });
 
-test("the history tab exists only while the displayed session is resident", () => {
-  const bundle = applyBundle({ mode: "resident" });
-  const hasTab = () => entryNames(bundle.entries).includes("conversation.view:resident.history");
-  assert.ok(hasTab(), "a resident session must carry the history tab");
-  bundle.setMode("hnflow");
-  assert.ok(!hasTab(), "switching away must remove the history tab");
-  bundle.setMode("resident");
-  assert.ok(hasTab(), "switching back must restore the history tab");
+test("an unknown preset never registers the session tab", () => {
+  const { entries } = applyBundle();
+  assert.ok(!entryNames(entries).includes("conversation.view:hnflow"), "an unknown preset shows no tab");
 });

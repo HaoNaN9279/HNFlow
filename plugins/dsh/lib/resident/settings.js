@@ -11,12 +11,16 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 /** Fields the settings page owns. */
-export const RESIDENT_SETTING_FIELDS = Object.freeze(['memoryDir', 'allowInRepo'])
+export const RESIDENT_SETTING_FIELDS = Object.freeze(['workspaceDir', 'memoryDir', 'allowInRepo'])
+
+/** Default Zeus workspace root when neither settings nor config names one. */
+export const DEFAULT_ZEUS_WORKSPACE = 'd:/workspace/DSHworkspace/'
 
 /**
  * Create the resident settings store.
  * @param {{
  *   root: string,
+ *   fallbackWorkspaceDir?: string,
  *   fallbackMemoryDir?: string,
  *   env?: Record<string, string | undefined>,
  *   logger?: Record<string, any>,
@@ -26,6 +30,9 @@ export const RESIDENT_SETTING_FIELDS = Object.freeze(['memoryDir', 'allowInRepo'
 export function createResidentSettings(options) {
   const root = path.resolve(options.root)
   const env = options.env ?? process.env
+  const fallbackWorkspace = typeof options.fallbackWorkspaceDir === 'string' && options.fallbackWorkspaceDir.trim().length > 0
+    ? options.fallbackWorkspaceDir.trim()
+    : DEFAULT_ZEUS_WORKSPACE
   const fallback = typeof options.fallbackMemoryDir === 'string' ? options.fallbackMemoryDir.trim() : ''
   const logger = options.logger ?? {}
   const file = path.join(root, 'config.json')
@@ -45,8 +52,18 @@ export function createResidentSettings(options) {
       if (/** @type {any} */ (error)?.code !== 'ENOENT') {
         logger.warn?.('resident: cannot read settings; using defaults: %o', error)
       }
-      return { memoryDir: '', allowInRepo: false }
+      return { workspaceDir: '', memoryDir: '', allowInRepo: false }
     }
+  }
+
+  /**
+   * The active Zeus workspace root, in precedence order.
+   * @returns {{dir: string, source: 'settings' | 'config' | 'default'}} choice.
+   */
+  const chooseWorkspace = () => {
+    const stored = readSync().workspaceDir
+    if (stored.length > 0) return { dir: path.resolve(stored), source: 'settings' }
+    return { dir: path.resolve(fallbackWorkspace), source: fallbackWorkspace === DEFAULT_ZEUS_WORKSPACE ? 'default' : 'config' }
   }
 
   /**
@@ -61,7 +78,7 @@ export function createResidentSettings(options) {
     const stored = readSync().memoryDir
     if (stored.length > 0) return { dir: path.resolve(stored), source: 'settings', envOverride: false }
     if (fallback.length > 0) return { dir: path.resolve(fallback), source: 'config', envOverride: false }
-    return { dir: path.join(root, 'memory'), source: 'default', envOverride: false }
+    return { dir: path.join(chooseWorkspace().dir, 'zeus', 'memory'), source: 'default', envOverride: false }
   }
 
   /**
@@ -71,7 +88,12 @@ export function createResidentSettings(options) {
   const current = () => {
     const stored = readSync()
     const active = choose()
+    const workspace = chooseWorkspace()
     return {
+      workspaceDir: stored.workspaceDir,
+      workspaceDirEffective: workspace.dir,
+      workspaceDirSource: workspace.source,
+      zeusDir: path.join(workspace.dir, 'zeus'),
       memoryDir: stored.memoryDir,
       allowInRepo: stored.allowInRepo,
       residentDir: root,
@@ -97,6 +119,15 @@ export function createResidentSettings(options) {
     }
     const stored = readSync()
     const next = { ...stored }
+    if (Object.hasOwn(patch, 'workspaceDir')) {
+      if (typeof patch.workspaceDir !== 'string') throw coded('settings-invalid', 'workspaceDir must be a string')
+      const value = patch.workspaceDir.trim()
+      if (value.includes('\0')) throw coded('workspace-dir-invalid', 'workspaceDir contains a NUL byte')
+      if (value.length > 0 && !path.isAbsolute(value)) {
+        throw coded('workspace-dir-invalid', 'workspaceDir must be an absolute path')
+      }
+      next.workspaceDir = value
+    }
     if (Object.hasOwn(patch, 'memoryDir')) {
       if (typeof patch.memoryDir !== 'string') throw coded('settings-invalid', 'memoryDir must be a string')
       const value = patch.memoryDir.trim()
@@ -110,8 +141,28 @@ export function createResidentSettings(options) {
       if (typeof patch.allowInRepo !== 'boolean') throw coded('settings-invalid', 'allowInRepo must be a boolean')
       next.allowInRepo = patch.allowInRepo
     }
-    const active = next.memoryDir.length > 0 ? path.resolve(next.memoryDir) : path.join(root, 'memory')
-    if (next.memoryDir.length > 0) {
+    const workspaceDir = next.workspaceDir.length > 0
+      ? path.resolve(next.workspaceDir)
+      : path.resolve(fallbackWorkspace)
+    try {
+      await mkdir(workspaceDir, { recursive: true })
+      await access(workspaceDir, constants.W_OK)
+    } catch (error) {
+      throw coded('workspace-dir-not-writable', `workspaceDir is not writable: ${workspaceDir}`, error)
+    }
+    const zeusDir = path.join(workspaceDir, 'zeus')
+    for (const name of ['work', 'tmp', 'memory']) {
+      await mkdir(path.join(zeusDir, name), { recursive: true })
+    }
+    const fromEnv = typeof env?.DSH_RESIDENT_MEMORY_DIR === 'string' ? env.DSH_RESIDENT_MEMORY_DIR.trim() : ''
+    const active = fromEnv.length > 0
+      ? path.resolve(fromEnv)
+      : next.memoryDir.length > 0
+        ? path.resolve(next.memoryDir)
+        : fallback.length > 0
+          ? path.resolve(fallback)
+          : path.join(zeusDir, 'memory')
+    if (next.memoryDir.length > 0 && fromEnv.length === 0) {
       const repo = findRepository(active)
       if (repo !== null && !next.allowInRepo) {
         throw coded('repo-opt-in-required', `memoryDir is inside the repository ${repo}; set allowInRepo to true`)
@@ -123,7 +174,7 @@ export function createResidentSettings(options) {
     await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, 'utf8')
     await rename(temporary, file)
     if (memory !== null && typeof memory.setRoot === 'function') {
-      await memory.setRoot(choose().dir)
+      await memory.setRoot(active)
     }
     return current()
   }
@@ -151,11 +202,12 @@ export function createResidentSettings(options) {
 /**
  * Normalize an on-disk document, ignoring wrong types instead of failing open.
  * @param {unknown} value - parsed JSON.
- * @returns {{memoryDir: string, allowInRepo: boolean}} normalized.
+ * @returns {{workspaceDir: string, memoryDir: string, allowInRepo: boolean}} normalized.
  */
 function normalize(value) {
   const record = value !== null && typeof value === 'object' ? /** @type {Record<string, any>} */ (value) : {}
   return {
+    workspaceDir: typeof record.workspaceDir === 'string' ? record.workspaceDir.trim() : '',
     memoryDir: typeof record.memoryDir === 'string' ? record.memoryDir.trim() : '',
     allowInRepo: record.allowInRepo === true,
   }

@@ -43,19 +43,15 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 ## 常驻 Agent（可选）
 
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
-`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口九条（P0 四条、历史三条、换段一条、自举一条）：
+`$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口五条（任务三条、设置一条、会话一条）：
 
-左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则直接创建一个常驻会话并打开，不弹工作区选择。会话的 `cwd` 依次取请求里的现有绝对目录、被替换会话的 `cwd`、`residentDir`、默认工作目录或 home；会话不归属任何 workspace，不出现在左侧工作区树，标题固定为 `Zeus`。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用；零工作区仍可用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，历史会话不迁移。
+左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则创建一个常驻会话并打开。常驻会话归属 `DSHWorkspace`，`cwd` 固定为该工作区根，默认 `d:/workspace/DSHworkspace/`（不存在时创建），因此会出现在左侧工作区树中；创建或复用时附加到工作区并置顶，标题固定为 `Zeus`。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，旧会话不迁移。
 
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`
 - `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"...","sessionId":"<常驻会话 id>"}`；`sessionId` 可省略
-- `GET/PUT /api/resident/config`，设置 body `{"memoryDir":"<绝对路径>","allowInRepo":true}`
-- `GET /api/resident/epochs?limit=50`
-- `GET /api/resident/epoch?id=1&offset=0&limit=20`
-- `POST /api/resident/archive`，body `{"sessionId":"<常驻会话 id>"}`
-- `POST /api/resident/segment`，body `{"sessionId":"<常驻会话 id>"}`；归档并新建 resident 会话，返回 `sessionId` 与 `seeded`
-- `POST /api/resident/session`，JSON body 字段可选 `{"sessionId":"...","cwd":"..."}`；复用 resident 会话或创建一个，并把它从所有 workspace 解绑、标题固定为 `Zeus`，返回 `sessionId`、`created`、`cwd`，不归档、不写种子；客户端刷新会话目录后再打开。带 `sessionId` 时 `cwd` 只作提示，失效会被忽略并新建；不带 `sessionId` 时非法 `cwd` 返回 400
+- `GET/PUT /api/resident/config`，设置 body `{"workspaceDir":"<绝对路径>","memoryDir":"<绝对路径>","allowInRepo":true}`
+- `POST /api/resident/session`，JSON body 可选 `{"sessionId":"..."}`；复用该 resident 会话或创建一个，返回 `sessionId`、`created`、`cwd`；客户端刷新会话目录后再打开
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
@@ -63,13 +59,11 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 `resident_task dispatch` 把 queued/blocked 任务派给一个工作会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。派发用 `delivery: 'caller'`：成功完成只写账本，不打断常驻会话；失败、超时与非完成停止原因标记卡片未读并唤醒常驻会话。`cancel` 停掉 worker 并释放并发位；审批仍由人在 worker 会话里回答。
 
-记忆默认在 `$DSH_HOME/resident/memory/`，`DSH_RESIDENT_MEMORY_DIR` 或配置 `memoryDir` 可覆盖。首次打开建 `user.md`、`machine.md`、`projects/`、`episodes/`、`procedures/` 与生成的 `index.md`；`memory_search` 先查索引、未命中再 grep，最多返回 8 条指针；`memory_read` 只读命中段，正文单次 ≤2 KB。索引在文件新增/删除后自动重建，写入走 preset 自带的 fs 工具；根目录 `index.md` 不接受读取。段首只注入 `user.md` 摘要（≤1.5 KB），不整库进上下文。
+记忆默认在 `<workspaceDir>/zeus/memory/`，`DSH_RESIDENT_MEMORY_DIR` 或配置 `memoryDir` 可覆盖。首次打开建 `user.md`、`machine.md`、`projects/`、`episodes/`、`procedures/` 与生成的 `index.md`；`memory_search` 先查索引、未命中再 grep，最多返回 8 条指针；`memory_read` 只读命中段，正文单次 ≤2 KB。索引在文件新增/删除后自动重建，写入走 preset 自带的 fs 工具；根目录 `index.md` 不接受读取。段首只注入 `user.md` 摘要（≤1.5 KB），不整库进上下文。
 
 `resident_capability` 只读查询目标项目的能力计划：`overview` 返回激活组、Agent、流程、模型层与告警，`project` 可指定绝对路径，缺省用当前会话 cwd。它只渲染摘要，不注入规则正文、不激活组、不改文件；项目缺 `.hnflow/stack.json` 直接报 `project-not-initialized`，不触发初始化。`ctx.capability` 缺失或解析失败返回可读错误。
 
-设置页的“常驻 Agent”段修改 `memoryDir` 与 `allowInRepo`，存在 `$DSH_HOME/resident/config.json`。`memoryDir` 必须绝对路径；目录先创建并检查可写；落在含 `.git` 的仓库内时必须勾选 `allowInRepo`。保存后记忆立即切到新目录，旧文件不迁移；`DSH_RESIDENT_MEMORY_DIR` 仍优先，此时设置页显示“环境变量覆盖”，保存只改文件不改变生效目录。
-
-常驻会话有“历史”tab：`归档当前段` 把当前会话里已有的 user/assistant 文本写成 `$DSH_HOME/resident/epochs/<seq>.md`，不读工具调用全文，也不切换会话；`归档并开新段` 额外新建 resident 会话，把上一段摘要与未结任务注入新会话，并调用 `uiWorkspace.openSession` 切过去；新会话首屏为空，种子要等用户发第一条消息才被消费。列表按段倒序，读取按 20 条分页。归档是快照，不迁移记忆；自动阈值归档尚未接线。
+设置页的“常驻 Agent”段修改 `workspaceDir`、`memoryDir` 与 `allowInRepo`，存在 `$DSH_HOME/resident/config.json`。`workspaceDir` 与 `memoryDir` 必须是绝对路径；目录先创建并检查可写；`memoryDir` 落在含 `.git` 的仓库内时必须勾选 `allowInRepo`。保存后记忆立即切到新目录，旧文件不迁移；`workspaceDir` 变更只影响之后新开的会话。`DSH_RESIDENT_MEMORY_DIR` 仍优先，此时设置页显示“环境变量覆盖”，保存只改文件不改变生效目录。
 
 ## 项目登记表
 
