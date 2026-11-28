@@ -3,7 +3,7 @@ topic: zeus-operations
 title: Zeus 工作知识与编排机制
 status: decided
 updated: 2026-11-28
-related: [ADR-0012, ADR-0017, ADR-0022, ADR-0023, ADR-0028, ADR-0030, ADR-0031]
+related: [ADR-0012, ADR-0017, ADR-0022, ADR-0023, ADR-0028, ADR-0030, ADR-0031, ADR-0032]
 ---
 
 # Zeus 工作知识与编排机制
@@ -19,6 +19,7 @@ related: [ADR-0012, ADR-0017, ADR-0022, ADR-0023, ADR-0028, ADR-0030, ADR-0031]
 - 任意自定义 Agent 都能接入：按声明的前台/后台契约参与，不要求 Zeus 认识其内部流程。
 - 让 Zeus 知道 HNFlow 是什么、当前项目有哪些能力、任务该怎么拆、该派给谁。
 - 让 Zeus 拿到足够的会话信息，判断“这个会话在做什么”，并能在用户与会话之间做状态交接。
+- 用户在任意会话中打开右栏，都能看到后台任务的完整摘要与最近对话，并一键跳到对应会话。
 - 把“不读项目代码、不越权审批、不擅自激活组、计划先确认”从提示词口号变成工具面与代码校验。
 - HNFlow、core 工作流程、项目 `.hnflow` 都在变；Zeus 的知识源必须跟着仓库走，不复制成第二份真相。
 - Zeus 对跨工作区任务不依赖当前对话上下文：计划、任务、会话、产物都有落盘位置。
@@ -184,6 +185,7 @@ escalation: "..."
 - 一个 Thread 视图：消息流、当前 Agent 标识、模式、task/design 链接、待决策。
 - 前台消息由客户端投给 active session；回复直接合并到 Thread。Zeus 不作为中继。
 - Zeus 只看到：Thread 元数据、task/设计/plan、会话事件（完成/失败/blocked/待审批）、必要摘要；不读每轮全文，不读项目源码。
+- 任务关联会话允许侧栏显示最近一条用户/助手摘要（截断 500 字）；摘要只进任务账本与侧栏，不进入 Thread 或 Zeus 模型上下文。
 - 用户问“为什么这样设计”时，Zeus 切到对应 Agent 或给设计文档指针；不猜测内容。
 - 高级视图可以打开底层会话，但默认不要求用户管理会话。
 
@@ -324,6 +326,58 @@ startActivation({
 - 可观测：账本事件、派发记录、计划与确认、报告。
 - 记忆：偏好、项目事实、派发流程；写入失败不说“记住了”。
 
+### 4.16 侧栏任务同步
+
+M30b 的统一 Thread 仍等 DSH 客户端 API；在此之前，先做“看得到、跳得过去”的一层：
+
+- 用户在任意会话（含项目 worker）打开右栏「Zeus」tab，能看到后台任务的状态、进度与最近对话。
+- 点击卡片可直接跳到对应 worker 会话；不要求用户回 Zeus 会话再操作。
+- 不解决统一输入：项目会话里只能看，回复仍在 resident 会话进行。
+
+**同步范围**
+
+- 只同步任务账本中 `worker.sessionId` / `residentSessionId` 对应的会话。
+- 用户在项目里手动开的专家会话不自动入账；需要时通过任务关联或后续“观察会话”扩展。
+- 任务完成后保留最后摘要，不再持续写。
+
+**数据**
+
+任务记录新增两个只读展示字段，不新增任务状态：
+
+```text
+chat:     { lastUser, lastAssistant, lastEventType, updatedAt }
+progress: { phase, running, turn, lastEventAt }
+```
+
+- `lastUser` / `lastAssistant`：最近一条文本，截断 500 字；多模态只记类型，不转存。
+- `phase`：`running | idle | waiting-approval | error`；`turn` 为当前轮次，未知留空。
+- `worker.title` / `worker.running` 用于卡片标题与运行态；标题可从会话事件或会话目录补。
+
+**Host 观察器**
+
+- 订阅 `ctx.on('session/event', ...)`；只处理账本中已知的 worker / resident 会话，其他会话直接返回。
+- `user/message` 更新 `chat.lastUser`；`assistant/message` 更新 `chat.lastAssistant`；`turn/start`、`turn/end` 更新 `progress.phase/running/turn`；审批/错误事件更新 `waiting-approval/error`。
+- 文本提取只取 text block；未知事件忽略，不猜测。
+- 任务派发记录 worker 后，用 `session.ownEvents()` 回填最近事件；重启后从账本恢复，worker 再次活跃时继续。
+- 每会话 250–500ms 去抖后写账本；不按 token 逐条写，不写完整 transcript。
+- 观察器失败只记日志，不影响任务派发与 worker 运行。
+
+**接口与 UI**
+
+- `/api/resident/tasks` 原样返回新增字段；不加 SSE、不加新端点；侧栏继续 4 秒轮询。
+- `sidebar.right.pane.tab` 的「任务」tab 改为「Zeus」，并在所有会话显示；`ResidentPage` 去掉 `preset !== 'resident'` 的早退。
+- 卡片显示：任务标题/状态/brief/report/待批、worker 标题/运行态、`phase`、最近一条用户与助手摘要、最后活动时间。
+- 按钮：「打开 worker」「打开 Zeus」。打开用现有 `uiWorkspace.openSession(sessionId)`。
+- 项目会话中卡片只读；隐藏回复框，避免把回复唤醒到 worker 会话。回复只在 resident 会话出现。
+
+**边界**
+
+- 轮询有最多 4 秒延迟；要实时推送需另加 SSE/长连接，不在本设计。
+- 只保存摘要，不复制完整对话；完整内容在对应会话。
+- 只覆盖任务关联会话；不监听全仓库、不 retain 所有会话，避免额外连接与噪声。
+- 不改变任务状态机，不替代人验、门禁与审批。
+- 不依赖 M30b；M30b 仍等 DSH 多会话 API。
+
 ## 5. 已定边界与实现依赖
 
 设计层无待拍板项。已定：
@@ -334,6 +388,8 @@ startActivation({
 - 计划确认：任务卡片或 Thread 对话均可，但必须写 `approvedAt`。
 - 审批/门禁由人做；Zeus 只记录和呈现。
 - 自定义 Agent 未声明 `foreground` 时只能后台运行。
+- 侧栏只同步任务关联会话；只存最近摘要，不复制完整 transcript；项目会话只读，回复只在 resident。
+- M31 不依赖 M30b；只依赖 Host `session/event`、`ownEvents`、现有任务 API 与 `uiWorkspace.openSession`。
 
 实现依赖，未满足时降级：
 
@@ -343,16 +399,23 @@ startActivation({
 
 ## 6. 下一步与恢复入口
 
-拆两个实现任务，避免把宿主依赖和插件状态机绑死：
+拆实现任务，避免把宿主依赖和插件状态机绑死：
 
+- **M31（HNFlow 插件，可先做）**：侧栏任务同步。Host 观察 `session/event`，把任务关联会话的最近摘要与 progress 写入账本；`/api/resident/tasks` 原样返回；右栏「Zeus」tab 在所有会话显示；卡片跳转 worker。只依赖现有 API，不依赖 M30b。
 - **M30a（HNFlow 插件）**：Thread 账本、Agent 交互契约、路由状态机、handoff、task/design 指针、`brief` 展示；不依赖 DSH 新 API，可先用 deep link 验证。
 - **M30b（客户端 hub）**：多会话统一 Thread、输入路由、流式合并、Agent 标识、审批动作；依赖 DSH 客户端 API，未就绪则阻塞，不伪造。
 
-状态（2026-11-28）：M30a 已由 T0047 实现并验收；M30b 暂缓，等 DSH 客户端多会话 API 就绪后另开任务，当前保持 deep link 降级，不伪造单 Thread。
+状态（2026-11-28）：M30a 已由 T0047 实现并验收；M31 设计定稿，待建契约；M30b 暂缓，等 DSH 客户端多会话 API 就绪后另开任务，当前保持 deep link 降级，不伪造单 Thread。
 
-建议 M30a 为 L 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`；scope 覆盖 `plugins/dsh/lib/work-thread/**`、`plugins/dsh/client.js`、`plugins/dsh/index.js`、`plugins/dsh/test/**`、`capability-groups/core/agents/**`、`plugins/dsh/README.md`。
+建议 M31 为 M 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`；scope 覆盖 `plugins/dsh/lib/resident/**`、`plugins/dsh/client.js`、`plugins/dsh/test/**`、`plugins/dsh/README.md`。
 
-验收：
+M31 验收：
+
+- 项目 worker 会话里用户与专家的最近一轮对话、运行/待批状态，能在右栏 Zeus tab 看到。
+- 任意会话点击任务卡片能打开对应 worker；resident 会话仍可回复。
+- 不监听非任务会话、不写完整 transcript、不新增 SSE；轮询延迟 ≤4 秒。
+
+M30a 验收：
 
 - 同一 Thread 内完成“设计 → 实现 → 复核”至少一次；前台每轮只有一次 Agent 调用，无 Zeus 中继。
 - 切换只发生一次 handoff；handoff 后新 Agent 能读到目标、决策、产物与下一步。
@@ -360,4 +423,4 @@ startActivation({
 - 未声明 `foreground` 的自定义 Agent 只能后台派发。
 - 无多会话 hub 时，明确显示降级为 deep link，不声称已实现单 Thread。
 
-恢复入口：本文 §4.2 的 Thread 字段与模式、§4.3 的触发条件、§4.5 的 handoff。
+恢复入口：本文 §4.2 的 Thread 字段与模式、§4.3 的触发条件、§4.5 的 handoff、§4.16 的侧栏同步。

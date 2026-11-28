@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：86
+- revision：87
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面已落地（ADR-0011 至 ADR-0031）；T0019–T0047 已验收；M30a 完成，M30b 暂缓。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面已落地（ADR-0011 至 ADR-0031）；T0019–T0047 已验收；M30a 完成，M30b 暂缓，M31 待建。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-operations.md`（M30a 已实现；M30b 客户端 hub 等 DSH 多会话 API）；`docs/designs/zeus-workspace-session.md` 已由 T0046 实现；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
-- 下一步：无进行中里程碑；等用户指定下一项。M30b 等宿主 API 就绪后另开任务。
+- 进行中的设计：`docs/designs/zeus-operations.md`（M30a 已实现；M30b 客户端 hub 等 DSH 多会话 API；M31 侧栏任务同步已定稿）；`docs/designs/zeus-workspace-session.md` 已由 T0046 实现；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
+- 下一步：M31 侧栏任务同步；M30b 等宿主 API 就绪后另开任务。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -59,10 +59,11 @@
 
 下一步：
 
-- 无进行中里程碑；等用户指定下一项。
+- M31 侧栏任务同步。
 
 未启动/阻塞：
 
+- M31 Zeus 侧栏任务同步（设计定稿，待建契约；Host `session/event` + 账本 + 右栏全局显示）。
 - M30b Zeus Work Thread 客户端 hub（阻塞：宿主无多会话统一线程 / 输入路由 / 流式合并 API）。
 
 ## 3. 测量基线
@@ -160,3 +161,4 @@
 | 84 | 2026-11-28 | M30a 完成：T0047 已验收；M30b 客户端 hub 依赖 DSH 多会话 API，列为待拍板 |
 | 85 | 2026-11-28 | 决定 M30b 暂缓，先转 M7；M30b 等 DSH 多会话 API 就绪后另开任务（D0038） |
 | 86 | 2026-11-28 | M7 关闭：T0009 已覆盖七层 P0–P2，框架仓库无新提交；`zeus-workspace-session.md` 转 implemented |
+| 87 | 2026-11-28 | M31 Zeus 侧栏任务同步设计定稿（ADR-0032）：Host 观察任务关联会话的 `session/event`，摘要与 progress 入账本；右栏全局显示、卡片跳 worker；不依赖 M30b |
