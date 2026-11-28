@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：48
+- revision：49
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -113,3 +113,4 @@
 | 46 | 2026-11-28 | T0034 验收归档：mermaid 技能与常驻规则 |
 | 47 | 2026-11-28 | M18 收尾：chat-mermaid spec、客户端 fence 入口、基线 6456B/556 字/9 技能；mermaid 设计转 implemented |
 | 48 | 2026-11-28 | T0035 验收归档：mermaid 收尾文档与基线 |
+| 49 | 2026-11-28 | T0036 验收归档：Zeus 常驻 Agent 侧栏入口与身份 |

@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0036 | Zeus 常驻 Agent 侧栏入口与身份 | 侧栏 New Session 行出现 Zeus；点击打开最近 resident 会话，无则新建；SOUL.md 在 prompt 首位；preset 显示 Zeus 而 id 仍为 resident；测试与 README 更新 | 5a2455d | HaoNaN 2026-11-28 |
 | T0035 | mermaid 收尾文档与基线 | 新增 chat-mermaid spec；ARCHITECTURE 补客户端 fence 入口；plan 基线更新为 6456B/556 字/9 技能；设计草案转 implemented 并只留结论与链接 | 6e026a2 | HaoNaN 2026-11-28 |
 | T0034 | mermaid 技能与常驻规则 | 新增 mermaid-diagrams 技能与 global 触发规则；技能被 resolver 收录；测试与 guard 通过 | 08262f3 | HaoNaN 2026-11-28 |
 | T0033 | 会话 mermaid 围栏渲染层 | 流式显示源码、settle 后渲染 SVG；失败降级源码；图/源码互斥；缩放/平移/复位；mermaid 懒加载且不进首屏；测试覆盖注册与降级 | 3bf9d56 | HaoNaN 2026-11-28 |
