@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：43
+- revision：44
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -107,3 +107,4 @@
 | 41 | 2026-11-28 | T0032 验收归档：设计文档提交通道 |
 | 42 | 2026-11-28 | M20 Zeus 常驻 Agent 入口设计定稿（ADR-0022）：`sidebar.session.action` 入口、SOUL.md、显示名 Zeus；preset id 保持 `resident`；待建一个 M 契约 |
 | 43 | 2026-11-28 | T0032 验收归档：记录 D0023 开发原则 |
+| 44 | 2026-11-28 | T0033 验收归档：会话 mermaid 围栏渲染层 |
