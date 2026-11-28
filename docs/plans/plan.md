@@ -1,20 +1,19 @@
 # HNFlow 开发计划
 
-- revision：46
+- revision：47
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染已落地（ADR-0011 至 ADR-0023）；T0019–T0033 已验收。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染已落地（ADR-0011 至 ADR-0023）；T0019–T0034 已验收，T0035 收尾中。
 - 进行中：无。
-- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）、`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）、`docs/designs/agent-workflow.md`（`decided`；M21 待建）。
-- 下一步：M18 会话内 mermaid 图（渲染层 + core 规则/skill），设计见 `docs/designs/mermaid-diagrams.md`（`decided`，待建三个契约）。
+- 进行中的设计：`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）、`docs/designs/agent-workflow.md`（`decided`；M21 待建）。
 - 下一步：M20 Zeus 常驻 Agent 侧栏入口（`sidebar.session.action` + SOUL.md + 显示名），设计见 `docs/designs/zeus-resident-entry.md`（`decided`，待建一个契约）。
 - 下一步：M21 三 Agent 协作与制作技能化（删 Daedalus + Athena S 档 + `capability-authoring`），设计见 `docs/designs/agent-workflow.md`（`decided`，待建两个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
-- 基线：常驻规则 6207B、技能索引 497 字（§3）。
+- 基线：常驻规则 6456B、技能索引 556 字（9 技能，§3）。
 
 ## 1. 目标
 
@@ -44,12 +43,12 @@
 - M17 提交包装（T0030）
 - M19 设计文档提交通道（T0032，ADR-0021）
 - M6 常驻 super agent（T0019–T0028，ADR-0015、ADR-0017）
+- M18 会话内 mermaid 图（T0033–T0034；T0035 收尾，ADR-0020）
 
 进行中：无。
 
 下一步：
 
-- M18 会话内 mermaid 图（设计 `decided`，待建渲染层、skill/规则与收尾三个任务）。
 - M20 Zeus 常驻 Agent 侧栏入口（设计 `decided`，待建一个 M 契约）。
 - M21 三 Agent 协作与制作技能化（设计 `decided`，待建人设/skill 与文档两个任务）。
 
@@ -61,8 +60,8 @@
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 4643 = 6207B）。
-- 技能索引：8 个 `SKILL.md` 的 `description` 字符和（497 字）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1813 + `project-protocol.md` 4643 = 6456B）。
+- 技能索引：9 个 `SKILL.md` 的 `description` 字符和（556 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
 
@@ -112,3 +111,4 @@
 | 44 | 2026-11-28 | T0033 验收归档：会话 mermaid 围栏渲染层 |
 | 45 | 2026-11-28 | M21 三 Agent 协作与制作技能化设计定稿（ADR-0023）：删 Daedalus；人切换 + 五行交接卡；Athena 独立 S 档；新增 `capability-authoring` skill；待建两个契约 |
 | 46 | 2026-11-28 | T0034 验收归档：mermaid 技能与常驻规则 |
+| 47 | 2026-11-28 | M18 收尾：chat-mermaid spec、客户端 fence 入口、基线 6456B/556 字/9 技能；mermaid 设计转 implemented |

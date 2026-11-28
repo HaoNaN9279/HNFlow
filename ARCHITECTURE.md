@@ -203,6 +203,11 @@ preset 的子条目照抄 DSH 随包的标准预设（头部注释钉住版本�
 `dsh.client` 需要 `immediately: true`，否则页面启动时没人导入这个模块。两条 Loader 行
 （`hnflow-ui` 与 preset 内的 `hnflow`）共用这一个工厂，各自带挂载守卫。
 
+客户端还注册 `conversation.chat.markdown.fence` 的 `mermaid` 层：流式显示源码，settle 后
+`require.async('./client.mermaid.js')` 懒加载同包 chunk 渲染 SVG；失败、加载失败或超限时回源码。
+chunk 内联 `mermaid@11.12.2` UMD，`id` 仍是 `dsh-hnflow`，不进入主 bundle；接口见
+[`docs/specs/chat-mermaid.md`](docs/specs/chat-mermaid.md)。
+
 输入框的两个位置各有归属，不按服务端 selector 分支：左下角三个会话级控件——Agent
 选择器、`▤` 预览与 `⚙` 能力组开关（窗口按会话所属工作区读写 `.hnflow/stack.json`），
 其中 Agent 选择器与 `⚙` 只在 HNFlow 模式下出现，其它模式的输入框保持原样；
