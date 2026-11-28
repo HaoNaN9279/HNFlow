@@ -11,14 +11,6 @@ import { mkdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
-/** Compare workspace paths with the platform's case rules. */
-function samePath(left, right) {
-  const normalize = process.platform === 'win32'
-    ? (value) => path.resolve(value).toLowerCase()
-    : (value) => path.resolve(value)
-  return normalize(left) === normalize(right)
-}
-
 /**
  * Build a coded error.
  * @param {string} code - stable code.
@@ -84,7 +76,8 @@ export function segmentSeed(epoch, tasks) {
  *   agents: () => Record<string, any> | undefined,
  *   agentPresets: () => Record<string, any> | undefined,
  *   agentDefaultModel: () => Record<string, any> | undefined,
- *   workspaces: () => Record<string, any> | undefined,
+ *   workspaceRegistry: () => Record<string, any> | undefined,
+ *   sessionTitle: () => Record<string, any> | undefined,
  *   loadUserMessage: () => Promise<Function> | Function,
  *   residentDir?: string | (() => string),
  *   defaultCwd?: string | (() => string),
@@ -102,13 +95,72 @@ export function createResidentSegments(options) {
     agents,
     agentPresets,
     agentDefaultModel,
-    workspaces,
     workspaceRegistry,
+    sessionTitle,
     loadUserMessage,
     residentDir,
     defaultCwd,
     logger,
   } = options
+
+  /**
+   * Remove a resident session from every workspace list.
+   *
+   * Zeus is cross-project and must not appear under a workspace in the sidebar.
+   * A failed removal is logged because the session is still usable; the next
+   * Zeus open retries the detach.
+   * @param {string} sessionId - resident session to remove.
+   * @returns {Promise<void>} settles after every workspace was visited.
+   */
+  const detachFromWorkspaces = async (sessionId) => {
+    const registry = typeof workspaceRegistry === 'function' ? workspaceRegistry() : workspaceRegistry
+    if (registry === undefined || registry === null || typeof registry.list !== 'function') return
+    let workspaces
+    try {
+      workspaces = registry.list()
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot list workspaces for the Zeus session: %o', error)
+      return
+    }
+    if (!Array.isArray(workspaces)) return
+    for (const workspace of workspaces) {
+      let member = false
+      try {
+        member = Array.isArray(workspace?.sessionIds) && workspace.sessionIds.includes(sessionId)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot inspect a workspace membership: %o', error)
+      }
+      if (!member) continue
+      if (typeof workspace?.detachSession !== 'function') {
+        logger?.warn?.('hnflow: a workspace cannot detach the Zeus session')
+        continue
+      }
+      try {
+        await workspace.detachSession(sessionId)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot detach the Zeus session from its workspace: %o', error)
+      }
+    }
+  }
+
+  /**
+   * Pin the title so automatic title generation cannot rename the entry.
+   * @param {Record<string, any> | undefined} session - live resident session.
+   * @returns {void}
+   */
+  const pinZeusTitle = (session) => {
+    if (session === undefined) return
+    const titles = typeof sessionTitle === 'function' ? sessionTitle() : sessionTitle
+    if (titles === undefined || titles === null) return
+    try {
+      const current = titles.get?.(session)
+      if (current?.title === 'Zeus') return
+      if (typeof titles.rename === 'function') titles.rename(session, 'Zeus')
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot pin the Zeus title: %o', error)
+    }
+  }
+
   /**
    * Archive the current segment and start a new resident session.
    * @param {{sessionId: string, cwd?: string}} input - displayed session and optional cwd.
@@ -178,14 +230,8 @@ export function createResidentSegments(options) {
     if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
       throw coded('segment-failed', 'the host returned no session id')
     }
-    try {
-      const workspace = (typeof workspaces === 'function' ? workspaces() : workspaces)
-        ?.list?.()
-        ?.find((item) => typeof item?.path === 'string' && samePath(item.path, cwd))
-      if (typeof workspace?.attachSession === 'function') await workspace.attachSession(agent.id)
-    } catch (error) {
-      logger?.warn?.('hnflow: cannot attach the next resident segment to its workspace: %o', error)
-    }
+    await detachFromWorkspaces(agent.id)
+    pinZeusTitle(agent.session)
     const tasks = []
     try {
       for (const task of await store.listTasks()) {
@@ -246,58 +292,6 @@ export function createResidentSegments(options) {
   }
 
   /**
-   * Find or create the workspace for a session cwd and make the session a member.
-   *
-   * A blank conversation only enables its composer when the Session belongs to
-   * a Workspace. Creating the Agent alone leaves it unlisted, so the host would
-   * still show the workspace picker. Attachment validates the stored cwd and is
-   * a no-op when the session is already a member.
-   * @param {string} cwd - canonical session directory.
-   * @param {string} sessionId - session to attach.
-   * @returns {Promise<Record<string, any>>} the owning workspace.
-   */
-  const ensureWorkspace = async (cwd, sessionId) => {
-    const registry = typeof workspaceRegistry === 'function' ? workspaceRegistry() : workspaceRegistry
-    if (registry === undefined || registry === null
-      || typeof registry.resolveByPath !== 'function' || typeof registry.create !== 'function') {
-      throw coded('workspace-unavailable', 'the host cannot place the resident session in a workspace')
-    }
-    let workspace
-    try {
-      workspace = await registry.resolveByPath(cwd)
-    } catch (error) {
-      logger?.warn?.('hnflow: cannot resolve the workspace for the Zeus session: %o', error)
-      throw coded('workspace-unavailable', 'the host cannot resolve a workspace for the resident session')
-    }
-    if (workspace === undefined) {
-      try {
-        workspace = await registry.create(cwd)
-      } catch (error) {
-        logger?.warn?.('hnflow: cannot create the workspace for the Zeus session: %o', error)
-        throw coded('workspace-unavailable', 'the host cannot create a workspace for the resident session')
-      }
-    }
-    let attached = false
-    try {
-      attached = Array.isArray(workspace?.sessionIds) && workspace.sessionIds.includes(sessionId)
-    } catch (error) {
-      logger?.warn?.('hnflow: cannot inspect the Zeus workspace membership: %o', error)
-    }
-    if (!attached) {
-      if (typeof workspace?.attachSession !== 'function') {
-        throw coded('workspace-attach-failed', 'the host workspace cannot attach the resident session')
-      }
-      try {
-        await workspace.attachSession(sessionId)
-      } catch (error) {
-        logger?.warn?.('hnflow: cannot attach the Zeus session to its workspace: %o', error)
-        throw coded('workspace-attach-failed', 'the host could not attach the resident session to its workspace')
-      }
-    }
-    return workspace
-  }
-
-  /**
    * Open the latest resident session or create one without a workspace.
    * @param {{sessionId?: string, cwd?: string}} input - optional session and cwd.
    * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
@@ -335,14 +329,15 @@ export function createResidentSegments(options) {
       && directoryExists(priorCwd)
     if (priorReusable) {
       const cwd = path.resolve(priorCwd)
-      await ensureWorkspace(cwd, sessionId)
+      await detachFromWorkspaces(sessionId)
+      pinZeusTitle(prior.session)
       return { sessionId, created: false, cwd }
     }
     if (prior !== undefined && presets?.presetForSession?.(prior.session) === 'resident') {
       logger?.warn?.('hnflow: the latest Zeus session cwd is gone; creating a new session')
     }
     if (sessionId.length > 0 && prior === undefined && hintedCwd !== undefined) {
-      await ensureWorkspace(hintedCwd, sessionId)
+      await detachFromWorkspaces(sessionId)
       return { sessionId, created: false, cwd: hintedCwd }
     }
     if (sessionId.length > 0 && prior === undefined) {
@@ -391,7 +386,8 @@ export function createResidentSegments(options) {
     if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
       throw coded('session-failed', 'the host returned no session id')
     }
-    await ensureWorkspace(cwd, agent.id)
+    await detachFromWorkspaces(agent.id)
+    pinZeusTitle(agent.session)
     return { sessionId: agent.id, created: true, cwd }
   }
 

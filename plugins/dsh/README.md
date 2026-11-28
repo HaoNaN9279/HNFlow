@@ -45,7 +45,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
 `$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口九条（P0 四条、历史三条、换段一条、自举一条）：
 
-左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则直接创建一个常驻会话并打开，不弹工作区选择。会话的 `cwd` 依次取请求里的现有绝对目录、被替换会话的 `cwd`、`residentDir`、默认工作目录或 home，并自动归属该目录对应的 workspace（不存在则创建），所以空白会话直接可对话。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用；零工作区仍可用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，历史会话不迁移。
+左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则直接创建一个常驻会话并打开，不弹工作区选择。会话的 `cwd` 依次取请求里的现有绝对目录、被替换会话的 `cwd`、`residentDir`、默认工作目录或 home；会话不归属任何 workspace，不出现在左侧工作区树，标题固定为 `Zeus`。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用；零工作区仍可用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，历史会话不迁移。
 
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`
@@ -55,7 +55,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 - `GET /api/resident/epoch?id=1&offset=0&limit=20`
 - `POST /api/resident/archive`，body `{"sessionId":"<常驻会话 id>"}`
 - `POST /api/resident/segment`，body `{"sessionId":"<常驻会话 id>"}`；归档并新建 resident 会话，返回 `sessionId` 与 `seeded`
-- `POST /api/resident/session`，JSON body 字段可选 `{"sessionId":"...","cwd":"..."}`；复用 resident 会话或创建一个，并归属 cwd 对应 workspace，返回 `sessionId`、`created`、`cwd`，不归档、不写种子；客户端刷新会话目录后再打开。带 `sessionId` 时 `cwd` 只作提示，失效会被忽略并新建；不带 `sessionId` 时非法 `cwd` 返回 400
+- `POST /api/resident/session`，JSON body 字段可选 `{"sessionId":"...","cwd":"..."}`；复用 resident 会话或创建一个，并把它从所有 workspace 解绑、标题固定为 `Zeus`，返回 `sessionId`、`created`、`cwd`，不归档、不写种子；客户端刷新会话目录后再打开。带 `sessionId` 时 `cwd` 只作提示，失效会被忽略并新建；不带 `sessionId` 时非法 `cwd` 返回 400
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
