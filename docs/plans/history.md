@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0039 | Metis 意图判断与现状调查 | Metis 与 design-review 都有四类意图与写入门；design-review 的现状问答只读、冲突先报告；project-truth 改架构首步含代码；三处规则一致，validate 与 core 测试通过 | 14d94d8 | HaoNaN 2026-11-28 |
 | T0038 | M21 用户文档同步 | 三份用户文档不再把 Daedalus 写成现役；Athena/Metis/Hephaestus 与 capability-authoring 的描述一致；agent-workflow 设计转 implemented；plan 标 M21 … | ede992d | HaoNaN 2026-11-28 |
 | T0037 | 三 Agent 人设与制作技能化 | core 只保留 Athena/Metis/Hephaestus；Daedalus 删除；capability-authoring 薄 skill 存在；Athena 可独立做 S 档并给交接卡；Hephaestus 能建契约并写 sco… | 8864d4e | HaoNaN 2026-11-28 |
 | T0036 | Zeus 常驻 Agent 侧栏入口与身份 | 侧栏 New Session 行出现 Zeus；点击打开最近 resident 会话，无则新建；SOUL.md 在 prompt 首位；preset 显示 Zeus 而 id 仍为 resident；测试与 README 更新 | 5a2455d | HaoNaN 2026-11-28 |
