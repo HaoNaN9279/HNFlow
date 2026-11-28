@@ -1,12 +1,14 @@
 ---
 topic: design-status-check
 title: Metis 意图判断与现状调查
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0012, ADR-0016, ADR-0023]
 ---
 
 # Metis 意图判断与现状调查
+
+> 已实现（T0039）。`docs/designs/metis-intent.md` 的同类内容已被本文件取代（D0029）。
 
 ## 1. 目标与非目标
 

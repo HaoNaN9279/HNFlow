@@ -63,3 +63,4 @@
 | D0026 | 2026-11-28 | 设计前现状问答按需读代码：先真相层定位，再用 `glob`/`grep`/`read` 追实现；回答带路径/行号并区分代码事实与文档；只读，不因问现状落草案 | 文档会滞后，用户问“现在”需要代码证据；全量审查成本高 | M22 |
 | D0027 | 2026-11-28 | Zeus 首次打开用宿主 `POST /api/resident/session` 自举会话，`cwd` 自动取 `$DSH_HOME/resident`，不选/不绑工作区；入口不再用 `startSession` 与 `workspaceExists` | 常驻 Agent 跨项目，强制选工作区违背语义；直接建会话不需要 workspace，只有 `cwd` 必需 | M23；ADR-0024 |
 | D0028 | 2026-11-28 | Metis 每轮先判四类意图：现状/只答/分析都不写文件，只有“落盘方案”写 docs；现状推翻前提先问是否更新，不直接改草案 | 无请求的落盘会制造文档变更；只读意图与“写进草案”冲突 | M24 |
+| D0029 | 2026-11-28 | 取消 M24；`docs/designs/metis-intent.md` 标 `superseded`，由 `docs/designs/design-status-check.md` 取代 | T0039 已实现同一意图分类与写入门，保留两份 decided 会产生重复契约 | M22/M24 |

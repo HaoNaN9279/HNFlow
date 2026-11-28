@@ -1,12 +1,14 @@
 ---
 topic: metis-intent
 title: Metis 每轮意图判断
-status: decided
+status: superseded
 updated: 2026-11-28
 related: [ADR-0012, ADR-0023]
 ---
 
 # Metis 每轮意图判断
+
+> Superseded by `docs/designs/design-status-check.md`（D0029）。同类内容已由 T0039 实现，本文件保留历史，不再排期。
 
 ## 1. 目标与非目标
 
