@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0043 | 批量独立复核 | task-loop 与 Hephaestus 都写默认按批复核、用户/里程碑触发、批次不设条数上限、共享设计上下文、verify 摘要、reviewer 自读 diff、逐 task 结论、L 单审、失败只退回本 task；review-… | cae291b | HaoNaN 2026-11-28 |
 | T0042 | 上下文预算与启动瘦身 | brief 可跑且只读；AGENTS 去重；task-loop 主文件 ≤45 行；读序改为 brief；基线重测 | 4391f42 | HaoNaN 2026-11-28 |
 | T0041 | Athena 四类意图判断 | Athena 有 §0 四类与写入门；第 1–3 类不改文件；第 4 类按 S/M-L/契约分流；工作方式与 S 档节不再冲突；Metis 不变 | ef83f98 | HaoNaN 2026-11-28 |
 | T0040 | Zeus 会话自动归属工作区 | 点 Zeus 创建或复用的 resident 会话自动归属 cwd 对应 workspace；零工作区可直接对话；有最近 resident 会话只打开并补齐归属，其 cwd 失效或未加载时新建；无默认模型/无 sessionId 的非法 … | a603b13 | HaoNaN 2026-11-28 |
