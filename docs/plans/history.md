@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0034 | mermaid 技能与常驻规则 | 新增 mermaid-diagrams 技能与 global 触发规则；技能被 resolver 收录；测试与 guard 通过 | 08262f3 | HaoNaN 2026-11-28 |
 | T0033 | 会话 mermaid 围栏渲染层 | 流式显示源码、settle 后渲染 SVG；失败降级源码；图/源码互斥；缩放/平移/复位；mermaid 懒加载且不进首屏；测试覆盖注册与降级 | 3bf9d56 | HaoNaN 2026-11-28 |
 | T0032 | 记录 D0023 开发原则 | D0023 进入决策台账，AGENTS.md 含 token/缓存与代码优先两条开发原则，提交以 T0032: 开头 | 116c3b7 | HaoNaN 2026-11-28 |
 | T0032 | 设计文档提交通道 | `docs:` 提交只接受设计真相层且不需要活动任务，代码夹带被拒；plan revision、topic、设计 schema 校验生效；Metis 用 `hnflow-stack commit`；三套验证绿。 | 1afc773 | HaoNaN |

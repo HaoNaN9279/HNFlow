@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：45
+- revision：46
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -111,3 +111,4 @@
 | 43 | 2026-11-28 | T0032 验收归档：记录 D0023 开发原则 |
 | 44 | 2026-11-28 | T0033 验收归档：会话 mermaid 围栏渲染层 |
 | 45 | 2026-11-28 | M21 三 Agent 协作与制作技能化设计定稿（ADR-0023）：删 Daedalus；人切换 + 五行交接卡；Athena 独立 S 档；新增 `capability-authoring` skill；待建两个契约 |
+| 46 | 2026-11-28 | T0034 验收归档：mermaid 技能与常驻规则 |
