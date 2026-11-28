@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0032 | 记录 D0023 开发原则 | D0023 进入决策台账，AGENTS.md 含 token/缓存与代码优先两条开发原则，提交以 T0032: 开头 | 116c3b7 | HaoNaN 2026-11-28 |
 | T0032 | 设计文档提交通道 | `docs:` 提交只接受设计真相层且不需要活动任务，代码夹带被拒；plan revision、topic、设计 schema 校验生效；Metis 用 `hnflow-stack commit`；三套验证绿。 | 1afc773 | HaoNaN |
 | T0031 | 提交 M17 状态修正与 mermaid 设计定稿 | 四份文档提交，提交信息以 T0031: 开头 | c92f360 | HaoNaN |
 | T0030 | 提交包装命令 | hnflow-stack commit 先跑 guard 再以 --no-verify 提交；支持 --amend/--no-edit；提示词与 spec 同步；现有 hook 仍可拦截裸 git commit。 | c141e42 | HaoNaN |
