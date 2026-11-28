@@ -74,8 +74,12 @@ def test_batch_and_diff_route_are_written() -> None:
         assert phrase in design, phrase
 
     task_loop = read("capability-groups/core/skills/task-loop/SKILL.md")
-    for phrase in ("里程碑批量", "验收只归档", "diff"):
+    for phrase in ("里程碑批量", "验收只归档", "diff", "批量复核", "逐 task", "L 任务", "40k token", "600 行", "复核批次"):
         assert phrase in task_loop, phrase
+
+    hephaestus = read("capability-groups/core/agents/hephaestus.md")
+    for phrase in ("按批复核", "40k token", "逐 task", "L 单审"):
+        assert phrase in hephaestus, phrase
 
 
 def test_no_absolute_done_or_card_claim() -> None:

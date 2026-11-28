@@ -85,9 +85,11 @@ auto_done: refactor        # 仅纯重构且满足 §4.5 时出现
 - 用户说“审这个 task”时，即使项目默认 `skip`，也按 `diff` 走。
 - 用户说“这个不用审”时，只覆盖当前 task；不能把 `user_surface: true` 的任务改成自动 done。
 
-### 4.4 批量验收与提交
+### 4.4 批量复核、验收与提交
 
-- 非 UI、无下游依赖的任务完成后：写卡、`status: review`、继续下一个 task；里程碑时人对这批任务做一次批量功能验收。
+- 非 UI、无下游依赖的任务完成后：写卡、`status: review`、继续下一个 task；默认不立刻开 subagent。
+- 代码复核按批：用户要求或里程碑收尾时，开一个**新上下文** subagent 审整批；不设条数上限，按 40k token / 600 行拆批；L 单审；共享设计 §5/§6 与 verify 摘要，reviewer 自读 diff；逐 task 给 `PASS`/`FAIL`/`CONCERN`，失败只退回该 task。详见 `docs/designs/review-batching.md`。
+- 里程碑时人对这批任务做一次批量功能验收；批量复核不替代人验，`user_surface: true` 仍须人确认。
 - 里程碑来自 `plan.md` 的里程碑；不新建“验收批次”对象。批量验收时人看卡、测试证据；`code_review: diff` 的 task 还要逐个看 diff。
 - 批量验收通过：逐条改 `done`、写验收行；不因为批量而合并任务状态。
 - 提交时机：task 实现完成即提交一次，信息 `T####: 实现（待验收）`；验收只归档，不再补提交。这条取代 ADR-0010 对批量验收任务的“验收后提交一次”。

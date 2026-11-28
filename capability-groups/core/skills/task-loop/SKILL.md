@@ -20,16 +20,13 @@ license: MIT
 `verify` 命令全部实跑并留输出；覆盖负路径（错误输入、缺文件、空目录）；改了行为就确认 spec 说的是同一件事，spec 该改就交回设计顾问；任务对应草案若该转 `implemented`，在卡里写明。按契约字段过策略门（`diff` 不只看三处锚点，`skip` 不得写成已审核），细则见 `references/task-loop-advanced.md` 的「审核路由」。再跑 `hnflow-stack guard --all` 确认全树一致。
 ## 5. 独立复核
 
-`verify` 通过不等于完成。用 `subagent` 开**新上下文**，只给它契约、改动文件列表、相关文档路径，按六条挑问题：
+`verify` 通过不等于完成。默认写卡、提交、转 `review`，不立刻开 subagent；用户要求或里程碑收尾时开一个批量复核批次，批次之间用新上下文。
 
-1. 是否满足完成定义，而不是只让测试变绿。
-2. 有无隐藏行为变更（默认值、错误信息、公开输出）。
-3. 新分支有无对应测试，是否只测了 happy path。
-4. 有无死代码、重复实现、临时跳过（`skip`/`xfail`/`TODO`）。
-5. 文档、契约、代码是否说同一件事；是否把草案当成了契约，草案状态是否该推进。
-6. 策略门：`diff` 是否安排人看完整 diff；`skip` 是否被误写成“已审核”；`user_surface: true` 是否人验；`false` 是否查过下游依赖；`auto_done: refactor` 六条件是否全满足。
-
-复核者不改代码；意见要么修掉，要么在契约里写清为什么不修。L 档、`auto_done` 六条件与模板见 `references/task-loop-advanced.md`。
+- 2 条以上成批，单条按原流程；不设条数上限，输入合计 ≤40k token、diff ≤600 行，超出拆批。L 任务单审；按依赖排序，同文件任务相邻并查交叉影响，冲突拆开。
+- 同一设计 §5/§6 只在批首给一次；每 task 只给契约 `done_means`/`scope`/`kind`/`user_surface`/`change_kind`、提交范围、`verify` 摘要（≤20 行，完整日志给路径）；reviewer 用 `git diff <range> -- <files>` 自读 diff，>300 行只给分文件 `--stat` 与可疑文件。
+- reviewer 不改代码/契约；逐 task 给 `PASS`/`FAIL`/`CONCERN` 与 ≤3 条证据（合计 ≤120 字），禁止“整批通过”；跨 task 问题单独 ≤3 条。任一 `FAIL` 只退回该 task 到 `doing`，其余留 `review`。
+- 清单：完成定义；隐藏行为变更；新分支测试；死代码/跳过；文档与代码一致；策略门（`diff` 人看、`skip` 不写成已审核、`user_surface` 人验、下游依赖、`auto_done` 六条件）。
+- 契约/卡记 `复核批次: YYYY-MM-DD-N`；L 档、`auto_done` 与模板见 `references/task-loop-advanced.md`。
 ## 6. 收尾
 
 1. 写卡（≤8 行，见 `references/project-truth.md` §4）；写明 `code_review`/`user_surface`/`change_kind`、草案状态与是否该 promotion。
