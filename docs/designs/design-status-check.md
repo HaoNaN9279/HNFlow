@@ -1,79 +1,101 @@
 ---
 topic: design-status-check
-title: 设计前现状调查
+title: Metis 意图判断与现状调查
 status: decided
 updated: 2026-11-28
-related: [ADR-0016, ADR-0023]
+related: [ADR-0012, ADR-0016, ADR-0023]
 ---
 
-# 设计前现状调查
+# Metis 意图判断与现状调查
 
 ## 1. 目标与非目标
 
 目标：
 
-- 用户在设计前询问“项目现在怎么做的 / 有哪些模块 / 这个功能在哪 / 现状如何”时，Metis 先读项目代码与真相层，再回答。
-- 回答区分代码事实、文档描述与推断；给出文件路径、行号、函数/类型或调用链，不用会话记忆代替代码。
-- 只读调查，不改文件；范围按问题收敛，不趁机重构或扩展设计。
-- 现状改变设计前提时，把结论与证据写进设计草案“约束与已定决策”，不另开文档。
+- Metis 每轮收到用户消息后，先结合上下文判断本轮意图，再决定是否读代码、是否落盘。
+- 把意图收敛为四类：了解现状（只读）、只回答问题（不改）、分析想法/方案（不改）、落盘方案（真正写文档）。
+- 只有“落盘方案”才写文件；前三类一律会话内回答，不改设计、plan、log 或代码。
+- 现状调查保留代码优先的证据要求；分析保留“指出问题 + 替代 + 代价”，但不强制落盘。
 
 非目标：
 
-- 不要求每次设计前都做全量代码审查；只有用户问现状，或设计前提依赖未确认现状时才查。
-- 不替代 `docs/specs/`、`ARCHITECTURE.md` 或测试；它们仍是文档层，代码是最终事实。
-- 不新增调查工具、脚本、命令或索引；用现有 `glob`/`grep`/`read` 与只读 shell。
-- 不改 Athena 的日常问答行为；本轮只约束设计阶段的 Metis。
-- 不把现状回答写成设计文档；用户没让设计就不落盘。
+- 不改 Athena、Hephaestus 或其他 Agent 的日常行为。
+- 不新增意图识别工具、命令、模型调用或索引；分类由 Metis 结合上下文判断。
+- 不把意图标签写进回复，不增加“意图：……”之类的固定开头。
+- 不改变设计质量要求与写权边界；提问协议只补落盘判据，不改提问行为。
+- 不要求每次设计前做全量代码审查；只有问现状或设计前提依赖未确认现状时才查。
 
 ## 2. 约束与已定决策
 
-- 设计流程在 `capability-groups/core/skills/design-review/SKILL.md`，现有 §1 先对齐目标、§2 七项清单、§3 提问、§4 落盘顺序；现状调查放在 §1 之后，作为按需步骤，不改变原有编号与顺序。
-- Metis 的常驻职责在 `capability-groups/core/agents/metis.md:11-21`；新增一条现状调查职责，保证 skill 未被加载时也有行为约束。
-- `capability-groups/core/references/project-truth.md:89` 的“改架构”首步目前只写 `ARCHITECTURE.md` + 相关 spec，缺代码；改为“代码 + `ARCHITECTURE.md` + 相关 spec”。
-- 项目 `code_review: skip`；本任务 `user_surface: true`、`change_kind: feature`，由人验收。
-- 这条规则不进入 `global.md`，避免所有 Agent 每轮都承担调查成本；它只在设计阶段按需触发。
+- `capability-groups/core/agents/metis.md` 现有职责第 4 条已写“讨论不强制落盘，只有形成决定或需要留痕时才改文档”；本设计把它前移为每轮第一步，并给出四类边界。
+- `capability-groups/core/skills/design-review/SKILL.md` 现有 §1 先对齐目标、§1.1 现状问答、§2 七项清单、§3 提问、§4 落盘顺序；意图分类放在 §1 之前，作为每轮入口，不改变后续编号。
+- `capability-groups/core/rules/global.md` 只约束所有 Agent 的通用表达与协作；本规则是 Metis 专属，不进入常驻规则，避免所有会话承担分类成本。
+- 项目 `code_review: skip`；本设计 `user_surface: true`、`change_kind: feature`，由人验收。
+- 现状调查的原设计在本文件旧版（见 git 历史）中写“推翻前提时写进草案 §2”，与“只读”冲突；本设计改为“报告证据并问是否更新”，只有用户确认落盘才写。
+- ADR-0012 的“只有用户明确说先写才落盘”仍是前提；本设计把“明确写进设计 / 落盘 / 定稿 / 更新文档 / 建任务”视为同等的明确要求，不扩大为“分析完自动落盘”。
 
 ## 3. 方案与取舍
 
-- 只读文档回答：否决。`ARCHITECTURE.md` 与 spec 会滞后，用户问“现在”时需要代码证据。
-- 每次设计前全量读仓库：否决。成本高、范围不可控；用户没问现状时不需要。
-- 新调查工具或索引：否决。现有 `glob`/`grep`/`read` 足够；新增工具会扩大维护面，也违背“能不用 AI 的确定性工作用代码”。
-- 选定：按需、问题驱动、代码优先的只读调查；文档用于定位，代码用于确认。
+- 只靠关键词分类：否决。用户很少说“落盘”；“看看这个方案”可能是分析，也可能是设计起点，必须结合上下文。
+- 每轮固定追问意图：否决。用户已经说清时多问一轮，违背“能自查的不问”。
+- 先默认落盘再让用户删：否决。会产生无请求的文档变更，违反“用户未说明时禁止私自修改”。
+- 选定：上下文优先、写操作最后；有歧义且可能写文件时只问一句，默认不写。
 
 ## 4. 当前设计
 
-### 4.1 触发与范围
+### 4.1 四类意图
 
-- 用户明确问现状时触发：现有模块、功能位置、调用链、数据结构、当前任务、测试覆盖、某方案是否已存在。
-- 用户没问，但设计前提依赖未确认的现状时，先查关键实现，不把假设写进方案；查完只报告与设计相关的部分。
-- 不做全仓审查；先按问题定位目录/符号，再沿调用链读必要文件。问题宽泛时先给一页以内的现状摘要，再问是否需要深入某处。
+每轮先判断，不要求用户显式声明：
 
-### 4.2 读序与证据
+1. **了解项目现状**：问“现在怎么做 / 在哪 / 调用链 / 有没有 / 测试覆盖”等。读代码与真相层，只读回答；不改任何文件。
+2. **只回答问题**：问概念、原因、做法、比较，不需要改项目。直接回答；必要时只读查证；不改任何文件。
+3. **分析想法或方案**：用户抛出方案、设计、取舍，问“合理吗 / 有什么问题 / 怎么做更好”。指出错误、缺口、隐藏假设，给替代与代价；会话内回答，不落盘。
+4. **落盘方案**：用户明确说“写进设计 / 落盘 / 定稿 / 更新文档 / 建任务”，或已同意把分析变成方案。按 `docs/designs/` 六节与 plan/log/ADR 规则写；仍不写代码。
 
-1. 先读真相层定位：`AGENTS.md`、`ARCHITECTURE.md`、`docs/plans/plan.md`、相关 `docs/specs/`、当前 `.tasks/` 契约。
-2. 再用 `glob`/`grep`/`read` 追代码：入口、实现文件、调用方、类型/接口、测试、配置。
-3. 回答只写确认过的事实；路径带行号，函数/类型用原名。区分“代码事实”“文档描述”“推断”；文档与代码冲突时以代码为准，并指出文档滞后。
-4. 需要运行只读命令时说明目的；不运行写操作、迁移、安装或会改工作区的命令。
+显式动词优先于语气；上下文与最近决定可以覆盖字面。用户中途改意图时，以最新一条为准，不沿用上一轮的写权限。
 
-### 4.3 回答与落盘
+### 4.2 写入门
 
-- 回答用 3–6 条：现状结论、关键证据、与文档的差异、对设计的影响；不直接展开完整方案。
-- 用户只要了解现状时，不写设计草案、不改文档；结论留在回复。
-- 现状推翻设计前提时，把“约束与证据”写进当前草案 §2；没有草案则先问是否要开设计。
-- 代码不足以下结论时，直接说缺什么、建议查哪里，不编造行为。
+- 只有第 4 类写文件；第 1–3 类不改 `docs/`、`.tasks/`、代码或配置。
+- 第 4 类也只写 `docs/`；`AGENTS.md` 只起草，任务契约与代码交开发侧。
+- 用户说“分析并落盘”按第 4 类处理，但先给分析结论，再写；未决项写进草案「未决问题」，不假装已定。
+- 用户说“先分析 / 先别写”时，即使分析结论已成熟也不落盘；等下一轮明确要求。
+- 不确定是第 3 还是第 4 类时，只问一句：“先给判断，还是要落盘？”默认先判断。
 
-### 4.4 落点
+### 4.3 现状调查
 
-- `capability-groups/core/skills/design-review/SKILL.md`：在 §1 后新增 `### 1.1 现状问答（按需）`，写入上面的触发、读序、证据、只读、落盘规则。
-- `capability-groups/core/agents/metis.md`：职责新增第 10 条“用户问项目现状时，先读代码与真相层，用路径/行号回答；不以文档或会话记忆代替代码”。
-- `capability-groups/core/references/project-truth.md:89`：把“读现状（`ARCHITECTURE.md` + 相关 spec）”改为“读现状（代码 + `ARCHITECTURE.md` + 相关 spec）”。
-- 不新增 skill、命令、测试或文档模板；`design-review` 的 description 不变，技能索引不增。
+- 触发：第 1 类，或第 3/4 类依赖未确认的现状。
+- 读序：先 `AGENTS.md`、`ARCHITECTURE.md`、`plan.md`、相关 `docs/specs/`、当前 `.tasks/`；再用 `glob`/`grep`/`read` 追入口、实现、调用方、类型、测试与配置。
+- 证据：路径带行号，函数/类型用原名；区分代码事实、文档描述与推断；文档与代码冲突以代码为准，并指出文档滞后。
+- 只读：不运行写操作、迁移、安装或会改工作区的命令；需要只读命令时说明目的。
+- 回答：3–6 条，写结论、关键证据、文档差异、对设计的影响；范围按问题收敛，宽泛问题先给一页内摘要。
+- 现状推翻设计前提时：只报告“哪条前提被推翻 + 证据 + 建议改法”，问用户是否更新当前草案；用户确认后才按第 4 类写。第 1 类本身不改草案。
 
-### 4.5 成本
+### 4.4 分析与落盘的边界
 
-- 只在用户问现状或设计前提未确认时触发；一次调查通常 2–5 次读文件，不常驻提示词。
-- 规则正文进 `design-review` 技能正文，按需加载；Metis 常驻只多一条职责，约 40 字。
-- 不新增文件、不新增索引、不改用户可见界面。
+- 第 3 类可以问澄清问题、给多个方案、指出“能跑但非最优”，但不写 design/plan/log；结论留在会话。
+- 分析结论已经足够、用户说“就按这个做”时，视为第 4 类；仍先检查未决项，不能把假设写成决定。
+- 第 3 类不因“分析很完整”自动升级为落盘；落盘必须有明确请求或明确同意。
+
+### 4.5 落点
+
+- `capability-groups/core/agents/metis.md`：
+  - 在“职责”前新增 `## 0. 每轮先判断意图`，写四类、写入门、歧义处理。
+  - 职责第 4 条与第 10 条补“按 §0”“现状只读，不直接改草案”。
+  - 写权节补“只有第 4 类写文件；1–3 类不写”。
+- `capability-groups/core/skills/design-review/SKILL.md`：
+  - 在 §1 前新增 `### 1.0 意图分类（每轮先做）`。
+  - 修改 §1.1 的“推翻前提时写进当前草案 §2”为“报告并问是否更新”，与只读一致。
+- `capability-groups/core/references/project-truth.md:89`：保留“读现状（代码 + `ARCHITECTURE.md` + 相关 spec）”，与本设计的代码优先一致。
+- 复核同步项：`design-review` §4 第 3/6/7 步补“Metis 只起草/交开发侧”；Metis 提问协议改为按 §0；职责 6、交接卡、意图标签同步。
+- `docs/designs/design-status-check.md` 本文件同步更新。
+- 不新增 skill、命令、测试或常驻规则；`design-review` 的 description 不变。
+
+### 4.6 成本
+
+- 规则只进 Metis 人设与 `design-review` 技能正文；Metis 常驻净增约 450–500 字，技能按需加载。
+- 不新增模型调用、工具或索引；分类是每轮一次判断，不产生额外文件。
+- 前三类不写文件，减少无请求的文档变更与 plan revision。
 
 ## 5. 未决问题
 
@@ -84,8 +106,8 @@ related: [ADR-0016, ADR-0023]
 实现一个 M 任务（待开发侧建契约）：
 
 - `kind: feature`，`user_surface: true`，`change_kind: feature`。
-- `scope: capability-groups/core/skills/design-review/SKILL.md`、`capability-groups/core/agents/metis.md`、`capability-groups/core/references/project-truth.md`。
-- 完成定义：三处规则一致；`design-review` 有“1.1 现状问答”；Metis 职责有代码优先；`project-truth` 的改架构首步含代码；不新增其他文件。
-- 验证：`hnflow-stack validate`；`grep -n "现状问答" capability-groups/core/skills/design-review/SKILL.md`；`grep -n "代码" capability-groups/core/references/project-truth.md`；`python -m pytest tests/test_core_content.py -q`（Windows 用 `pytest-sandbox.py`）。
+- `scope: capability-groups/core/agents/metis.md`、`capability-groups/core/skills/design-review/SKILL.md`、`capability-groups/core/references/project-truth.md`。
+- 完成定义：Metis 与 design-review 都有四类意图与写入门；`design-review` 的现状问答不直接改草案；`project-truth` 的改架构首步仍含代码；三处规则一致。
+- 验证：`hnflow-stack validate`；`grep -n "每轮先判断意图" capability-groups/core/agents/metis.md`；`grep -n "意图分类" capability-groups/core/skills/design-review/SKILL.md`；`grep -n "只读" capability-groups/core/skills/design-review/SKILL.md`；`python -m pytest tests/test_core_content.py -q`（Windows 用 `pytest-sandbox.py`）。
 
 恢复入口：读本文件 §4 与 §6、`plan.md` M22；实现完成后把本文件标 `implemented`。
