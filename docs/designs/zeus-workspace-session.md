@@ -1,7 +1,7 @@
 ---
 topic: zeus-workspace-session
 title: Zeus 普通会话：归属 DSHWorkspace，取消会话分段
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0030, ADR-0022, ADR-0024, ADR-0029]
 ---
@@ -180,3 +180,5 @@ related: [ADR-0030, ADR-0022, ADR-0024, ADR-0029]
 验证：`cd plugins/dsh; node test/run.mjs`；本地 DSH 手动打开/重开；`git diff --check`。
 
 恢复入口：本文 §4.2 的 ensure 流程、§4.4 目录规则、§4.5 可选插件边界。
+
+状态（2026-11-28）：已由 T0046 实现并归档。
