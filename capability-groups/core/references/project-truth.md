@@ -86,7 +86,7 @@ todo → doing → review → done
 
 ## 7. 改架构
 
-读现状（`ARCHITECTURE.md` + 相关 spec）→ 未定稿方案先写 `docs/designs/` 草案 → 说影响面（作废／重写／只改文档）→ 给迁移与回退（分几步、每步怎么验证）→ 开 ADR 并给旧 ADR 标 `Superseded by` → `plan.md` 升 `revision` 并列受影响任务 → 等人确认后才动代码。
+读现状（代码 + `ARCHITECTURE.md` + 相关 spec）→ 未定稿方案先写 `docs/designs/` 草案 → 说影响面（作废／重写／只改文档）→ 给迁移与回退（分几步、每步怎么验证）→ 开 ADR 并给旧 ADR 标 `Superseded by` → `plan.md` 升 `revision` 并列受影响任务 → 等人确认后才动代码。
 
 ## 8. 设计草案
 
