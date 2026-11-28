@@ -159,8 +159,11 @@ DSH 宿主名：`capability-<slug(group-path)>-<name>`。
 
 `hnflow-stack guard` 在仓库根校验 `.tasks/`、`docs/designs/`、`docs/plans/`、`docs/plans/history.md`
 与暂存路径：活动任务必须有 `kind` 与非空 `scope`，暂存文件必须落在 `scope`/`also` 内，`done`
-契约不可改，`plan.md` 只允许活动任务或归档提交改且 `revision` 递增，`history.md` 只允许追加，
-`T####:` 提交信息必须对应活动/归档任务。`hnflow-stack hooks install` 把
+契约不可改，`plan.md` 只允许活动任务、归档提交或 `docs:` 设计提交改且 `revision` 递增，
+`history.md` 只允许追加，`T####:` 提交信息必须对应活动/归档任务。设计文档定稿可用
+`docs: <topic>` 直接提交，不需要活动任务：只允许 `docs/designs/**`、`docs/decisions/**`、
+`docs/specs/**`、`docs/plans/plan.md`、`ARCHITECTURE.md`，至少一份设计文件，代码不能夹带
+（ADR-0021）。`hnflow-stack hooks install` 把
 `.githooks/pre-commit`、`commit-msg` 薄壳写进项目、设置 `core.hooksPath`；薄壳只定位
 `hnflow-stack` 并调用 `guard`，规则不复制进项目。`hnflow-stack commit` 先在 Python 跑
 `guard`，再执行 `git commit --no-verify`（`--amend` 走 `--amend --no-verify`），只绕过会因

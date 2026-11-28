@@ -46,11 +46,12 @@ hnflow-stack [--project <root>] guard [--staged|--all] [--message <file>] [--jso
 
 1. 任务 schema（上表）、设计草案 schema（五字段、六节顺序、活动草案必须被 plan 链接）。
 2. 暂存路径必须落在某活动任务的 `scope`/`also` 内；消息指定 `T####` 时只按该任务算。
+   `docs:` 提交不走任务 scope，改为白名单（见下节）。
 3. `done` 契约不可改（`kind` 单行迁移除外）。
-4. `plan.md` 只允许在活动任务或归档提交中改动，且 `revision` 必须大于 `HEAD`。
+4. `plan.md` 只允许在活动任务、归档提交或 `docs:` 设计中改动，且 `revision` 必须大于 `HEAD`。
 5. `history.md` 只允许在 `kind: archive` 活动任务或归档提交中改动，且只能追加 `| T` 行。
-6. 提交信息以 `T####:` 或 `small:` 开头；`small:` 最多 3 个文件且不能碰真相文档
-   （`AGENTS.md`、`ARCHITECTURE.md`、`docs/`、core 的 agents/references/rules）。
+6. 提交信息以 `T####:`、`small:` 或 `docs: <topic>` 开头；`small:` 最多 3 个文件且不能碰
+   真相文档（`AGENTS.md`、`ARCHITECTURE.md`、`docs/`、core 的 agents/references/rules）。
 
 ## hook
 
@@ -62,7 +63,8 @@ hnflow-stack [--project <root>] hooks status [--json]
 `install` 写 `.githooks/pre-commit`、`.githooks/commit-msg` 和 `.hnflow/hooks.json`，并设置
 `git config core.hooksPath .githooks`。`.hnflow/hooks.json` 是本地安装状态，已被 gitignore。已存在其他 `core.hooksPath` 或 `.git/hooks` 下同名自定义
 hook 时拒绝，`--force` 才覆盖。薄壳依次尝试 `$HNFLOW_STACK`、PATH 中的 `hnflow-stack`、能
-import `hnflow_stack` 的 `python`；都找不到时报错退出。
+import `hnflow_stack` 的 `python`；都找不到时报错退出。`pre-commit` 对纯 `docs:` 形状先
+放行，`commit-msg` 再校验 topic 与白名单。
 
 `status` 返回 `{root, hooks_path, version, installed, problems}`；任一 shim 缺失、不是 HNFlow
 shim 或 `core.hooksPath` 不是 `.githooks` 都算未安装。退出码 `0` 已安装，`1` 未安装。
@@ -77,6 +79,19 @@ hnflow-stack [--project <root>] commit [-m <message>] [--amend] [--no-edit]
 `git commit --amend --no-verify`。`--amend` 不带 `-m` 时读取 HEAD 的提交信息并加 `--no-edit`；
 `--amend -m` 改写信息；`--no-edit` 只能与 `--amend` 同用。它只绕过项目的 sh hook，不绕过
 guard；普通提交没有暂存文件会直接报错。
+
+## `docs:` 设计文档提交
+
+`docs: <topic> ...` 是设计文档专用通道，不需要活动任务；它只做本地检查点，不改 `done`、
+不写 history、不替代人验收。
+
+- 允许路径：`docs/designs/**`、`docs/decisions/**`、`docs/specs/**`、`docs/plans/plan.md`、
+  `ARCHITECTURE.md`。
+- 暂存区至少有一份 `docs/designs/*.md`；`<topic>` 必须与其中一份的 frontmatter `topic` 一致。
+- 暂存含 `plan.md` 时 `revision` 必须大于 `HEAD`；设计草案 schema 仍按 ADR-0016 校验。
+- `pre-commit` 没有提交信息时，纯设计形状先放行，交给 `commit-msg` 按 `docs:` 信息校验；
+  混入代码、`tests/`、`.tasks/`、`AGENTS.md`、`history.md`、能力组或插件一律拒绝。
+- 用 `hnflow-stack commit -m "docs: <topic> 设计定稿"`，不要裸 `git commit`。
 
 ## `doctor`
 

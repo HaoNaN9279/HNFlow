@@ -1,17 +1,18 @@
 # HNFlow 开发计划
 
-- revision：38
+- revision：39
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装已落地（ADR-0011 至 ADR-0019）；T0019–T0030 已验收。
-- 进行中：无。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道已落地（ADR-0011 至 ADR-0019、ADR-0021）；T0019–T0030 已验收，T0031 待验收。
+- 进行中：M19 设计文档提交通道（T0031，doing）。
+- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）。
 - 下一步：M18 会话内 mermaid 图（渲染层 + core 规则/skill），设计见 `docs/designs/mermaid-diagrams.md`（`decided`，待建三个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
-- 基线：常驻规则 5937B、技能索引 497 字（§3）。
+- 基线：常驻规则 6207B、技能索引 497 字（§3）。
 
 ## 1. 目标
 
@@ -41,7 +42,7 @@
 - M17 提交包装（T0030）
 - M6 常驻 super agent（T0019–T0028，ADR-0015、ADR-0017）
 
-进行中：无。
+进行中：M19 设计文档提交通道（T0031，doing）。
 
 下一步：
 
@@ -55,7 +56,7 @@
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 4373 = 5937B）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1564 + `project-protocol.md` 4643 = 6207B）。
 - 技能索引：8 个 `SKILL.md` 的 `description` 字符和（497 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
@@ -98,3 +99,4 @@
 | 36 | 2026-11-28 | M18 会话内 mermaid 图设计定稿（ADR-0020）：渲染层进 `plugins/dsh`，vendor UMD 懒加载；core 加常驻规则与 `mermaid-diagrams` 技能；待建两个 M 与一个 docs 任务 |
 | 37 | 2026-11-28 | M17 状态修正：T0030 已归档、M17 完成；当前无进行中任务；M18 待建契约 |
 | 38 | 2026-11-28 | T0031 验收归档：提交 M17 状态修正与 mermaid 设计定稿 |
+| 39 | 2026-11-28 | 设计文档提交通道设计定稿（ADR-0021）：`docs:` 提交只走设计真相层、不需要活动任务；代码仍走任务；M19 待建 T0031 |
