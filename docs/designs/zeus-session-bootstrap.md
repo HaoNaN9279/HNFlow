@@ -3,10 +3,12 @@ topic: zeus-session-bootstrap
 title: Zeus 会话自举：不依赖工作区选择
 status: implemented
 updated: 2026-11-28
-related: [ADR-0022, ADR-0024, ADR-0015]
+related: [ADR-0022, ADR-0024, ADR-0029, ADR-0015]
 ---
 
 # Zeus 会话自举：不依赖工作区选择
+
+> 后续修正（2026-11-28）：Zeus 会话改为不归属任何工作区并固定标题，见 [`zeus-standalone-session.md`](zeus-standalone-session.md) 与 ADR-0029。本文 §1「不把 Zeus 会话做成 workspace-less」与 §3 的“自动归属工作区”代价不再生效；自举、`cwd` 与 `openSession` 规则继续有效。
 
 ## 1. 目标与非目标
 

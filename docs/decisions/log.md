@@ -34,6 +34,7 @@
 | ADR-0026 | 2026-11-28 | 批量复核不设条数上限 | M 批次不设条数上限；3 条只作触发线；按 40k token/600 行预算拆批 |
 | ADR-0027 | 2026-11-28 | M26 上下文预算与复核触发 | 启动用 `brief`、AGENTS 去重、task-loop 精简；复核只在用户要求/里程碑；批次共享设计、verify 摘要、reviewer 自读 diff |
 | ADR-0028 | 2026-11-28 | 设计变更回流与双会话指针 | task 固定段 `## 设计变更请求`、review `FAIL(design)`、`brief` 显示 blocked 与设计 hash；用户只传 task 编号，不复制正文 |
+| ADR-0029 | 2026-11-28 | Zeus 独立会话与固定标题 | resident 会话不归属工作区；打开时 `detachSession`；`sessionTitle.rename` 固定为 Zeus；普通会话仍要求工作区 |
 
 ## 台账
 
@@ -73,3 +74,4 @@
 | D0032 | 2026-11-28 | M 任务批次不设条数上限；3 条只作开批触发线；批次按输入 ≤40k token、diff ≤600 行预算拆批 | 条数上限与实际风险无关，小改动多时拆批反而增加固定开销 | M26；ADR-0026 |
 | D0033 | 2026-11-28 | M26 扩为“上下文预算 + 批量复核”：启动改 `hnflow-stack brief`、AGENTS 去重、task-loop 精简、复核触发改为用户/里程碑、批次共享设计并限制输出 | 固定前缀与自动开批仍在重复付费；brief 由代码生成可避免手工摘录漂移 | M26a/M26b；ADR-0027 |
 | D0034 | 2026-11-28 | 设计问题用 task 的 `## 设计变更请求` 固定段回流；`FAIL(design)` 退 `blocked`；用户只传 task 编号；`brief` 显示 blocked 与设计 hash | 当前只有一句“交回设计顾问”，复核把所有失败当代码问题；双会话靠聊天复制会丢状态 | M27；ADR-0028 |
+| D0035 | 2026-11-28 | Zeus 会话不归属 workspace，打开时用 `detachSession` 解绑；标题用 `sessionTitle.rename` 固定为 Zeus；新建与复用都执行 | 常驻 Agent 跨项目，工作区只是客户端分组；固定标题避免自动标题覆盖入口身份 | M28；ADR-0029 |

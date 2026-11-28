@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：76
+- revision：77
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,8 +8,8 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0028）；T0019–T0044 已验收。
 - 进行中：无。
-- 进行中的设计：无；`design-change-loop` 已 `implemented`，其余同前。
-- 下一步：M7 Unity 后续层复核。
+- 进行中的设计：`docs/designs/zeus-standalone-session.md`（`decided`，待建 M28）；`design-change-loop` 已 `implemented`，其余同前。
+- 下一步：M28 建契约（Zeus 独立会话与标题）；之后 M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -61,6 +61,7 @@
 
 未启动：
 
+- M28 Zeus 独立会话与标题（设计定稿，待建 M 契约）。
 - M7 后续：P1/P2 层内容补全与逐层复核按需排。
 
 ## 3. 测量基线
@@ -148,3 +149,4 @@
 | 74 | 2026-11-28 | M27 设计变更回流与双会话指针设计定稿：task 固定段、review FAIL(design)、brief 显示 blocked 与设计 hash（ADR-0028）；待建 L 契约 |
 | 75 | 2026-11-28 | M27 实现完成（T0044 `review`）：设计变更请求、FAIL(design)、brief blocked/hash、测试；下一步复核与验收 |
 | 76 | 2026-11-28 | T0044 验收归档：设计变更回流与双会话指针 |
+| 77 | 2026-11-28 | M28 Zeus 独立会话与标题设计定稿（ADR-0029）：resident 会话不归属工作区、打开时解绑、标题固定 Zeus；待建 M 契约 |
