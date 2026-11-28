@@ -186,6 +186,8 @@ test("the bundle registers the sidebar entry, the page and the notice", () => {
   assert.ok(injected.includes("sidebar.panellist"));
   assert.ok(injected.includes("main"));
   assert.ok(injected.includes("shell.overlay"));
+  assert.ok(injected.includes("conversation.chat.markdown.fence"), "the mermaid fence layer is missing");
+  assert.ok(entries.some((entry) => entry.entry.key === "mermaid"), "the mermaid fence layer has no key");
   const names = entryNames(entries);
   assert.ok(names.includes("sidebar.panellist:hnflow"));
   assert.ok(names.includes("main:hnflow"));

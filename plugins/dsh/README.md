@@ -34,6 +34,12 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 | 运行 | 左栏流程/运行/收件箱，人工门禁与交付在收件箱 |
 | 会话标签 | 会话标签行里的 `HNFlow` 标签，列出当前会话的 HNFlow 运行；只有当前显示的会话处于 HNFlow 模式时这个标签才出现 |
 
+## Mermaid 图
+
+消息里的 ` ```mermaid ` 围栏在流式输出时先显示源码，消息落定后渲染成 SVG；可切回源码，图内支持滚轮缩放、拖拽平移和复位。解析失败、内容为空、超过 20k 字符或含 `image`/`click` 时保留源码并提示原因。
+
+渲染器是随包发布的 `client.mermaid.js`（mermaid 11.12.2，MIT，许可见 `vendor/mermaid.LICENSE`），首次遇到 mermaid 围栏时才按需加载，不进入首屏 bundle。
+
 ## 常驻 Agent（可选）
 
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在

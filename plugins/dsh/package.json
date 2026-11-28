@@ -13,11 +13,13 @@
   "files": [
     "index.js",
     "client.js",
+    "client.mermaid.js",
     "lib/",
     "capability/",
     "resident/",
     "skills/",
     "examples/",
+    "vendor/",
     "cordis.patch.yml"
   ],
   "scripts": {

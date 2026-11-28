@@ -4299,6 +4299,312 @@ function createHnflowModule(require) {
       return typeof held === "string" ? held : null;
     }
 
+    /** Session-scoped slot that decorates one Markdown code fence. */
+    const MERMAID_FENCE_NAME = "conversation.chat.markdown.fence";
+    /** Stable id for this language layer. */
+    const MERMAID_FENCE_ID = "dsh-hnflow/fence/mermaid";
+    /** Chunk filename; the host only loads names matching client.<name>.js. */
+    const MERMAID_CHUNK = "./client.mermaid.js";
+
+    /** The chunk loader bound by `apply`, or null in hosts without one. */
+    let mermaidChunkRequire = null;
+    /** One in-flight chunk load shared by every fence. */
+    let mermaidLoad = null;
+    /** Theme the mermaid instance was initialized with. */
+    let mermaidTheme = null;
+    /** Monotonic render id, kept outside React so two fences never collide. */
+    let mermaidSeq = 0;
+
+    /**
+     * Registration for the language-keyed fence slot.
+     * @returns {Record<string, string>} slot entry.
+     */
+    function mermaidFenceDefinition() {
+      return { name: MERMAID_FENCE_NAME, key: "mermaid", id: MERMAID_FENCE_ID };
+    }
+
+    /**
+     * Load the mermaid chunk once and return its namespace.
+     * @returns {Promise<Record<string, any>>} mermaid api.
+     */
+    function loadMermaid() {
+      if (mermaidLoad !== null) return mermaidLoad;
+      mermaidLoad = Promise.resolve()
+        .then(() => {
+          if (mermaidChunkRequire === null) throw new Error("chunk loader unavailable");
+          return mermaidChunkRequire(MERMAID_CHUNK);
+        })
+        .then((loaded) => {
+          const api = loaded?.default ?? loaded?.mermaid ?? globalThis.mermaid ?? loaded;
+          if (!api || typeof api.initialize !== "function" || typeof api.render !== "function") {
+            throw new Error("mermaid chunk has no renderer");
+          }
+          return api;
+        })
+        .catch((error) => {
+          mermaidLoad = null;
+          throw error;
+        });
+      return mermaidLoad;
+    }
+
+    /**
+     * Reject content that mermaid must not execute or fetch.
+     * @param {unknown} source - fence body.
+     * @returns {{code: string, reason: string|null}} cleaned code and refusal reason.
+     */
+    function sanitizeMermaid(source) {
+      const original = typeof source === "string" ? source : "";
+      const code = original.replace(/^\s*%%\{.*?\}%%\s*$/gmu, "").trim();
+      if (code.length === 0) return { code, reason: "空图" };
+      if (code.length > 20000) return { code, reason: "图过大" };
+      if (/\b(?:image|img)\b/iu.test(code)) return { code, reason: "不支持外部图片" };
+      if (/\bclick\b/iu.test(code)) return { code, reason: "不支持 click 指令" };
+      return { code, reason: null };
+    }
+
+    /**
+     * Pick the mermaid theme from the document's current mode.
+     * @returns {"dark"|"default"} mermaid theme name.
+     */
+    function mermaidThemeName() {
+      try {
+        const root = document?.documentElement;
+        const explicit = root?.dataset?.theme ?? root?.dataset?.colorMode;
+        if (explicit === "dark") return "dark";
+        if (explicit === "light") return "default";
+        if (root?.classList?.contains("dark")) return "dark";
+        if (typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
+      } catch {
+        // no document (SSR or a partial host): keep the light theme
+      }
+      return "default";
+    }
+
+    /** Remove the temporary nodes mermaid leaves when `render` throws. */
+    function clearMermaidRender(renderId) {
+      if (typeof document === "undefined") return;
+      for (const prefix of ["d", "i"]) {
+        try {
+          document.getElementById(prefix + renderId)?.remove();
+        } catch {
+          // the render host may already be gone
+        }
+      }
+    }
+
+    /** Fence layer: source while streaming, SVG after settle, controls when drawn. */
+    const mermaidFenceStyles = {
+      root: { display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 },
+      toolbar: { display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" },
+      button: {
+        height: "24px",
+        padding: "0 8px",
+        borderRadius: "var(--dsw-radius-sm, 6px)",
+        border: "1px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.28))",
+        background: "transparent",
+        color: "var(--dsw-alias-label-secondary, inherit)",
+        fontFamily: "inherit",
+        fontSize: "12px",
+        lineHeight: "20px",
+        cursor: "pointer"
+      },
+      active: { background: "var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.18))" },
+      viewport: {
+        position: "relative",
+        overflow: "hidden",
+        minHeight: "120px",
+        border: "1px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.28))",
+        borderRadius: "var(--dsw-radius-md, 8px)",
+        cursor: "grab",
+        touchAction: "none"
+      },
+      canvas: { transformOrigin: "0 0", width: "max-content", padding: "12px" },
+      source: { minWidth: 0 },
+      note: { color: "var(--dsw-alias-label-tertiary, inherit)", fontSize: "12px" }
+    };
+
+    /**
+     * Decorate `mermaid` fences in the Chat flow.
+     * @param {Record<string, any>} props - `code`, `streaming` and the plain code block.
+     * @returns {any} React element.
+     */
+    function MermaidFenceLayer(props) {
+      const code = typeof props.code === "string" ? props.code : "";
+      const streaming = props.streaming === true;
+      const [view, setView] = react.useState("source");
+      const [svg, setSvg] = react.useState("");
+      const [failure, setFailure] = react.useState(null);
+      const [scale, setScale] = react.useState(1);
+      const [offset, setOffset] = react.useState({ x: 0, y: 0 });
+      const drag = react.useRef({ active: false, x: 0, y: 0, ox: 0, oy: 0 });
+      const viewportRef = react.useRef(null);
+      const drawn = !streaming && failure === null && svg.length > 0;
+
+      react.useEffect(() => {
+        const node = viewportRef.current;
+        if (node === null || !drawn || view !== "diagram") return undefined;
+        const onWheel = (event) => {
+          event.preventDefault();
+          setScale((current) => Math.min(4, Math.max(0.4, current * (event.deltaY < 0 ? 1.1 : 0.9))));
+        };
+        node.addEventListener("wheel", onWheel, { passive: false });
+        return () => node.removeEventListener("wheel", onWheel);
+      }, [drawn, view]);
+
+      react.useEffect(() => {
+        if (streaming) {
+          setSvg("");
+          setFailure(null);
+          setView("source");
+          return undefined;
+        }
+        const cleaned = sanitizeMermaid(code);
+        if (cleaned.reason !== null) {
+          setSvg("");
+          setFailure(cleaned.reason);
+          setView("source");
+          return undefined;
+        }
+        let cancelled = false;
+        const renderId = `dsh-mermaid-${++mermaidSeq}`;
+        setFailure(null);
+        setSvg("");
+        setScale(1);
+        setOffset({ x: 0, y: 0 });
+        loadMermaid()
+          .then(async (api) => {
+            const theme = mermaidThemeName();
+            if (mermaidTheme !== theme) {
+              api.initialize({
+                startOnLoad: false,
+                securityLevel: "strict",
+                maxTextSize: 20000,
+                maxEdges: 500,
+                theme
+              });
+              mermaidTheme = theme;
+            }
+            const rendered = await api.render(renderId, cleaned.code);
+            if (!cancelled) {
+              setSvg(rendered.svg);
+              setView("diagram");
+            }
+          })
+          .catch((error) => {
+            clearMermaidRender(renderId);
+            if (!cancelled) {
+              setSvg("");
+              setFailure(error instanceof Error ? error.message : String(error));
+              setView("source");
+            }
+          });
+        return () => {
+          cancelled = true;
+          clearMermaidRender(renderId);
+        };
+      }, [code, streaming]);
+
+      const zoom = (factor) => {
+        setScale((current) => Math.min(4, Math.max(0.4, current * factor)));
+      };
+      const onPointerDown = (event) => {
+        if (!drawn) return;
+        drag.current = { active: true, x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        event.currentTarget.style.cursor = "grabbing";
+      };
+      const onPointerMove = (event) => {
+        if (!drag.current.active) return;
+        setOffset({
+          x: drag.current.ox + event.clientX - drag.current.x,
+          y: drag.current.oy + event.clientY - drag.current.y
+        });
+      };
+      const onPointerUp = (event) => {
+        if (!drag.current.active) return;
+        drag.current.active = false;
+        event.currentTarget.releasePointerCapture?.(event.pointerId);
+        event.currentTarget.style.cursor = "grab";
+      };
+
+      return h(
+        "div",
+        { style: mermaidFenceStyles.root },
+        h(
+          "div",
+          { style: mermaidFenceStyles.toolbar },
+          h(
+            "button",
+            {
+              type: "button",
+              style: { ...mermaidFenceStyles.button, ...(view === "diagram" && drawn ? mermaidFenceStyles.active : {}) },
+              "aria-pressed": view === "diagram" && drawn,
+              disabled: !drawn,
+              onClick: () => setView("diagram")
+            },
+            "图"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              style: { ...mermaidFenceStyles.button, ...(view === "source" || !drawn ? mermaidFenceStyles.active : {}) },
+              "aria-pressed": view === "source" || !drawn,
+              onClick: () => setView("source")
+            },
+            "源码"
+          ),
+          drawn
+            ? h(
+                "span",
+                { style: { display: "inline-flex", gap: "4px" } },
+                h("button", { type: "button", style: mermaidFenceStyles.button, onClick: () => zoom(1.2), title: "放大" }, "+"),
+                h("button", { type: "button", style: mermaidFenceStyles.button, onClick: () => zoom(1 / 1.2), title: "缩小" }, "−"),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    style: mermaidFenceStyles.button,
+                    onClick: () => {
+                      setScale(1);
+                      setOffset({ x: 0, y: 0 });
+                    },
+                    title: "复位"
+                  },
+                  "复位"
+                )
+              )
+            : null
+        ),
+        failure !== null ? h("div", { style: mermaidFenceStyles.note }, `mermaid 未渲染：${failure}`) : null,
+        drawn && view === "diagram"
+          ? h(
+              "div",
+              {
+                style: mermaidFenceStyles.viewport,
+                ref: viewportRef,
+                role: "group",
+                "aria-label": "mermaid 图",
+                onPointerDown,
+                onPointerMove,
+                onPointerUp,
+                onPointerCancel: onPointerUp
+              },
+              h("div", {
+                style: {
+                  ...mermaidFenceStyles.canvas,
+                  transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`
+                },
+                role: "img",
+                "aria-label": "mermaid 图",
+                dangerouslySetInnerHTML: { __html: svg }
+              })
+            )
+          : h("div", { style: mermaidFenceStyles.source }, props.children ?? h("pre", null, code))
+      );
+    }
+
     /**
      * Client plugin body.
      * @param {Record<string, any>} ctx - client context.
@@ -4307,6 +4613,13 @@ function createHnflowModule(require) {
     function apply(ctx) {
       if (wired.has(ctx)) return;
       wired.add(ctx);
+
+      mermaidChunkRequire = typeof require?.async === "function" ? (name) => require.async(name) : null;
+      try {
+        ctx.slots.inject(MERMAID_FENCE_NAME, () => ctx.slots.register(mermaidFenceDefinition(), MermaidFenceLayer));
+      } catch {
+        // profiles without the Chat flow keep the rest of the surface
+      }
 
       registerSlot(ctx, "sidebar.panellist", (slots) => slots.register({ name: "sidebar.panellist", id: PANEL_ID, order: 15, label: () => "HNFlow" }));
       registerSlot(ctx, "main", (slots) => slots.register({ name: "main", key: PANEL_ID, inject: () => ({ ctx }) }, HnflowPage));
@@ -4436,7 +4749,7 @@ function createHnflowModule(require) {
     exports.apply = apply;
     exports.inject = inject;
     /** Pure helpers, exported for the contract tests. */
-    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, runLabel };
+    exports.internals = { layoutFlow, edgePath, shortPath, nodeStatuses, rightTabDefinition, residentTabDefinition, residentCardLines, residentWorkerId, residentSettingsSummary, runLabel, mermaidFenceDefinition, sanitizeMermaid };
     return module.exports;
 }
 
