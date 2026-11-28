@@ -1,16 +1,16 @@
 # HNFlow 开发计划
 
-- revision：83
+- revision：84
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话已落地（ADR-0011 至 ADR-0030）；T0019–T0046 已验收；M29 完成。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面已落地（ADR-0011 至 ADR-0031）；T0019–T0047 已验收；M30a 完成。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-operations.md`（M30，decided，待建契约）；`docs/designs/zeus-workspace-session.md` 已由 T0046 实现；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
-- 下一步：M30a/M30b Zeus Work Thread；其后 M7 Unity 后续层复核。
-- 待拍板：无。
+- 进行中的设计：`docs/designs/zeus-operations.md`（M30b 客户端 hub，decided；依赖 DSH 多会话线程 API）；`docs/designs/zeus-workspace-session.md` 已由 T0046 实现；`docs/designs/zeus-standalone-session.md` 已由 M29 取代。
+- 下一步：M30b 客户端 hub（宿主 API 未就绪则阻塞）；其后 M7 Unity 后续层复核。
+- 待拍板：M30b 是否扩展 DSH 客户端多会话 API，或先转 M7。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
 ## 1. 目标
@@ -51,6 +51,7 @@
 - M26b 批量复核（T0043）
 - M27 设计变更回流与双会话指针（T0044；ADR-0028）
 - M28 Zeus 独立会话与标题（T0045；ADR-0029；工作区归属由 M29 取代）
+- M30a Zeus Work Thread 插件面（T0047；账本、路由、handoff、右侧线程页）
 
 进行中：
 
@@ -58,13 +59,12 @@
 
 下一步：
 
-- M30a Zeus Work Thread 插件面（账本、路由、handoff、brief；L 契约）。
 - M30b Zeus Work Thread 客户端 hub（依赖 DSH 多会话线程 API；未就绪则阻塞）。
-- M29 待验收；M7 Unity 后续层复核。
+- M7 Unity 后续层复核。
 
 未启动：
 
-- M30a/M30b Zeus Work Thread 单入口。
+- M30b Zeus Work Thread 客户端 hub（宿主 API 未就绪，待拍板）。
 - M7 后续：P1/P2 层内容补全与逐层复核按需排。
 
 ## 3. 测量基线
@@ -159,3 +159,4 @@
 | 81 | 2026-11-28 | Zeus 工作与编排设计定稿（ADR-0031）：单入口 Work Thread、active Agent 前台路由；知识/能力/计划/派发并入 `zeus-operations.md`；不保留独立 work-thread 草案；M30a/M30b 待建 |
 | 82 | 2026-11-28 | T0046 验收归档：Zeus 普通会话归属 DSHWorkspace |
 | 83 | 2026-11-28 | T0047 验收归档：Work Thread 账本、路由与 handoff |
+| 84 | 2026-11-28 | M30a 完成：T0047 已验收；M30b 客户端 hub 依赖 DSH 多会话 API，列为待拍板 |

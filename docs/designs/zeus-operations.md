@@ -348,6 +348,8 @@ startActivation({
 - **M30a（HNFlow 插件）**：Thread 账本、Agent 交互契约、路由状态机、handoff、task/design 指针、`brief` 展示；不依赖 DSH 新 API，可先用 deep link 验证。
 - **M30b（客户端 hub）**：多会话统一 Thread、输入路由、流式合并、Agent 标识、审批动作；依赖 DSH 客户端 API，未就绪则阻塞，不伪造。
 
+状态（2026-11-28）：M30a 已由 T0047 实现并验收；M30b 未启动，等待宿主多会话 API 或用户决定转 M7。
+
 建议 M30a 为 L 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`；scope 覆盖 `plugins/dsh/lib/work-thread/**`、`plugins/dsh/client.js`、`plugins/dsh/index.js`、`plugins/dsh/test/**`、`capability-groups/core/agents/**`、`plugins/dsh/README.md`。
 
 验收：
