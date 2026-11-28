@@ -365,6 +365,11 @@ test('dispatch runs a worker, settles success silently and wakes on failure', as
   acts[0].resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'one\ntwo' }] })
   await waitFor(async () => (await store.getTask(success.id)).status === 'done')
   assert.equal(wakes.length, 0, 'a successful worker must stay silent')
+  const done = await store.getTask(success.id)
+  assert.equal(done.chat.lastAssistant, 'one\ntwo', 'the final report survives the settle')
+  assert.equal(done.progress.phase, 'idle')
+  assert.equal(done.progress.running, false)
+  assert.equal(done.worker.running, false)
 
   const failure = await service.createTask({ title: 'bad', brief: 'fail', cwd: '/w' })
   await service.dispatch(failure.id, { parent: { id: 's-res' }, sessionId: 's-res' })
@@ -406,6 +411,9 @@ test('a worker that never settles times out and wakes the resident', async (t) =
   await waitFor(async () => (await store.getTask(task.id)).status === 'blocked' && wakes.length === 1)
   assert.equal(wakes.length, 1)
   assert.match(wakes[0].text, /timed out/u)
+  const blocked = await store.getTask(task.id)
+  assert.match(blocked.chat.lastAssistant, /timed out/u)
+  assert.equal(blocked.progress.phase, 'idle')
 })
 
 test('open marks a worker left running by a previous process as interrupted', async (t) => {

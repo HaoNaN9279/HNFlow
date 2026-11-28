@@ -24,6 +24,17 @@ export const LEDGER_VERSION = 1
 export const TASK_STATUSES = Object.freeze(['queued', 'running', 'waiting', 'blocked', 'done', 'failed', 'cancelled'])
 
 const TASK_ID = /^RT-\d{4,}$/u
+const SETTLED_STATUSES = new Set(['blocked', 'done', 'failed', 'cancelled'])
+
+/** Empty card-side chat summary. */
+export function emptyChat() {
+  return { lastUser: '', lastAssistant: '', lastEventType: '', updatedAt: null }
+}
+
+/** Empty card-side progress. */
+export function emptyProgress() {
+  return { phase: 'idle', running: false, turn: null, lastEventAt: null }
+}
 
 /**
  * Keep a report inside the card budget.
@@ -33,6 +44,35 @@ const TASK_ID = /^RT-\d{4,}$/u
 function clampReport(value) {
   const lines = String(value).split('\n')
   return lines.slice(0, RESIDENT_DEFAULTS.reportMaxLines).join('\n')
+}
+
+/**
+ * Clamp a chat summary to 500 characters.
+ * @param {unknown} value - text.
+ * @returns {string} clamped text.
+ */
+function clampText(value) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return text.length > 500 ? text.slice(0, 500) : text
+}
+
+/**
+ * Merge one sparse telemetry patch into a task.
+ * @param {Record<string, any>} task - stored task.
+ * @param {{chat?: Record<string, any>, progress?: Record<string, any>, worker?: Record<string, any>}} [patch] - view fields.
+ * @returns {void}
+ */
+function mergeTelemetry(task, patch) {
+  if (patch?.chat !== undefined) task.chat = { ...emptyChat(), ...(task.chat ?? {}), ...patch.chat }
+  if (patch?.progress !== undefined) task.progress = { ...emptyProgress(), ...(task.progress ?? {}), ...patch.progress }
+  if (patch?.worker !== undefined) {
+    const base = typeof task.worker === 'string'
+      ? { sessionId: task.worker }
+      : (task.worker !== null && typeof task.worker === 'object' ? task.worker : {})
+    task.worker = { ...base, ...patch.worker }
+  }
+  if ('lastUser' in (patch?.chat ?? {})) task.chat.lastUser = clampText(task.chat.lastUser)
+  if ('lastAssistant' in (patch?.chat ?? {})) task.chat.lastAssistant = clampText(task.chat.lastAssistant)
 }
 
 /**
@@ -74,6 +114,8 @@ export function parseLedger(value) {
     if (!Array.isArray(task.events)) {
       throw failure('ledger-invalid', `resident task ${id} must keep its events in an array`)
     }
+    task.chat = { ...emptyChat(), ...(task.chat ?? {}) }
+    task.progress = { ...emptyProgress(), ...(task.progress ?? {}) }
     highest = Math.max(highest, Number(id.slice(3)))
   }
   const storedNext = Number.isInteger(source.next) && source.next > 0 ? source.next : 1
@@ -235,6 +277,8 @@ export function createResidentStore(options) {
           pendingApproval: false,
           unread: false,
           lastEvent: null,
+          chat: emptyChat(),
+          progress: emptyProgress(),
           events: [],
           createdAt: at,
           updatedAt: at,
@@ -301,6 +345,51 @@ export function createResidentStore(options) {
         await load()
         const task = taskOrThrow(id)
         append(task, { kind: 'reply', text: requireText(text, 'text'), unread: true })
+        await save()
+        return clone(task)
+      })
+    },
+
+    /**
+     * Patch the bounded session view shown on the card.
+     * @param {string} id - task id.
+     * @param {{chat?: Record<string, any>, progress?: Record<string, any>, worker?: Record<string, any>}} patch - view fields.
+     * @returns {Promise<Record<string, any>>} updated task.
+     */
+    updateTelemetry(id, patch) {
+      return serial(async () => {
+        await load()
+        const task = taskOrThrow(id)
+        if (SETTLED_STATUSES.has(task.status)) throw failure('task-settled', `resident task ${id} is already ${task.status}`)
+        mergeTelemetry(task, patch)
+        task.updatedAt = now()
+        await save()
+        return clone(task)
+      })
+    },
+
+    /**
+     * Write the final telemetry and status in one serial transaction.
+     * @param {string} id - task id.
+     * @param {{
+     *   status: string,
+     *   report?: string | null,
+     *   unread?: boolean,
+     *   telemetry?: {chat?: Record<string, any>, progress?: Record<string, any>, worker?: Record<string, any>},
+     * }} input - final state.
+     * @returns {Promise<Record<string, any>>} updated task.
+     */
+    finalizeTask(id, input) {
+      return serial(async () => {
+        await load()
+        const task = taskOrThrow(id)
+        if (task.status === 'cancelled') return clone(task)
+        if (!TASK_STATUSES.includes(input?.status)) throw failure('status-invalid', `unknown resident status: ${String(input?.status)}`)
+        mergeTelemetry(task, input.telemetry)
+        task.status = input.status
+        if (input.report !== undefined) task.report = input.report === null ? null : clampReport(input.report)
+        if (input.unread !== undefined) task.unread = input.unread === true
+        task.updatedAt = now()
         await save()
         return clone(task)
       })

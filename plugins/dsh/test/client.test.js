@@ -261,6 +261,7 @@ test("the bundle exposes pure layout helpers", () => {
   assert.equal(exports.internals.runLabel({ flowName: "f", status: "succeeded" }), "f · succeeded");
   assert.equal(exports.internals.rightTabDefinition().kind, "hnflow.inbox");
   assert.equal(exports.internals.residentTabDefinition().kind, "resident.tasks");
+  assert.equal(exports.internals.residentTabDefinition().title(), "Zeus");
   assert.equal(exports.internals.workThreadTabDefinition().kind, "resident.threads");
   assert.deepEqual(
     exports.internals.workThreadCardLines({
@@ -282,6 +283,23 @@ test("the bundle exposes pure layout helpers", () => {
       lastEvent: { text: "worker needs an approval" },
     }),
     ["waiting", "worker s-2", "未读", "待批", "worker needs an approval"],
+  );
+  assert.deepEqual(
+    exports.internals.residentCardLines({
+      status: "running",
+      worker: { sessionId: "s-2" },
+      progress: { phase: "running" },
+      chat: { lastUser: "go", lastAssistant: "done" },
+    }),
+    ["running", "worker s-2", "运行中"],
+  );
+  assert.deepEqual(
+    exports.internals.residentCardLines({
+      status: "waiting",
+      worker: { sessionId: "s-2", title: "Fix the bug" },
+      progress: { phase: "waiting-approval", lastEventAt: "2026-11-28T00:00:00.000Z" },
+    }),
+    ["waiting", "Fix the bug", "待审批", "2026-11-28T00:00:00.000Z"],
   );
   assert.equal(exports.internals.residentWorkerId({ worker: { sessionId: "s-3" } }), "s-3");
   assert.deepEqual(

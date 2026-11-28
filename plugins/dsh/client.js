@@ -3889,13 +3889,13 @@ function createHnflowModule(require) {
       const [selected, setSelected] = react.useState("");
       const [draft, setDraft] = react.useState("");
       const [busy, setBusy] = react.useState(false);
+      const canReply = preset === "resident";
 
       /**
        * Reload the ledger.
        * @returns {Promise<void>} resolves once rendered.
        */
       const reload = async () => {
-        if (preset !== null && preset !== "resident") return;
         try {
           const payload = await requestJson(RESIDENT_TASKS_PATH);
           setTasks(Array.isArray(payload.tasks) ? payload.tasks : []);
@@ -3906,7 +3906,6 @@ function createHnflowModule(require) {
       };
 
       react.useEffect(() => {
-        if (preset !== null && preset !== "resident") return undefined;
         void reload();
         const timer = window.setInterval(() => { void reload(); }, 4000);
         return () => { window.clearInterval(timer); };
@@ -3956,13 +3955,9 @@ function createHnflowModule(require) {
         setError("宿主没有打开会话的接口；请到会话列表打开该 worker。");
       };
 
-      if (preset !== null && preset !== "resident") {
-        return h("div", { style: styles.empty }, "只在常驻（resident）会话显示任务。");
-      }
-
       return h("div", { style: styles.page },
         h("div", { style: styles.tabbar },
-          h("span", { style: { fontSize: "13px", fontWeight: 600 } }, "任务"),
+          h("span", { style: { fontSize: "13px", fontWeight: 600 } }, "Zeus"),
           h("button", { style: styles.linkButton, onClick: () => { void reload(); } }, busy ? "刷新中…" : "刷新"),
         ),
         note.length > 0 ? h("div", { style: styles.okBox }, note) : null,
@@ -3974,6 +3969,12 @@ function createHnflowModule(require) {
               h("div", { style: styles.cardTitle }, `${task.id} ${task.title}`),
               h("div", { style: styles.meta }, residentCardLines(task).join(" · ")),
               typeof task.brief === "string" && task.brief.length > 0 ? h("div", { style: styles.meta }, task.brief) : null,
+              typeof task?.chat?.lastUser === "string" && task.chat.lastUser.length > 0
+                ? h("div", { style: styles.meta }, `用户：${task.chat.lastUser}`)
+                : null,
+              typeof task?.chat?.lastAssistant === "string" && task.chat.lastAssistant.length > 0
+                ? h("div", { style: styles.meta }, `助手：${task.chat.lastAssistant}`)
+                : null,
               h("div", { style: { display: "flex", gap: "8px", alignItems: "center" } },
                 residentWorkerId(task) !== ""
                   ? h("button", {
@@ -3983,9 +3984,15 @@ function createHnflowModule(require) {
                     onClick: () => { openWorker(residentWorkerId(task)); },
                   }, "打开 worker")
                   : null,
-                h("button", { style: styles.button, onClick: () => { setSelected(selected === task.id ? "" : task.id); setNote(""); } }, selected === task.id ? "收起" : "回复"),
+                h("button", {
+                  style: styles.button,
+                  onClick: () => { void openZeus(ctx).catch((failure) => { setError(String(failure?.message ?? failure)); }); },
+                }, "打开 Zeus"),
+                canReply
+                  ? h("button", { style: styles.button, onClick: () => { setSelected(selected === task.id ? "" : task.id); setNote(""); } }, selected === task.id ? "收起" : "回复")
+                  : null,
               ),
-              selected === task.id
+              canReply && selected === task.id
                 ? h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
                   h("textarea", { style: styles.input, value: draft, placeholder: "回复这条任务…", onChange: (event) => { setDraft(event.target.value); } }),
                   h("button", { style: styles.buttonPrimary, disabled: busy || draft.trim().length === 0, onClick: () => { void sendReply(task); } }, busy ? "发送中…" : "发送回复"),
@@ -4152,9 +4159,20 @@ function createHnflowModule(require) {
     function residentCardLines(task) {
       const pieces = [String(task.status ?? "queued")];
       const worker = residentWorkerId(task);
-      if (worker.length > 0) pieces.push(`worker ${worker}`);
+      const workerTitle = typeof task?.worker?.title === "string" ? task.worker.title.trim() : "";
+      if (workerTitle.length > 0) pieces.push(workerTitle);
+      else if (worker.length > 0) pieces.push(`worker ${worker}`);
+      const phase = task?.progress?.phase;
+      if (typeof phase === "string" && phase.length > 0) {
+        const labels = { running: "运行中", idle: "空闲", "waiting-approval": "待审批", error: "失败" };
+        pieces.push(labels[phase] ?? phase);
+      } else if (task?.worker?.running === true) {
+        pieces.push("运行中");
+      }
       if (task.unread === true) pieces.push("未读");
       if (task.pendingApproval === true) pieces.push("待批");
+      const activity = task?.progress?.lastEventAt ?? task?.chat?.updatedAt;
+      if (typeof activity === "string" && activity.length > 0) pieces.push(activity);
       if (task.lastEvent && typeof task.lastEvent.text === "string") pieces.push(task.lastEvent.text);
       return pieces;
     }
@@ -4376,8 +4394,8 @@ function createHnflowModule(require) {
         id: RESIDENT_KIND,
         kind: RESIDENT_KIND,
         priority: "extension",
-        title: () => "任务",
-        guide: [{ id: "resident-tasks", order: 60, title: () => "常驻任务", description: () => "任务卡片、回复与 worker 入口" }],
+        title: () => "Zeus",
+        guide: [{ id: "resident-tasks", order: 60, title: () => "Zeus", description: () => "后台任务状态、最近对话与 worker 入口" }],
       };
     }
 
@@ -4845,7 +4863,7 @@ function createHnflowModule(require) {
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RIGHT_KIND, inject: () => ({ ctx }) }, HnflowPage));
           registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RIGHT_KIND }, () => h("span", null, "HNFlow")));
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: RESIDENT_KIND, inject: () => ({ ctx }) }, ResidentPage));
-          registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RESIDENT_KIND }, () => h("span", null, "任务")));
+          registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: RESIDENT_KIND }, () => h("span", null, "Zeus")));
           registerSlot(ctx, "sidebar.right.pane.tab", (slots) => slots.register({ name: "sidebar.right.pane.tab", key: WORK_THREAD_KIND, inject: () => ({ ctx }) }, WorkThreadPage));
           registerSlot(ctx, "sidebar.right.pane.tab.title", (slots) => slots.register({ name: "sidebar.right.pane.tab.title", key: WORK_THREAD_KIND }, () => h("span", null, "线程")));
         });

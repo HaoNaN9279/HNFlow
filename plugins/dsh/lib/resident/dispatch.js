@@ -112,13 +112,34 @@ export function createResidentDispatch(options) {
         const task = await store.getTask(id)
         if (task === null || task.status === 'cancelled') return
         const report = reportText(outcome.report)
+        const at = new Date().toISOString()
         if (outcome.kind === 'success') {
-          await store.updateTask(id, { status: 'done', report, unread: false })
+          const finalized = await store.finalizeTask(id, {
+            status: 'done',
+            report,
+            unread: false,
+            telemetry: {
+              chat: { lastAssistant: report || 'worker finished', lastEventType: 'done', updatedAt: at },
+              progress: { phase: 'idle', running: false, lastEventAt: at },
+              worker: { running: false },
+            },
+          })
+          if (finalized.status !== 'done') return
           await store.appendEvent(id, { kind: 'done', text: 'worker finished', unread: false })
           return
         }
         const status = outcome.kind === 'timeout' ? 'blocked' : 'failed'
-        await store.updateTask(id, { status, report, unread: true })
+        const finalized = await store.finalizeTask(id, {
+          status,
+          report,
+          unread: true,
+          telemetry: {
+            chat: { lastAssistant: report || `worker ${status}`, lastEventType: status, updatedAt: at },
+            progress: { phase: 'idle', running: false, lastEventAt: at },
+            worker: { running: false },
+          },
+        })
+        if (finalized.status !== status) return
         await store.appendEvent(id, { kind: status, text: report, unread: true })
         if (typeof wake === 'function') {
           const latest = await store.getTask(id)
