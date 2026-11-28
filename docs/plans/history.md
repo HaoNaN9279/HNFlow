@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0038 | M21 用户文档同步 | 三份用户文档不再把 Daedalus 写成现役；Athena/Metis/Hephaestus 与 capability-authoring 的描述一致；agent-workflow 设计转 implemented；plan 标 M21 … | ede992d | HaoNaN 2026-11-28 |
 | T0037 | 三 Agent 人设与制作技能化 | core 只保留 Athena/Metis/Hephaestus；Daedalus 删除；capability-authoring 薄 skill 存在；Athena 可独立做 S 档并给交接卡；Hephaestus 能建契约并写 sco… | 8864d4e | HaoNaN 2026-11-28 |
 | T0036 | Zeus 常驻 Agent 侧栏入口与身份 | 侧栏 New Session 行出现 Zeus；点击打开最近 resident 会话，无则新建；SOUL.md 在 prompt 首位；preset 显示 Zeus 而 id 仍为 resident；测试与 README 更新 | 5a2455d | HaoNaN 2026-11-28 |
 | T0035 | mermaid 收尾文档与基线 | 新增 chat-mermaid spec；ARCHITECTURE 补客户端 fence 入口；plan 基线更新为 6456B/556 字/9 技能；设计草案转 implemented 并只留结论与链接 | 6e026a2 | HaoNaN 2026-11-28 |
