@@ -1,15 +1,14 @@
 # HNFlow 开发计划
 
-- revision：49
+- revision：50
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染已落地（ADR-0011 至 ADR-0023）；T0019–T0034 已验收，T0035 收尾中。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0036 已验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）、`docs/designs/agent-workflow.md`（`decided`；M21 待建）。
-- 下一步：M20 Zeus 常驻 Agent 侧栏入口（`sidebar.session.action` + SOUL.md + 显示名），设计见 `docs/designs/zeus-resident-entry.md`（`decided`，待建一个契约）。
+- 进行中的设计：`docs/designs/agent-workflow.md`（`decided`；M21 待建）。
 - 下一步：M21 三 Agent 协作与制作技能化（删 Daedalus + Athena S 档 + `capability-authoring`），设计见 `docs/designs/agent-workflow.md`（`decided`，待建两个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。

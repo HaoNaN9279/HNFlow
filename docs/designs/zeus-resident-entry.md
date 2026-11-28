@@ -1,7 +1,7 @@
 ---
 topic: zeus-resident-entry
 title: Zeus 常驻 Agent 侧栏入口与身份
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0022, ADR-0015]
 ---
