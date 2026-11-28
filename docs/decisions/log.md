@@ -27,6 +27,7 @@
 | ADR-0019 | 2026-11-28 | 提交门与任务变更边界 | `kind/scope` 声明范围；`guard` + 项目薄壳 hook；`archive` 写 history/plan |
 | ADR-0020 | 2026-11-28 | 会话内 mermaid 图渲染 | fence 层 + vendor UMD 懒加载；core 规则触发、skill 管语法 |
 | ADR-0021 | 2026-11-28 | 设计文档提交通道 | 设计文档用 `docs:` 提交，不需要活动任务；代码仍走任务 |
+| ADR-0022 | 2026-11-28 | Zeus 常驻 Agent 侧栏入口与身份 | `sidebar.session.action` 注入入口；SOUL.md 静态进 prompt；preset id 保持 `resident` |
 
 ## 台账
 
@@ -55,3 +56,4 @@
 | D0021 | 2026-11-28 | mermaid 渲染层进 `plugins/dsh`，vendor 11.12.2 UMD 懒加载；core 加常驻规则与按需 skill | 只加 skill 图不可见，只加渲染层触发不稳；离线、不 fork DSH、不加构建步骤 | M18；ADR-0020 |
 | D0022 | 2026-11-28 | mermaid 大图只读查看：左键拖拽平移、滚轮缩放、双击复位；“图/源码”两个互斥按钮切换 | 大图按 fit 显示后文字不可读；交互只改 transform，不引入编辑与 pan/zoom 依赖 | M18 |
 | D0023 | 2026-11-28 | 本项目开发默认以最终 token 成本与缓存命中为约束；能用代码完成的功能不交给 AI，AI 只做内容生成与决策 | 常驻提示词与会话前缀是固定成本，确定性逻辑用代码更稳、更省 token | 本项目 |
+| D0024 | 2026-11-28 | 常驻 Agent 入口用 `sidebar.session.action` 注入 Zeus 按钮；SOUL.md 静态进 resident prompt；preset id 保持 `resident` | 面板入口只切 main，无法绑定会话；静态 SOUL 稳定缓存前缀；保留旧会话 meta | M20；ADR-0022 |

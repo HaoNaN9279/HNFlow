@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：41
+- revision：42
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,8 +8,9 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道已落地（ADR-0011 至 ADR-0019、ADR-0021）；T0019–T0032 已验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）。
+- 进行中的设计：`docs/designs/mermaid-diagrams.md`（`decided`；M18 待建）、`docs/designs/zeus-resident-entry.md`（`decided`；M20 待建）。
 - 下一步：M18 会话内 mermaid 图（渲染层 + core 规则/skill），设计见 `docs/designs/mermaid-diagrams.md`（`decided`，待建三个契约）。
+- 下一步：M20 Zeus 常驻 Agent 侧栏入口（`sidebar.session.action` + SOUL.md + 显示名），设计见 `docs/designs/zeus-resident-entry.md`（`decided`，待建一个契约）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 6207B、技能索引 497 字（§3）。
@@ -48,6 +49,7 @@
 下一步：
 
 - M18 会话内 mermaid 图（设计 `decided`，待建渲染层、skill/规则与收尾三个任务）。
+- M20 Zeus 常驻 Agent 侧栏入口（设计 `decided`，待建一个 M 契约）。
 
 未启动：
 
@@ -103,3 +105,4 @@
 | 39 | 2026-11-28 | 设计文档提交通道设计定稿（ADR-0021）：`docs:` 提交只走设计真相层、不需要活动任务；代码仍走任务；M19 待建 T0031 |
 | 40 | 2026-11-28 | 设计文档提交通道任务号修正：T0031 已被 mermaid 设计定稿归档占用，改用 T0032，并修正设计/计划引用 |
 | 41 | 2026-11-28 | T0032 验收归档：设计文档提交通道 |
+| 42 | 2026-11-28 | M20 Zeus 常驻 Agent 入口设计定稿（ADR-0022）：`sidebar.session.action` 入口、SOUL.md、显示名 Zeus；preset id 保持 `resident`；待建一个 M 契约 |
