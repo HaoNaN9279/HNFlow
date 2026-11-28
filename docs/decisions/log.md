@@ -29,6 +29,7 @@
 | ADR-0021 | 2026-11-28 | 设计文档提交通道 | 设计文档用 `docs:` 提交，不需要活动任务；代码仍走任务 |
 | ADR-0022 | 2026-11-28 | Zeus 常驻 Agent 侧栏入口与身份 | `sidebar.session.action` 注入入口；SOUL.md 静态进 prompt；preset id 保持 `resident` |
 | ADR-0023 | 2026-11-28 | 三 Agent 协作、交接与制作技能化 | 删 Daedalus；人切换 + 交接卡；Athena 独立 S 档；制作流程进 `capability-authoring` skill |
+| ADR-0024 | 2026-11-28 | Zeus 会话自举不依赖工作区选择 | 新增 `/api/resident/session`；直接 `agents.create` 后 `openSession`；不绑定工作区、不默认 attach |
 
 ## 台账
 
@@ -60,3 +61,4 @@
 | D0024 | 2026-11-28 | 常驻 Agent 入口用 `sidebar.session.action` 注入 Zeus 按钮；SOUL.md 静态进 resident prompt；preset id 保持 `resident` | 面板入口只切 main，无法绑定会话；静态 SOUL 稳定缓存前缀；保留旧会话 meta | M20；ADR-0022 |
 | D0025 | 2026-11-28 | 删除 Daedalus；Athena 独立 S 档；切换仍由人，三人设用五行交接卡；制作流程新增 `capability-authoring` 薄 skill | Daedalus 只加载已有制作 skill，流程可由 skill 承担；自动切换需推翻 ADR-0012；交接卡把状态压回真相层 | M21；ADR-0023 |
 | D0026 | 2026-11-28 | 设计前现状问答按需读代码：先真相层定位，再用 `glob`/`grep`/`read` 追实现；回答带路径/行号并区分代码事实与文档；只读，不因问现状落草案 | 文档会滞后，用户问“现在”需要代码证据；全量审查成本高 | M22 |
+| D0027 | 2026-11-28 | Zeus 首次打开用宿主 `POST /api/resident/session` 自举会话，`cwd` 自动取 `$DSH_HOME/resident`，不选/不绑工作区；入口不再用 `startSession` 与 `workspaceExists` | 常驻 Agent 跨项目，强制选工作区违背语义；直接建会话不需要 workspace，只有 `cwd` 必需 | M23；ADR-0024 |

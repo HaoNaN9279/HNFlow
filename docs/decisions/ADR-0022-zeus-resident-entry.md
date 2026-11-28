@@ -1,6 +1,7 @@
 # ADR-0022 Zeus 常驻 Agent 侧栏入口与身份
 
 - 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/client.js`、`plugins/dsh/lib/resident/prompt.js`、`plugins/dsh/resident/SOUL.md`、`plugins/dsh/cordis.patch.yml`、`plugins/dsh/README.md`、`plugins/dsh/test/`
+- 后续修正：ADR-0024 取代本 ADR 第 2 条的 `startSession` 自举与工作区禁用；入口位置、SOUL.md、显示名与 preset id 继续有效。
 
 ## 问题
 

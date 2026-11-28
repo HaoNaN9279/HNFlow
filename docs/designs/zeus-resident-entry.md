@@ -6,6 +6,8 @@ updated: 2026-11-28
 related: [ADR-0022, ADR-0015]
 ---
 
+> 后续：首次打开的工作区选择与 `startSession` 自举已由 `docs/designs/zeus-session-bootstrap.md` 与 ADR-0024 修正（待实现）；入口位置、SOUL.md 与显示名不变。
+
 # Zeus 常驻 Agent 侧栏入口与身份
 
 ## 1. 目标与非目标
