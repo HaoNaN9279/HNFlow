@@ -218,6 +218,18 @@ export function createResidentService(options) {
     },
 
     /**
+     * Open the latest resident session, or create one without a workspace.
+     * @param {{sessionId?: string, cwd?: string}} [input] - optional session and cwd.
+     * @returns {Promise<Record<string, any>>} `{sessionId, created, cwd}`.
+     */
+    bootstrapSession(input) {
+      if (segments === undefined || segments === null || typeof segments.bootstrap !== 'function') {
+        throw Object.assign(new Error('the resident segment seam is not wired'), { code: 'session-unavailable' })
+      }
+      return segments.bootstrap(input)
+    },
+
+    /**
      * Store a human reply, then try to wake the resident session.
      *
      * The write happens even when no wake seam exists or the wake fails: the

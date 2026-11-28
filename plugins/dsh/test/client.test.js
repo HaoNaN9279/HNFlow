@@ -17,6 +17,7 @@ import test from "node:test";
 const react = {
   createElement: (type, props, ...children) => ({ type, props, children }),
   useState: (initial) => [initial, () => {}],
+  useRef: (initial) => ({ current: initial }),
   useEffect: () => {},
   Component: class Component {
     constructor(props) {
@@ -283,7 +284,7 @@ test("the bundle exposes pure layout helpers", () => {
   );
 });
 
-test("the Zeus entry opens the latest resident session instead of starting one", () => {
+test("the Zeus entry opens the latest resident session without a request", async () => {
   const { exports } = applyBundle();
   const snapshot = {
     byId: {
@@ -293,8 +294,13 @@ test("the Zeus entry opens the latest resident session instead of starting one",
     },
   };
   let opened = "";
-  let started = 0;
-  const workspace = { openSession: (id) => { opened = id; }, startSession: () => { started += 1; } };
+  let requested = 0;
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    requested += 1;
+    throw new Error("the latest resident session must not need a request");
+  };
+  const workspace = { openSession: (id) => { opened = id; } };
   const ctx = {
     get: (name) => {
       if (name === "uiWorkspace") return workspace;
@@ -306,13 +312,14 @@ test("the Zeus entry opens the latest resident session instead of starting one",
   assert.deepEqual(exports.internals.zeusEntryState(ctx), {
     latestId: "resident-new",
     canOpen: true,
-    canStart: true,
     disabled: false,
     reason: "",
   });
-  exports.internals.openZeus(ctx);
+  const result = await exports.internals.openZeus(ctx);
+  assert.deepEqual(result, { sessionId: "resident-new", created: false });
   assert.equal(opened, "resident-new");
-  assert.equal(started, 0);
+  assert.equal(requested, 0);
+  globalThis.fetch = savedFetch;
 });
 
 test("equal timestamps pick a stable resident session", () => {
@@ -326,46 +333,168 @@ test("equal timestamps pick a stable resident session", () => {
   assert.equal(exports.internals.latestResidentSession(snapshot).id, "resident-a");
 });
 
-test("the Zeus entry starts a resident session when none exists", () => {
-  const { exports } = applyBundle();
-  let started = [];
-  const workspace = { startSession: (...args) => { started = args; } };
+test("the Zeus entry creates and opens a resident session without a workspace", async () => {
+  let posted = null;
+  const { exports } = applyBundle({
+    fetch: async (url, options) => {
+      posted = { url, options };
+      return new Response(JSON.stringify({ ok: true, sessionId: "s-new", created: true, cwd: "/tmp" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  let opened = "";
+  let refreshed = 0;
+  let snapshot = { byId: {} };
+  const order = [];
+  const workspace = { openSession: (id) => { assert.ok(snapshot.byId[id], `opens a retained session: ${id}`); opened = id; order.push("open"); } };
   const ctx = {
     get: (name) => {
       if (name === "uiWorkspace") return workspace;
-      if (name === "sessions") return { list: { getSnapshot: () => ({ byId: {} }) } };
+      if (name === "sessions") return {
+        list: { getSnapshot: () => snapshot },
+        refresh: async () => {
+          refreshed += 1;
+          if (refreshed === 2) {
+            snapshot = { byId: { "s-new": { id: "s-new", updatedAt: 1, projectionValues: { agentPreset: "resident" } } } };
+          }
+          order.push("refresh");
+        },
+      };
       return undefined;
     },
   };
   assert.deepEqual(exports.internals.zeusEntryState(ctx), {
     latestId: null,
-    canOpen: false,
-    canStart: true,
+    canOpen: true,
     disabled: false,
     reason: "",
   });
-  exports.internals.openZeus(ctx);
-  assert.deepEqual(started, [undefined, { agentPreset: "resident" }]);
+  const result = await exports.internals.openZeus(ctx);
+  assert.deepEqual(result, { sessionId: "s-new", created: true });
+  assert.equal(posted.url, "/api/resident/session");
+  assert.deepEqual(JSON.parse(posted.options.body), {});
+  assert.equal(opened, "s-new");
+  assert.equal(refreshed, 2);
+  assert.deepEqual(order, ["refresh", "refresh", "open"]);
 });
 
-test("the Zeus entry disables itself without a workspace, without an empty workspace list, or without a way to open the latest session", () => {
-  const { exports } = applyBundle();
-  const noWorkspace = { get: () => undefined };
-  assert.equal(exports.internals.zeusEntryState(noWorkspace).disabled, true);
-
-  const emptyWorkspace = {
+test("Zeus refreshes a pending catalog before deciding to create", async () => {
+  let snapshot = { byId: {} };
+  let requested = 0;
+  const { exports } = applyBundle({
+    fetch: async () => {
+      requested += 1;
+      throw new Error("a resident session exists after the refresh");
+    },
+  });
+  let opened = "";
+  const ctx = {
     get: (name) => {
-      if (name === "uiWorkspace") return { openSession: () => {}, startSession: () => {} };
-      if (name === "workspaces") return { list: { getSnapshot: () => ({ items: [] }) } };
+      if (name === "uiWorkspace") return { openSession: (id) => { opened = id; } };
+      if (name === "sessions") {
+        return {
+          list: { getSnapshot: () => snapshot },
+          refresh: async () => {
+            snapshot = { byId: { "resident-late": { id: "resident-late", updatedAt: 5, projectionValues: { agentPreset: "resident" } } } };
+          },
+        };
+      }
+      return undefined;
+    },
+  };
+  const result = await exports.internals.openZeus(ctx);
+  assert.deepEqual(result, { sessionId: "resident-late", created: false });
+  assert.equal(opened, "resident-late");
+  assert.equal(requested, 0);
+});
+
+test("Zeus retries opening once after refreshing the catalog", async () => {
+  let snapshot = {
+    byId: { "resident-a": { id: "resident-a", updatedAt: 10, projectionValues: { agentPreset: "resident" } } },
+  };
+  let opened = 0;
+  let refreshed = 0;
+  const { exports } = applyBundle();
+  const ctx = {
+    get: (name) => {
+      if (name === "uiWorkspace") {
+        return {
+          openSession: (id) => {
+            opened += 1;
+            if (opened === 1) {
+              snapshot = { byId: {} };
+              throw new Error("sessions.retain: unknown session resident-a");
+            }
+            assert.ok(snapshot.byId[id], `opens a session restored by the refresh: ${id}`);
+          },
+        };
+      }
+      if (name === "sessions") {
+        return {
+          list: { getSnapshot: () => snapshot },
+          refresh: async () => {
+            refreshed += 1;
+            snapshot = {
+              byId: { "resident-a": { id: "resident-a", updatedAt: 10, projectionValues: { agentPreset: "resident" } } },
+            };
+          },
+        };
+      }
+      return undefined;
+    },
+  };
+  const result = await exports.internals.openZeus(ctx);
+  assert.deepEqual(result, { sessionId: "resident-a", created: false });
+  assert.equal(opened, 2);
+  assert.equal(refreshed, 1);
+});
+
+test("a double click on Zeus creates one session", async () => {
+  let requested = 0;
+  /** @type {Function} */
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { exports } = applyBundle({
+    fetch: async () => {
+      requested += 1;
+      await gate;
+      return new Response(JSON.stringify({ ok: true, sessionId: "s-new", created: true, cwd: "/tmp" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  let opened = "";
+  const ctx = {
+    get: (name) => {
+      if (name === "uiWorkspace") return { openSession: (id) => { opened = id; } };
       if (name === "sessions") return { list: { getSnapshot: () => ({ byId: {} }) } };
       return undefined;
     },
   };
-  const empty = exports.internals.zeusEntryState(emptyWorkspace);
-  assert.equal(empty.disabled, true);
-  assert.equal(empty.reason, "没有可用工作区");
+  const node = exports.internals.ZeusEntry({ ctx, wide: false, children: null });
+  const button = node.children[0];
+  const first = button.props.onClick();
+  const second = button.props.onClick();
+  for (let tick = 0; tick < 20 && requested === 0; tick += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(requested, 1);
+  release();
+  await Promise.all([first, second]);
+  assert.equal(opened, "s-new");
+});
 
-  const latestOnly = {
+test("the Zeus entry disables itself without a session navigator or session list", () => {
+  const { exports } = applyBundle();
+  const noWorkspace = { get: () => undefined };
+  const missing = exports.internals.zeusEntryState(noWorkspace);
+  assert.equal(missing.disabled, true);
+  assert.equal(missing.reason, "宿主未提供会话导航");
+
+  const noOpen = {
     get: (name) => {
       if (name === "uiWorkspace") return { startSession: () => {} };
       if (name === "sessions") {
@@ -380,7 +509,9 @@ test("the Zeus entry disables itself without a workspace, without an empty works
       return undefined;
     },
   };
-  assert.equal(exports.internals.zeusEntryState(latestOnly).disabled, true);
+  const disabled = exports.internals.zeusEntryState(noOpen);
+  assert.equal(disabled.disabled, true);
+  assert.equal(disabled.reason, "宿主不支持打开会话");
 });
 
 test("a session-list failure disables the Zeus entry", () => {
@@ -397,23 +528,23 @@ test("a session-list failure disables the Zeus entry", () => {
   assert.equal(state.reason, "会话列表不可用");
 });
 
-test("a disabled Zeus entry performs no navigation", () => {
+test("a disabled Zeus entry performs no navigation", async () => {
   const { exports } = applyBundle();
   let called = 0;
   const ctx = {
     get: (name) => {
-      if (name === "uiWorkspace") return { openSession: () => { called += 1; }, startSession: () => { called += 1; } };
-      if (name === "workspaces") return { list: { getSnapshot: () => ({ items: [] }) } };
+      if (name === "uiWorkspace") return { startSession: () => { called += 1; } };
+      if (name === "sessions") return { list: { getSnapshot: () => ({ byId: {} }) } };
       return undefined;
     },
   };
-  exports.internals.openZeus(ctx);
+  await exports.internals.openZeus(ctx);
   assert.equal(called, 0);
 });
 
 test("the Zeus entry renders a display-contents layer around the original New Session row", () => {
   const { exports } = applyBundle();
-  const workspace = { startSession: () => {} };
+  const workspace = { openSession: () => {} };
   const ctx = {
     get: (name) => {
       if (name === "uiWorkspace") return workspace;

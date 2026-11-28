@@ -16,6 +16,7 @@ export const RESIDENT_ROUTES = Object.freeze({
   epoch: '/api/resident/epoch',
   archive: '/api/resident/archive',
   segment: '/api/resident/segment',
+  session: '/api/resident/session',
 })
 
 /**
@@ -165,7 +166,36 @@ export function createResidentRoutes(options) {
     },
   }
 
-  return [tasksRoute, taskRoute, replyRoute, configRoute, epochsRoute, epochRoute, archiveRoute, segmentRoute]
+  const sessionRoute = {
+    path: RESIDENT_ROUTES.session,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      try {
+        const body = await request.json().catch(() => {
+          throw coded('invalid-json', 'the request body is not JSON')
+        })
+        const sessionId = optional(body, 'sessionId')
+        const cwd = optional(body, 'cwd')
+        const result = await service.bootstrapSession({ sessionId, cwd })
+        return json({ ok: true, ...result })
+      } catch (error) {
+        return failure(error)
+      }
+    },
+  }
+
+  return [
+    tasksRoute,
+    taskRoute,
+    replyRoute,
+    configRoute,
+    epochsRoute,
+    epochRoute,
+    archiveRoute,
+    segmentRoute,
+    sessionRoute,
+  ]
 }
 
 /**
@@ -244,6 +274,7 @@ function failure(error) {
     'epoch-invalid',
     'session-empty',
     'cwd-missing',
+    'cwd-invalid',
   ].includes(code)
   const notFound = code === 'session-not-found' || (typeof code === 'string' && code.endsWith('-missing'))
   const unavailable = typeof code === 'string' && code.endsWith('-unavailable')

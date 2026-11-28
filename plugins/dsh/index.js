@@ -16,6 +16,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 
 import { createFlowCommand } from './lib/commands.js'
@@ -273,6 +274,8 @@ export function applyResident(ctx, config) {
     agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
     workspaces: () => ctx.get?.('workspaceRegistry'),
     loadUserMessage,
+    residentDir: residentRoot(config),
+    defaultCwd: () => homedir(),
     logger,
   })
   const dispatch = createResidentDispatch({

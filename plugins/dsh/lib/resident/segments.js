@@ -7,6 +7,8 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import path from 'node:path'
 
 /** Compare workspace paths with the platform's case rules. */
@@ -25,6 +27,19 @@ function samePath(left, right) {
  */
 function coded(code, message) {
   return Object.assign(new Error(message), { code })
+}
+
+/**
+ * Whether a path is an existing directory.
+ * @param {string} target - candidate path.
+ * @returns {boolean} true for a directory.
+ */
+function directoryExists(target) {
+  try {
+    return statSync(target).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 /** Statuses that still need the resident's attention in the next segment. */
@@ -71,12 +86,28 @@ export function segmentSeed(epoch, tasks) {
  *   agentDefaultModel: () => Record<string, any> | undefined,
  *   workspaces: () => Record<string, any> | undefined,
  *   loadUserMessage: () => Promise<Function> | Function,
+ *   residentDir?: string | (() => string),
+ *   defaultCwd?: string | (() => string),
  *   logger?: Record<string, any>,
  * }} options - dependencies.
- * @returns {{create: (input: {sessionId: string, cwd?: string}) => Promise<Record<string, any>>}} switcher.
+ * @returns {{
+ *   create: (input: {sessionId: string, cwd?: string}) => Promise<Record<string, any>>,
+ *   bootstrap: (input?: {sessionId?: string, cwd?: string}) => Promise<Record<string, any>>,
+ * }} switcher.
  */
 export function createResidentSegments(options) {
-  const { epochs, store, agents, agentPresets, agentDefaultModel, workspaces, loadUserMessage, logger } = options
+  const {
+    epochs,
+    store,
+    agents,
+    agentPresets,
+    agentDefaultModel,
+    workspaces,
+    loadUserMessage,
+    residentDir,
+    defaultCwd,
+    logger,
+  } = options
   /**
    * Archive the current segment and start a new resident session.
    * @param {{sessionId: string, cwd?: string}} input - displayed session and optional cwd.
@@ -178,5 +209,125 @@ export function createResidentSegments(options) {
     }
     return { epoch, sessionId: agent.id, seeded }
   }
-  return { create }
+
+  /**
+   * Choose a directory without creating paths the user did not ask for.
+   * @param {string | undefined} inputCwd - explicit request.
+   * @param {Record<string, any> | undefined} prior - session being replaced or reused.
+   * @returns {string} absolute directory.
+   */
+  const chooseBootstrapCwd = (inputCwd, prior) => {
+    if (inputCwd !== undefined) {
+      if (typeof inputCwd !== 'string' || inputCwd.trim().length === 0
+        || !path.isAbsolute(inputCwd) || !directoryExists(inputCwd)) {
+        throw coded('cwd-invalid', 'cwd must be an existing absolute directory')
+      }
+      return path.resolve(inputCwd)
+    }
+    const priorCwd = prior?.session?.header?.cwd ?? prior?.session?.cwd
+    if (typeof priorCwd === 'string' && priorCwd.length > 0) return priorCwd
+    const configured = typeof residentDir === 'function' ? residentDir() : residentDir
+    if (typeof configured === 'string' && configured.length > 0) {
+      const target = path.resolve(configured)
+      if (directoryExists(target)) return target
+      try {
+        mkdirSync(target, { recursive: true })
+        return target
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot create the resident directory: %o', error)
+      }
+    }
+    const fallback = typeof defaultCwd === 'function' ? defaultCwd() : defaultCwd
+    if (typeof fallback === 'string' && fallback.length > 0) return fallback
+    return homedir()
+  }
+
+  /**
+   * Open the latest resident session or create one without a workspace.
+   * @param {{sessionId?: string, cwd?: string}} input - optional session and cwd.
+   * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
+   */
+  const runBootstrap = async (input) => {
+    if (input?.cwd !== undefined) chooseBootstrapCwd(input.cwd, undefined)
+    const registry = typeof agents === 'function' ? agents() : agents
+    if (registry === undefined || registry === null
+      || (typeof registry.get !== 'function' && typeof registry.create !== 'function')) {
+      throw coded('agents-unavailable', 'the host cannot open or create a resident session')
+    }
+    const presets = typeof agentPresets === 'function' ? agentPresets() : agentPresets
+    const sessionId = typeof input?.sessionId === 'string' ? input.sessionId.trim() : ''
+    let prior
+    if (sessionId.length > 0) {
+      try {
+        prior = registry.get?.(sessionId)
+      } catch (error) {
+        logger?.warn?.('hnflow: cannot read the resident session to reuse: %o', error)
+      }
+    }
+    if (prior !== undefined && presets?.presetForSession?.(prior.session) === 'resident') {
+      return { sessionId, created: false, cwd: chooseBootstrapCwd(undefined, prior) }
+    }
+    if (typeof registry.create !== 'function') {
+      throw coded('agents-unavailable', 'the host cannot create a resident session')
+    }
+    if (presets === undefined || presets === null || typeof presets.mount !== 'function') {
+      throw coded('preset-unavailable', 'the host cannot mount the resident preset')
+    }
+    const cwd = chooseBootstrapCwd(input?.cwd, prior)
+    const defaults = typeof agentDefaultModel === 'function' ? agentDefaultModel() : agentDefaultModel
+    let selection
+    try {
+      selection = defaults?.currentSelection?.()
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot read the default model for Zeus: %o', error)
+      throw coded('model-unavailable', 'the host cannot read its default model')
+    }
+    if (typeof selection?.provider !== 'string' || selection.provider.length === 0
+      || typeof selection?.model !== 'string' || selection.model.length === 0) {
+      throw coded('model-unavailable', 'the host has no default model for Zeus')
+    }
+    const agentOptions = {
+      get provider() { return defaults.currentSelection().provider },
+      get model() { return defaults.currentSelection().model },
+      get reasoningEffort() { return defaults.currentSelection().reasoningEffort },
+    }
+    let handle
+    try {
+      handle = await registry.create({
+        sessionId: `session-${randomUUID()}`,
+        agentOptions,
+        meta: { cwd, agentPreset: 'resident' },
+        setup: async (agentCtx) => { await presets.mount(agentCtx, 'resident') },
+      })
+    } catch (error) {
+      logger?.warn?.('hnflow: cannot create the Zeus session: %o', error)
+      if (String(error?.code ?? '') === 'agent-preset/not-found') {
+        throw coded('preset-unavailable', 'the host cannot mount the resident preset')
+      }
+      throw coded('session-failed', 'the host rejected the new resident session')
+    }
+    const agent = handle?.agent
+    if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
+      throw coded('session-failed', 'the host returned no session id')
+    }
+    return { sessionId: agent.id, created: true, cwd }
+  }
+
+  let pendingBootstrap = null
+  /**
+   * Share one in-flight bootstrap across concurrent clicks.
+   * @param {{sessionId?: string, cwd?: string}} [input] - optional session and cwd.
+   * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
+   */
+  const bootstrap = (input = {}) => {
+    if (pendingBootstrap !== null) return pendingBootstrap
+    let promise
+    promise = runBootstrap(input).finally(() => {
+      if (pendingBootstrap === promise) pendingBootstrap = null
+    })
+    pendingBootstrap = promise
+    return promise
+  }
+
+  return { create, bootstrap }
 }

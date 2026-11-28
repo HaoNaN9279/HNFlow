@@ -193,6 +193,7 @@ test('the routes expose the ledger, validate ids and map a missing task to 404',
       RESIDENT_ROUTES.epoch,
       RESIDENT_ROUTES.archive,
       RESIDENT_ROUTES.segment,
+      RESIDENT_ROUTES.session,
     ],
   )
   for (const entry of routes) {
@@ -368,7 +369,7 @@ test('dispatch runs a worker, settles success silently and wakes on failure', as
   const failure = await service.createTask({ title: 'bad', brief: 'fail', cwd: '/w' })
   await service.dispatch(failure.id, { parent: { id: 's-res' }, sessionId: 's-res' })
   acts[1].resolve({ stopReason: 'error', output: [] })
-  await waitFor(async () => (await store.getTask(failure.id)).status === 'failed')
+  await waitFor(async () => (await store.getTask(failure.id)).status === 'failed' && wakes.length === 1)
   assert.equal(wakes.length, 1)
   assert.equal(wakes[0].sessionId, 's-res')
   assert.match(wakes[0].text, /failed/u)
@@ -447,7 +448,7 @@ test('dispatch reports readable errors for a missing seam and an invalid task', 
   )
 })
 
-test('the resident row provides ctx.resident and registers its eight routes', async (t) => {
+test('the resident row provides ctx.resident and registers its nine routes', async (t) => {
   const { root } = await temporaryRoot(t)
   /** @type {Record<string, any>} */
   const services = {}
@@ -478,6 +479,7 @@ test('the resident row provides ctx.resident and registers its eight routes', as
     RESIDENT_ROUTES.epoch,
     RESIDENT_ROUTES.archive,
     RESIDENT_ROUTES.segment,
+    RESIDENT_ROUTES.session,
   ])
   assert.equal(effects.length, 1)
   await services.resident.open()

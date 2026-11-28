@@ -3707,6 +3707,7 @@ function createHnflowModule(require) {
     const RESIDENT_EPOCH_PATH = "/api/resident/epoch";
     const RESIDENT_ARCHIVE_PATH = "/api/resident/archive";
     const RESIDENT_SEGMENT_PATH = "/api/resident/segment";
+    const RESIDENT_SESSION_PATH = "/api/resident/session";
 
     /** Overlay notice id. */
     const NOTICE_ID = "hnflow.notice";
@@ -4248,31 +4249,13 @@ function createHnflowModule(require) {
     }
 
     /**
-     * A workspace must exist before the entry can start a session; the host
-     * clears the main view instead when the list is empty.
-     * @param {Record<string, any>} ctx - client context.
-     * @returns {boolean} false only when the workspace list is known empty.
-     */
-    function workspaceExists(ctx) {
-      let service;
-      try {
-        service = ctx.get?.("workspaces") ?? ctx.workspaces;
-      } catch {
-        return true;
-      }
-      if (service === undefined) return true;
-      try {
-        const items = service.list?.getSnapshot?.()?.items;
-        return !Array.isArray(items) || items.length > 0;
-      } catch {
-        return true;
-      }
-    }
-
-    /**
      * Resolve the Zeus entry's target and availability.
+     *
+     * The entry can create a resident session without any workspace, so only
+     * the session navigator is required; the route decides where the session's
+     * cwd comes from.
      * @param {Record<string, any>} ctx - client context.
-     * @returns {{latestId: string | null, canOpen: boolean, canStart: boolean, disabled: boolean, reason: string}} entry state.
+     * @returns {{latestId: string | null, canOpen: boolean, disabled: boolean, reason: string}} entry state.
      */
     function zeusEntryState(ctx) {
       const workspace = residentWorkspace(ctx);
@@ -4286,29 +4269,73 @@ function createHnflowModule(require) {
       }
       const latest = latestResidentSession(snapshot);
       const canOpen = typeof workspace?.openSession === "function";
-      const canStart = typeof workspace?.startSession === "function";
-      const hasWorkspace = workspaceExists(ctx);
-      const disabled = workspace === undefined || !hasWorkspace || sessionError || (latest === undefined ? !canStart : !canOpen);
+      const disabled = workspace === undefined || sessionError || !canOpen;
       let reason = "";
-      if (workspace === undefined) reason = "宿主未提供工作区导航";
-      else if (!hasWorkspace) reason = "没有可用工作区";
+      if (workspace === undefined) reason = "宿主未提供会话导航";
       else if (sessionError) reason = "会话列表不可用";
-      else if (latest !== undefined && !canOpen) reason = "宿主不支持打开已有会话";
-      else if (latest === undefined && !canStart) reason = "宿主不支持新建会话";
-      return { latestId: latest?.id ?? null, canOpen, canStart, disabled, reason };
+      else if (!canOpen) reason = "宿主不支持打开会话";
+      return { latestId: latest?.id ?? null, canOpen, disabled, reason };
     }
 
     /**
-     * Enter the latest resident session, or start one when none exists.
+     * Refresh the client session catalog before opening a host-created session.
+     *
+     * `openSession` retains a session through the client catalog; a session
+     * created by the Host is not in it until the list is refreshed.
      * @param {Record<string, any>} ctx - client context.
-     * @returns {void}
+     * @returns {Promise<void>} refresh finished or failed.
      */
-    function openZeus(ctx) {
-      const state = zeusEntryState(ctx);
-      if (state.disabled) return;
+    async function refreshResidentSessions(ctx) {
+      try {
+        await residentSessionScope(ctx).sessions?.refresh?.();
+      } catch {
+        // A stale catalog is better than blocking the open attempt.
+      }
+    }
+
+    /**
+     * Open a resident session, refreshing the catalog once if the id is not
+     * known yet. A created session reaches the client catalog only after a
+     * refresh, and a stale row may need one retry after it was deleted.
+     * @param {Record<string, any>} ctx - client context.
+     * @param {string} sessionId - session to open.
+     * @returns {Promise<void>} open finished.
+     */
+    async function openResidentSession(ctx, sessionId) {
       const workspace = residentWorkspace(ctx);
-      if (state.latestId !== null) workspace.openSession(state.latestId);
-      else workspace.startSession(undefined, { agentPreset: "resident" });
+      try {
+        await workspace.openSession(sessionId);
+      } catch (first) {
+        await refreshResidentSessions(ctx);
+        try {
+          await workspace.openSession(sessionId);
+        } catch {
+          throw first;
+        }
+      }
+    }
+
+    /**
+     * Enter the latest resident session, or create and open one when none exists.
+     * @param {Record<string, any>} ctx - client context.
+     * @returns {Promise<{sessionId: string, created: boolean} | undefined>} opened session.
+     */
+    async function openZeus(ctx) {
+      let state = zeusEntryState(ctx);
+      if (state.disabled) return undefined;
+      if (state.latestId === null) {
+        await refreshResidentSessions(ctx);
+        state = zeusEntryState(ctx);
+        if (state.disabled) return undefined;
+      }
+      if (state.latestId !== null) {
+        await openResidentSession(ctx, state.latestId);
+        return { sessionId: state.latestId, created: false };
+      }
+      const result = await postJson(RESIDENT_SESSION_PATH, {});
+      await refreshResidentSessions(ctx);
+      await openResidentSession(ctx, result.sessionId);
+      return { sessionId: result.sessionId, created: result.created === true };
     }
 
     /**
@@ -4324,32 +4351,53 @@ function createHnflowModule(require) {
       const ctx = props.ctx ?? {};
       const state = zeusEntryState(ctx);
       const wide = props.wide === true;
-      const title = state.disabled
-        ? state.reason
-        : state.latestId === null
-          ? "新建 Zeus 常驻会话"
-          : "打开 Zeus 常驻会话";
+      const [creating, setCreating] = react.useState(false);
+      const [error, setError] = react.useState("");
+      const busy = react.useRef(false);
+      const disabled = state.disabled || creating;
+      const title = error
+        || (creating
+          ? "正在打开 Zeus 常驻会话"
+          : state.disabled
+            ? state.reason
+            : state.latestId === null
+              ? "新建 Zeus 常驻会话"
+              : "打开 Zeus 常驻会话");
+      const enter = async () => {
+        if (state.disabled || busy.current) return;
+        busy.current = true;
+        setCreating(true);
+        setError("");
+        try {
+          await openZeus(ctx);
+        } catch (failure) {
+          setError(String(failure?.message ?? failure));
+        } finally {
+          busy.current = false;
+          setCreating(false);
+        }
+      };
       const button = h(
         "button",
         {
           type: "button",
-          disabled: state.disabled,
+          disabled,
           title,
           "aria-label": "Zeus",
-          onClick: () => openZeus(ctx),
+          onClick: enter,
           style: {
             alignItems: "center",
             background: "var(--dsw-alias-button-elevated-fill, transparent)",
             border: "0.5px solid var(--dsw-alias-border-l1, rgba(127,127,127,0.24))",
             borderRadius: "var(--dsw-radius-md, 8px)",
             color: "var(--dsw-alias-label-primary)",
-            cursor: state.disabled ? "not-allowed" : "pointer",
+            cursor: disabled ? "not-allowed" : "pointer",
             display: "flex",
             flex: "0 0 auto",
             gap: "6px",
             height: "38px",
             justifyContent: "center",
-            opacity: state.disabled ? 0.5 : 1,
+            opacity: disabled ? 0.5 : 1,
             padding: wide ? "0 10px" : "0",
             width: wide ? "auto" : "38px",
           },
