@@ -38,7 +38,6 @@
 | ADR-0030 | 2026-11-28 | Zeus 普通会话归属 DSHWorkspace | 会话挂到默认 `d:/workspace/DSHworkspace/`；attach + pin + 标题 Zeus；取消分段；自有产物/记忆进 `zeus/`；billion-context 可选 |
 | ADR-0031 | 2026-11-28 | Zeus Work Thread 单入口与 Active Agent 路由 | 用户只面对一个 Thread，输入直接投给 active Agent，不做逐轮转发；阶段切换用 handoff；未就绪降级 deep link |
 | ADR-0032 | 2026-11-28 | Zeus 侧栏任务同步走 Host 事件账本 | Host 观察任务关联会话的 `session/event`，摘要与 progress 入账本；右栏全局显示、卡片跳 worker；不依赖 M30b |
-
 ## 台账
 
 | 编号 | 日期 | 决策 | 为什么 | 影响 |
@@ -82,3 +81,4 @@
 | D0037 | 2026-11-28 | Zeus 采用单入口 Work Thread：前台输入直接投 active Agent，Zeus 不做逐轮转发；阶段切换只写 handoff；自定义 Agent 用 `interaction` 契约接入；未声明 foreground 只能后台 | 逐轮转发双份 token；单会话切人设破坏缓存与写权边界；Thread 状态落盘，聊天不是状态 | M30；ADR-0031 |
 | D0038 | 2026-11-28 | M30b 客户端 hub 暂缓：等 DSH 提供多会话统一 Thread、输入路由、流式合并 API 后另开任务；当前保留 deep link 降级 | 插件侧只能逐会话 prompt/订阅，拼统一 Thread 会复制会话 UI 并绕过审批与富内容；设计明确不伪造 | M30b；`docs/designs/zeus-operations.md` |
 | D0039 | 2026-11-28 | Zeus 侧栏任务同步用 Host `session/event` + `ownEvents`，只观察任务关联 worker；最近对话与 progress 入账本，右栏全局显示并跳转；项目会话只读 | 统一 Thread 的 M30b 未就绪，但用户需要在任意会话看到后台任务；`SessionSnapshot` 无消息，客户端 retain 会多开连接 | M31；ADR-0032；`docs/designs/zeus-operations.md` §4.16 |
+| D0040 | 2026-11-28 | M30b 关闭，不再排期；侧栏可见性由 M31 承接，deep link 降级保留 | 用户决定关闭 M30b；宿主多会话统一 Thread API 无排期，继续挂着只会留假里程碑 | M30b；`docs/designs/zeus-operations.md`；D0038 由本行取代 |

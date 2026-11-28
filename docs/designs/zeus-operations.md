@@ -403,9 +403,9 @@ progress: { phase, running, turn, lastEventAt }
 
 - **M31（HNFlow 插件，可先做）**：侧栏任务同步。Host 观察 `session/event`，把任务关联会话的最近摘要与 progress 写入账本；`/api/resident/tasks` 原样返回；右栏「Zeus」tab 在所有会话显示；卡片跳转 worker。只依赖现有 API，不依赖 M30b。
 - **M30a（HNFlow 插件）**：Thread 账本、Agent 交互契约、路由状态机、handoff、task/design 指针、`brief` 展示；不依赖 DSH 新 API，可先用 deep link 验证。
-- **M30b（客户端 hub）**：多会话统一 Thread、输入路由、流式合并、Agent 标识、审批动作；依赖 DSH 客户端 API，未就绪则阻塞，不伪造。
+- **M30b（客户端 hub）**：已关闭（D0040），不再排期；多会话统一 Thread、输入路由、流式合并、Agent 标识、审批动作需要 DSH 客户端 API，插件不伪造。
 
-状态（2026-11-28）：M30a 已由 T0047 实现并验收；M31 设计定稿，待建契约；M30b 暂缓，等 DSH 客户端多会话 API 就绪后另开任务，当前保持 deep link 降级，不伪造单 Thread。
+状态（2026-11-28）：M30a 已由 T0047 实现并验收；M31 设计定稿，待建契约；M30b 已关闭（D0040），不再排期。
 
 建议 M31 为 M 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`；scope 覆盖 `plugins/dsh/lib/resident/**`、`plugins/dsh/client.js`、`plugins/dsh/test/**`、`plugins/dsh/README.md`。
 
