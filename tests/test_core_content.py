@@ -72,3 +72,13 @@ def test_core_loads_the_authoring_content_without_a_group(tmp_path: Path) -> Non
     rules = {rule.name: rule for rule in plan.rules}
     assert set(rules) == {"global", "project-protocol"}
     assert all(rule.on_demand is False for rule in rules.values())
+
+
+def test_athena_and_metis_share_the_intent_gate() -> None:
+    agents = REPO / "capability-groups" / "core" / "agents"
+    athena = (agents / "athena.md").read_text(encoding="utf-8")
+    metis = (agents / "metis.md").read_text(encoding="utf-8")
+
+    assert "每轮先判断意图" in athena
+    assert "每轮先判断意图" in metis
+    assert "第 1–3 类不改" in athena
