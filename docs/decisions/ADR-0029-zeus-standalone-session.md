@@ -1,5 +1,7 @@
 # ADR-0029 Zeus 会话不归属工作区且标题固定
 
+> Superseded by ADR-0030（2026-11-28）：Zeus 会话改为归属 DSHWorkspace 的普通会话，取消“不归属工作区”的方案。
+
 - 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/client.js`、`plugins/dsh/index.js`、`plugins/dsh/lib/resident/segments.js`、`plugins/dsh/README.md`、`tests/**`、M28
 
 ## 问题

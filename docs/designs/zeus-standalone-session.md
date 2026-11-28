@@ -1,12 +1,14 @@
 ---
 topic: zeus-standalone-session
 title: Zeus 独立会话：不归属工作区、标题固定为 Zeus
-status: implemented
+status: superseded
 updated: 2026-11-28
-related: [ADR-0022, ADR-0024, ADR-0029]
+related: [ADR-0022, ADR-0024, ADR-0029, ADR-0030]
 ---
 
 # Zeus 独立会话：不归属工作区、标题固定为 Zeus
+
+> 已被 [`zeus-workspace-session.md`](zeus-workspace-session.md) 与 ADR-0030 取代（2026-11-28）：Zeus 改为 DSHWorkspace 下的普通会话，取消“不归属工作区”的方案。
 
 ## 1. 目标与非目标
 
