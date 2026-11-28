@@ -39,8 +39,8 @@ grep 确认 `task-loop`、`hephaestus.md` 都含“批量复核”，`task-loop`
 
 ## 评审卡
 
-- 结论：可 review；逐 task 新开 subagent 已改为按批复核，触发、预算、L 单审、逐 task 结论与失败回退都落到 task-loop/hephaestus。
-- 看这三处：`task-loop` §5（触发、40k/600 行、逐 task、复核批次）；`hephaestus.md` 工作方式第 4 条；`review-policy.md` §4.4（批量复核不替代人验）。
+- 结论：可 review；首轮复核指出的“丢 subagent 新上下文、丢意见处置、hephaestus 缺‘批量复核’字面、§4.4 缺 auto_done 边界”已修。
+- 看这三处：`task-loop` §5（subagent 新上下文、40k/600 行、逐 task、意见处置）；`hephaestus.md` 工作方式第 4 条；`review-policy.md` §4.4（不替代人验、auto_done 边界）。
 - 复现：`.\.venv\Scripts\python.exe pytest-sandbox.py tests -q` → 178 passed / 3 skipped；`hnflow-stack validate` / `guard --all` ok。
 - 没碰：`project-truth.md`、`global.md`、`AGENTS.md`、任务状态机；`review-batching.md` 仍 `decided`，交 Metis 验收后标 `implemented`。
 - 偏差：批次未引入新状态或数据库，只记 `复核批次`；L 单审保留；预算按设计 40k/600 行。

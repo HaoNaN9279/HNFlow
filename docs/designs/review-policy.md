@@ -2,7 +2,7 @@
 topic: review-policy
 title: 审核策略与批量验收
 status: implemented
-updated: 2026-11-27
+updated: 2026-11-28
 related: [ADR-0010, ADR-0018]
 ---
 
@@ -90,6 +90,7 @@ auto_done: refactor        # 仅纯重构且满足 §4.5 时出现
 - 非 UI、无下游依赖的任务完成后：写卡、`status: review`、继续下一个 task；默认不立刻开 subagent。
 - 代码复核按批：用户要求或里程碑收尾时，开一个**新上下文** subagent 审整批；不设条数上限，按 40k token / 600 行拆批；L 单审；共享设计 §5/§6 与 verify 摘要，reviewer 自读 diff；逐 task 给 `PASS`/`FAIL`/`CONCERN`，失败只退回该 task。详见 `docs/designs/review-batching.md`。
 - 里程碑时人对这批任务做一次批量功能验收；批量复核不替代人验，`user_surface: true` 仍须人确认。
+- `auto_done`：批次内其他 task 失败不影响本 task 判定，但本 task 必须自身逐条 `PASS`；§4.5 六条件缺一条仍回批量人验。
 - 里程碑来自 `plan.md` 的里程碑；不新建“验收批次”对象。批量验收时人看卡、测试证据；`code_review: diff` 的 task 还要逐个看 diff。
 - 批量验收通过：逐条改 `done`、写验收行；不因为批量而合并任务状态。
 - 提交时机：task 实现完成即提交一次，信息 `T####: 实现（待验收）`；验收只归档，不再补提交。这条取代 ADR-0010 对批量验收任务的“验收后提交一次”。
