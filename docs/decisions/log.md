@@ -79,3 +79,4 @@
 | D0035 | 2026-11-28 | Zeus 会话不归属 workspace，打开时用 `detachSession` 解绑；标题用 `sessionTitle.rename` 固定为 Zeus；新建与复用都执行 | 常驻 Agent 跨项目，工作区只是客户端分组；固定标题避免自动标题覆盖入口身份 | M28；ADR-0029 |
 | D0036 | 2026-11-28 | 取消 Zeus 分段；会话作为 DSHWorkspace 下普通 resident 会话 attach + pin，标题固定 Zeus；自有产物/记忆进 `<workspaceDir>/zeus/`，workspaceDir 默认 `d:/workspace/DSHworkspace/`；billion-context 不依赖 | 未分组无法只靠 HNFlow 隐藏；普通会话才能由 billion-context 管理；固定工作区给常驻 Agent 稳定 cwd；`zeus/` 靠规则约定而非硬沙箱 | M29；ADR-0030 |
 | D0037 | 2026-11-28 | Zeus 采用单入口 Work Thread：前台输入直接投 active Agent，Zeus 不做逐轮转发；阶段切换只写 handoff；自定义 Agent 用 `interaction` 契约接入；未声明 foreground 只能后台 | 逐轮转发双份 token；单会话切人设破坏缓存与写权边界；Thread 状态落盘，聊天不是状态 | M30；ADR-0031 |
+| D0038 | 2026-11-28 | M30b 客户端 hub 暂缓：等 DSH 提供多会话统一 Thread、输入路由、流式合并 API 后另开任务；当前保留 deep link 降级 | 插件侧只能逐会话 prompt/订阅，拼统一 Thread 会复制会话 UI 并绕过审批与富内容；设计明确不伪造 | M30b；`docs/designs/zeus-operations.md` |
