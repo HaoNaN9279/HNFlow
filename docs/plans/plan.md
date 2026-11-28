@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：60
+- revision：61
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,8 +8,8 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0039 已验收。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）。
-- 下一步：建 M23（Zeus 首次打开不选工作区）。
+- 进行中的设计：`docs/designs/zeus-session-bootstrap.md`（`decided`；M23 待建）、`docs/designs/athena-intent.md`（`decided`；M25 待建）、`docs/designs/review-batching.md`（`decided`；M26 待建）。
+- 下一步：建 M23（Zeus 首次打开不选工作区）；建 M25/M26 契约。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
 - 基线：常驻规则 6976B、技能索引 660 字（10 技能，§3）。
@@ -52,6 +52,8 @@
 下一步：
 
 - M23 Zeus 会话自举（设计 `decided`，待建一个 M 契约）。
+- M25 Athena 四类意图（设计 `decided`，待建一个 M 契约）。
+- M26 批量独立复核（设计 `decided`，待建一个 M 契约）。
 
 未启动：
 
@@ -126,3 +128,4 @@
 | 58 | 2026-11-28 | T0039 验收归档：Metis 意图判断与现状调查 |
 | 59 | 2026-11-28 | M22 完成；取消 M24，`metis-intent` 由 `design-status-check` 取代；下一步 M23 |
 | 60 | 2026-11-28 | T0039 归档提交 |
+| 61 | 2026-11-28 | M25 Athena 四类意图、M26 批量独立复核设计定稿：Athena 加意图门，M 任务按批、L 任务单审；待建契约 |

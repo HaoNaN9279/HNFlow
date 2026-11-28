@@ -30,6 +30,7 @@
 | ADR-0022 | 2026-11-28 | Zeus 常驻 Agent 侧栏入口与身份 | `sidebar.session.action` 注入入口；SOUL.md 静态进 prompt；preset id 保持 `resident` |
 | ADR-0023 | 2026-11-28 | 三 Agent 协作、交接与制作技能化 | 删 Daedalus；人切换 + 交接卡；Athena 独立 S 档；制作流程进 `capability-authoring` skill |
 | ADR-0024 | 2026-11-28 | Zeus 会话自举不依赖工作区选择 | 新增 `/api/resident/session`；直接 `agents.create` 后 `openSession`；不绑定工作区、不默认 attach |
+| ADR-0025 | 2026-11-28 | 批量独立复核 | M 任务 3 条或里程碑一批，一个 subagent 逐 task 结论；L 单审；不新增状态 |
 
 ## 台账
 
@@ -64,3 +65,5 @@
 | D0027 | 2026-11-28 | Zeus 首次打开用宿主 `POST /api/resident/session` 自举会话，`cwd` 自动取 `$DSH_HOME/resident`，不选/不绑工作区；入口不再用 `startSession` 与 `workspaceExists` | 常驻 Agent 跨项目，强制选工作区违背语义；直接建会话不需要 workspace，只有 `cwd` 必需 | M23；ADR-0024 |
 | D0028 | 2026-11-28 | Metis 每轮先判四类意图：现状/只答/分析都不写文件，只有“落盘方案”写 docs；现状推翻前提先问是否更新，不直接改草案 | 无请求的落盘会制造文档变更；只读意图与“写进草案”冲突 | M24 |
 | D0029 | 2026-11-28 | 取消 M24；`docs/designs/metis-intent.md` 标 `superseded`，由 `docs/designs/design-status-check.md` 取代 | T0039 已实现同一意图分类与写入门，保留两份 decided 会产生重复契约 | M22/M24 |
+| D0030 | 2026-11-28 | Athena 也加四类意图门：1–3 类不改文件，第 4 类按 S 实现或交 Metis/Hephaestus；“写进设计”交 Metis 落盘 | 用户要求 Athena 与 Metis 用同一套入口分类；放人设内避免全局常驻成本 | M25 |
+| D0031 | 2026-11-28 | M 任务按批复核：3 条或里程碑一批，一个 subagent 一次审多条并逐 task 给结论；L 单审；失败只退回本 task | 每 task 新开 subagent 的固定开销高；批量保留独立复核且不新增状态 | M26；ADR-0025 |
