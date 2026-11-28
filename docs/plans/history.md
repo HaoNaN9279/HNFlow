@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0040 | Zeus 会话自动归属工作区 | 点 Zeus 创建或复用的 resident 会话自动归属 cwd 对应 workspace；零工作区可直接对话；有最近 resident 会话只打开并补齐归属，其 cwd 失效或未加载时新建；无默认模型/无 sessionId 的非法 … | a603b13 | HaoNaN 2026-11-28 |
 | T0039 | Metis 意图判断与现状调查 | Metis 与 design-review 都有四类意图与写入门；design-review 的现状问答只读、冲突先报告；project-truth 改架构首步含代码；三处规则一致，validate 与 core 测试通过 | 14d94d8 | HaoNaN 2026-11-28 |
 | T0038 | M21 用户文档同步 | 三份用户文档不再把 Daedalus 写成现役；Athena/Metis/Hephaestus 与 capability-authoring 的描述一致；agent-workflow 设计转 implemented；plan 标 M21 … | ede992d | HaoNaN 2026-11-28 |
 | T0037 | 三 Agent 人设与制作技能化 | core 只保留 Athena/Metis/Hephaestus；Daedalus 删除；capability-authoring 薄 skill 存在；Athena 可独立做 S 档并给交接卡；Hephaestus 能建契约并写 sco… | 8864d4e | HaoNaN 2026-11-28 |
