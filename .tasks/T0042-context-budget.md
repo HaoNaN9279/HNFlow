@@ -43,7 +43,7 @@ scope:
 
 - `hnflow-stack brief` 与 `--json` 输出稳定，只读、不写文件；无任务/无设计也能跑。
 - 新会话按 `brief` → 当前契约/设计 → 将改文件的顺序读，不再默认读 `ARCHITECTURE.md` 与 plan 历史。
-- `task-loop` 主文件 45 行；低频细节在 advanced references，§1/§4/§6/§7 有指针。
+- `task-loop` 主文件 45 行；低频细节在 advanced references，§1/§4/§5/§7 有指针。
 - `AGENTS.md` 不再重复任务分档、提交门、YAML 模板；指向 `project-protocol.md` 与 `task-loop`。
 - 基线重测为 7239B（global 2280 + project-protocol 4959），技能索引 660 字不变。
 
@@ -57,7 +57,7 @@ scope:
 ## 评审卡
 
 - 结论：可 review；brief 只读、AGENTS 去重、task-loop 45 行、低频细节在 advanced references。
-- 看这三处：`src/hnflow_stack/brief.py` 的 `build`/`render`；`capability-groups/core/skills/task-loop/SKILL.md`（45 行，§4/§7 指针）；`AGENTS.md` 开发协议节只留策略字段与 brief 指针。
+- 看这三处：`src/hnflow_stack/brief.py` 的 `build`/`render`；`capability-groups/core/skills/task-loop/SKILL.md`（45 行，§4/§5/§7 指针）；`AGENTS.md` 开发协议节只留策略字段与 brief 指针。
 - 复现：`hnflow-stack brief`（11 行）；`hnflow-stack brief --json`；`.\.venv\Scripts\python.exe pytest-sandbox.py tests -q` → 178 passed / 3 skipped；`hnflow-stack validate` / `guard --all` ok。
 - 没碰：M25 的 `athena.md`；review-policy 的批量逻辑（M26b）；插件代码。
 - 偏差：`project-protocol.md` 因加入 brief 段从 4696B 增至 4959B，常驻规则基线升到 7239B；固定前缀仍因 AGENTS 去重与 task-loop 瘦身下降。

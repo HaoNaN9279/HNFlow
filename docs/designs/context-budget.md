@@ -26,7 +26,7 @@ related: [ADR-0023, ADR-0025, ADR-0027]
 
 ## 2. 约束与已定决策
 
-- `AGENTS.md` 设计时 126 行，与 `project-protocol.md`（24 行、13 条）在任务分档、提交门、文档落点、读序上重复；两份都会被会话加载；实现后 AGENTS 58 行。
+- `AGENTS.md` 设计时 126 行，与 `project-protocol.md`（24 行、13 条）在任务分档、提交门、文档落点、读序上重复；两份都会被会话加载；实现后 AGENTS 92 行。
 - 常驻规则基线设计时 6976B（`global.md` 2280 + `project-protocol.md` 4696），实现后 7239B（protocol 加 brief 段后 4959）；技能索引 660 字/10 技能（`plan.md` §3，revision 62）。
 - `task-loop` 设计时 55 行，每个开发任务加载；L 档、`auto_done`、`diff` 细节只影响少数任务；实现后主文件 45 行。
 - D0023：能由代码确定的功能不交给 AI；`brief` 属于确定性状态汇总，应写成 CLI。
@@ -57,12 +57,13 @@ related: [ADR-0023, ADR-0025, ADR-0027]
   1. 仓库、分支、HEAD；
   2. `plan.md` revision 与「现在」节；
   3. 当前 `doing` 契约（id/title/kind/scope 数）；
-  4. 活动设计（topic/status/对应 M）；
-  5. 下一步与待决策；
-  6. 基线（常驻规则字节、技能索引字数）；
-  7. `review` 队列（id/title）；
+  4. 活动设计（topic/status）；
+  5. `review` 队列（id/title）；
+  6. 下一步；
+  7. 基线（常驻规则字节、技能索引字数）；
   8. `history.md` 最近 3 条。
-- 只读 `plan.md`、`.tasks/*.md`、`docs/designs/*.md`、`docs/plans/history.md`、git；不写文件、不调用网络。- `--json` 输出同字段的紧凑对象，供 Agent 或脚本消费；默认文本给人和 Agent 读。
+- 只读 `plan.md`、`.tasks/*.md`、`docs/designs/*.md`、`docs/plans/history.md`、git；不写文件、不调用网络。
+- `--json` 输出同字段的紧凑对象，供 Agent 或脚本消费；默认文本给人和 Agent 读。
 - 落点：新 `src/hnflow_stack/brief.py`；`src/hnflow_stack/cli.py` 注册 `brief`；`tests/test_brief.py` 覆盖无任务、单 doing、多 design、`--json`、仓库外调用失败。
 - `AGENTS.md` 的读序改为：先跑 `brief`；再读 brief 指向的当前契约/设计，不默认读 `ARCHITECTURE.md` 与 plan 历史。
 

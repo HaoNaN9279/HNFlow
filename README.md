@@ -41,7 +41,7 @@ core 自带一套通用开发闭环（设计 → 文档 → 任务 → 复核）
 
 开工先跑 `hnflow-stack brief`：它只读 `plan.md`、`.tasks/`、`docs/designs/`、
 `docs/plans/history.md` 与 git，输出 ≤20 行启动简报；`--json` 给脚本消费。
-用真人项目接入时，先按 `AGENTS.md` 的读序建立真相层。
+用真人项目接入时，先跑 `hnflow-stack brief`，再按它指向的当前契约/设计建立真相层。
 
 ## 目录
 
