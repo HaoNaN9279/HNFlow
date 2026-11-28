@@ -103,10 +103,11 @@ core 自带一套与具体项目无关的开发闭环，任何工作区都能直
 
 | 人设 | 用途 |
 | --- | --- |
-| `Athena`（默认） | 小型与一次性任务，直接动手；识别到中大型任务只提醒并询问，不自行切换人设 |
-| `Metis` | 设计顾问：持续提问直到需求清楚，落盘 `docs/` 与决策台账 |
-| `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核 |
-| `Daedalus` | 能力组与流程的唯一制作者：先问清需求、整体方案经用户同意后再制作 |
+| `Athena`（默认） | 小型与一次性任务，直接动手；S 档内联设计、实现、验证、提交；识别到中大型任务只提醒归属，不自行切换人设 |
+| `Metis` | 设计顾问：持续提问直到需求清楚，落盘 `docs/` 与决策台账；能力组/流程给出边界与文件清单 |
+| `Hephaestus` | 开发执行：按 `.tasks/` 契约实现、跑验证、spawn 新上下文复核；可建契约并写 scope 内的组与 flows |
+
+制作能力组或流程前加载 `capability-authoring`：只有示例/笔误/校验脚本等不改运行时行为的小修由 Athena 做，其余交 Metis 设计、Hephaestus 实现。
 
 工作流本身是 `capability-groups/core/rules/project-protocol.md`（**删掉该文件即关闭**），细则在
 `capability-groups/core/references/project-truth.md`，操作手册是技能 `design-review` 与

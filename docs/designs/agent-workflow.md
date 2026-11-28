@@ -1,7 +1,7 @@
 ---
 topic: agent-workflow
 title: 三 Agent 协作、交接与制作技能化
-status: decided
+status: implemented
 updated: 2026-11-28
 related: [ADR-0003, ADR-0012, ADR-0023]
 ---
@@ -116,41 +116,37 @@ S 档门槛沿用 `project-protocol.md`：≤3 个文件、不碰 `docs/specs` /
 - 不复制六种节点、frontmatter 字段、组层级等细节；这些仍由 `group-authoring` / `flow-authoring` 提供。
 - 硬规则：不替用户决定未定项；不手改项目登记表；不建版本目录；不越出组目录；方案变更回方案步。
 
-### 4.7 删除 Daedalus 的落点
+### 4.7 删除 Daedalus 的落点（已落地）
 
-- 删除 `capability-groups/core/agents/daedalus.md`。
-- 改 `athena.md`：路由表改为 Metis / Hephaestus / `capability-authoring`；加 S 档全流程与交接卡；保留“不自行切换”。
-- 改 `metis.md`：加能力组/流程设计边界与交接卡。
-- 改 `hephaestus.md`：加制作写权、`capability-authoring` 加载与校验、完成交接。
-- 改 `capability-groups/core/rules/global.md`：新增“协作”节（交接卡、接手读序）。
-- 新增 `capability-authoring/SKILL.md`。
-- 改 `tests/test_core_content.py`：`AUTHORING_SKILLS` 加 `capability-authoring`；断言 `daedalus.md` 不存在；roster 断言改为 `{"Athena","Metis","Hephaestus"}`（不再含 Daedalus）。
-- 改用户文档：`README.md:39`、`ARCHITECTURE.md:67`、`plugins/dsh/README.md:102-107`。
-- 改当前设计/规范引用：`docs/designs/m6-resident-agent.md:51` 的派发表；`docs/designs/commit-guard.md:17` 的 roster 旧句。
-- `docs/decisions/ADR-0003-core-agent-roster.md` 头部加 `Superseded by ADR-0023`；`history.md`、旧 ADR、plan 历史行不改。
+- `capability-groups/core/agents/daedalus.md` 已删除。
+- `athena.md` 已改为 Metis / Hephaestus / `capability-authoring` 路由，加 S 档全流程与交接卡，保留“不自行切换”。
+- `metis.md` 已加能力组/流程设计边界与交接卡。
+- `hephaestus.md` 已加制作写权、建契约条件、`capability-authoring` 加载与校验、完成交接。
+- `capability-groups/core/rules/global.md` 已加“协作”节（交接卡、接手读序）。
+- 已新增 `capability-authoring/SKILL.md`。
+- `tests/test_core_content.py` 已加 `capability-authoring`，断言 `daedalus.md` 不存在，roster 为 `{"Athena","Metis","Hephaestus"}`。
+- 用户文档与引用已同步：`README.md:39`、`ARCHITECTURE.md:67`、`plugins/dsh/README.md:104-110`、`docs/designs/m6-resident-agent.md:51`、`docs/designs/commit-guard.md:17`。
+- `docs/decisions/ADR-0003-core-agent-roster.md` 头部已加 `Superseded by ADR-0023`；`history.md`、旧 ADR、plan 历史行未改。
 
 ### 4.8 成本与缓存
 
-- 常驻新增只有 `global.md` 的协作节（约 150 字）与 `capability-authoring` 的 description；skill 正文按需加载。
+- 常驻新增是 `global.md` 的协作节（约 150 字）、`capability-authoring` 的 description，以及三份 persona 各一行指向协作节的指针；persona 正文另增约 3.1KB（S 档全流程、制作节、交接卡），skill 正文按需加载。
 - 交接卡最多五行，不每轮重述完整状态；真相仍在文件，避免长对话复述。
 - 不新增构建步骤、依赖、客户端代码；切换命令与投影不变，缓存前缀只受 agent 正文与 global 规则变化影响。
-- 实现后按 `plan.md` §3 重测常驻规则字节与技能索引字符，不在这里写死新基线。
+- 已按 `plan.md` §3 重测常驻规则字节与技能索引字符：6976B / 660 字 / 10 技能。
 
 ## 5. 未决问题
 
-无。
+无。实现中的两条非阻塞留档：`hephaestus.md` 的契约创建条件已收紧为“没有本设计的契约”；`tests/test_core_content.py` 只做结构断言，内容级检查由 `user_surface: true` 的人验兜底。
 
 ## 6. 下一步与恢复入口
 
-实现拆两个任务，设计 `decided` 后由开发侧建契约：
+下一步：M21 待人验；T0037、T0038 验收归档后转 M22。
 
-1. **core 人设与制作 skill**（L，`kind: feature`，`user_surface: true`，`change_kind: feature`）
-   - `scope: capability-groups/core/**`、`tests/test_core_content.py`
-   - 完成定义：三 Agent、无 Daedalus、`capability-authoring` 存在、Athena S 档与交接卡、Hephaestus 制作写权、tests 通过。
-   - 验证：`python -m pytest tests/test_core_content.py -q`（Windows 用 `pytest-sandbox.py`）、`hnflow-stack validate`。
-2. **用户文档同步**（M，`kind: docs`，`user_surface: true`，`change_kind: docs`）
-   - `scope: README.md`、`ARCHITECTURE.md`、`plugins/dsh/README.md`
-   - 完成定义：不再把 Daedalus 写成现役；Athena/Metis/Hephaestus 与 `capability-authoring` 的描述一致。
-   - 验证：`git diff --check`；`grep -rn "Daedalus" README.md ARCHITECTURE.md plugins/dsh/README.md` 只允许历史说明。
+已实现（T0037、T0038）：
 
-恢复入口：读本文件 §4 与 §6、`ADR-0023`、`plan.md` M21。实现完成后把本文件标 `implemented`，由 `ARCHITECTURE.md` 与 `plugins/dsh/README.md` 接管现状。
+- core 只保留 `Athena`、`Metis`、`Hephaestus`，`Daedalus` 已删除；`capability-authoring` 承担制作薄流程。
+- 三人设共用 `global.md` 协作节的五行交接卡；Athena 独立做 S 档；Hephaestus 可建契约并写 scope 内的组与 flows。
+- 用户文档已同步；`plan.md` 标 M21 待验收并重测基线。
+
+现状以 `ARCHITECTURE.md` 的 core 段、`plugins/dsh/README.md` 的人设说明和 `capability-groups/core/` 为准；本文件只保留决策与实现轨迹。恢复入口：读本文件 §4、ADR-0023、`plan.md` M21 与 `git log`。

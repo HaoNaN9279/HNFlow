@@ -1,18 +1,18 @@
 # HNFlow 开发计划
 
-- revision：51
+- revision：52
 - 更新：2026-11-28
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0036 已验收。
-- 进行中：无。
-- 进行中的设计：`docs/designs/agent-workflow.md`（`decided`；M21 待建）、`docs/designs/design-status-check.md`（`decided`；M22 待建）。
-- 下一步：M21 三 Agent 协作与制作技能化（删 Daedalus + Athena S 档 + `capability-authoring`），设计见 `docs/designs/agent-workflow.md`（`decided`，待建两个契约）；M22 设计前现状调查（按需读代码），设计见 `docs/designs/design-status-check.md`（`decided`，待建一个契约）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口已落地（ADR-0011 至 ADR-0023）；T0019–T0036 已验收，T0037、T0038 待验收。
+- 进行中：M21（T0037、T0038 待验收）。
+- 进行中的设计：`docs/designs/design-status-check.md`（`decided`；M22 待建）。
+- 下一步：M22 设计前现状调查（按需读代码），设计见 `docs/designs/design-status-check.md`（M21 验收后排）。
 - 下一步候选：M7 Unity 后续层复核。
 - 待拍板：无。
-- 基线：常驻规则 6456B、技能索引 556 字（9 技能，§3）。
+- 基线：常驻规则 6976B、技能索引 660 字（10 技能，§3）。
 
 ## 1. 目标
 
@@ -43,14 +43,13 @@
 - M19 设计文档提交通道（T0032，ADR-0021）
 - M6 常驻 super agent（T0019–T0028，ADR-0015、ADR-0017）
 - M18 会话内 mermaid 图（T0033–T0034；T0035 收尾，ADR-0020）
+- M20 Zeus 常驻 Agent 侧栏入口（T0036；ADR-0022）
 
-进行中：无。
+进行中：M21 三 Agent 协作与制作技能化（T0037–T0038，待验收；ADR-0023）。
 
 下一步：
 
-- M20 Zeus 常驻 Agent 侧栏入口（设计 `decided`，待建一个 M 契约）。
-- M21 三 Agent 协作与制作技能化（设计 `decided`，待建人设/skill 与文档两个任务）。
-- M22 设计前现状调查（设计 `decided`，待建一个 M 契约）。
+- M22 设计前现状调查（设计 `decided`，待建一个 M 契约；M21 验收后排）。
 
 未启动：
 
@@ -60,8 +59,8 @@
 
 改动前后用同一方法量：
 
-- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 1813 + `project-protocol.md` 4643 = 6456B）。
-- 技能索引：9 个 `SKILL.md` 的 `description` 字符和（556 字）。
+- 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 2280 + `project-protocol.md` 4696 = 6976B）。
+- 技能索引：10 个 `SKILL.md` 的 `description` 字符和（660 字）。
 - 启动读序：`AGENTS.md` + `ARCHITECTURE.md` 前 60 行 + `plan.md` 前 40 行 + 当前契约，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
 
@@ -116,3 +115,4 @@
 | 49 | 2026-11-28 | T0036 验收归档：Zeus 常驻 Agent 侧栏入口与身份 |
 | 50 | 2026-11-28 | M20 完成（T0036 已归档），M21 待建；计划 revision 升至 50 |
 | 51 | 2026-11-28 | M22 设计前现状调查设计定稿：设计阶段按需读代码回答现状；待建一个 M 契约 |
+| 52 | 2026-11-28 | M21 代码与文档完成，待人验：三 Agent、删除 Daedalus、`capability-authoring` 与交接卡；基线 6976B/660 字/10 技能；设计转 implemented |
