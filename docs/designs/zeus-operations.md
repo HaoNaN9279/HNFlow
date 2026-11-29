@@ -1,8 +1,8 @@
 ---
 topic: zeus-operations
 title: Zeus 工作知识与编排机制
-status: decided
-updated: 2026-11-28
+status: implemented
+updated: 2026-11-29
 related: [ADR-0012, ADR-0017, ADR-0022, ADR-0023, ADR-0028, ADR-0030, ADR-0031, ADR-0032]
 ---
 
@@ -405,9 +405,9 @@ progress: { phase, running, turn, lastEventAt }
 - **M30a（HNFlow 插件）**：Thread 账本、Agent 交互契约、路由状态机、handoff、task/design 指针、`brief` 展示；不依赖 DSH 新 API，可先用 deep link 验证。
 - **M30b（客户端 hub）**：已关闭（D0040），不再排期；多会话统一 Thread、输入路由、流式合并、Agent 标识、审批动作需要 DSH 客户端 API，插件不伪造。
 
-状态（2026-11-28）：M30a 已由 T0047 实现并验收；M31 设计定稿，待建契约；M30b 已关闭（D0040），不再排期。
+状态（2026-11-29）：M30a 已由 T0047 实现并验收；M31 已由 T0048 实现并验收；M30b 已关闭（D0040），不再排期。
 
-建议 M31 为 M 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`；scope 覆盖 `plugins/dsh/lib/resident/**`、`plugins/dsh/client.js`、`plugins/dsh/test/**`、`plugins/dsh/README.md`。
+M31 由 M 任务 T0048 实现（`kind: feature`、`user_surface: true`、`change_kind: feature`），落点 `plugins/dsh/lib/resident/observer.js`、`dispatch.js`、`store.js`、`client.js` 与测试。
 
 M31 验收：
 

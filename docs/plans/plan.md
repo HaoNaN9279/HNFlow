@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：90
+- revision：91
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -164,4 +164,5 @@
 | 87 | 2026-11-28 | M31 Zeus 侧栏任务同步设计定稿（ADR-0032）：Host 观察任务关联会话的 `session/event`，摘要与 progress 入账本；右栏全局显示、卡片跳 worker；不依赖 M30b |
 | 88 | 2026-11-28 | 关闭 M30b（D0040），不再排期；M31 转当前里程碑 |
 | 89 | 2026-11-29 | T0048 验收归档：M31 任意会话的 Zeus 进度侧栏 |
-| 90 | 2026-11-29 | M31 完成：T0048 已验收；`zeus-operations.md` 转 implemented；当前无进行中里程碑 |
+| 90 | 2026-11-29 | M31 完成：T0048 已验收；当前无进行中里程碑 |
+| 91 | 2026-11-29 | `zeus-operations.md` 转 implemented：M30a/M31 已由 T0047/T0048 实现，M30b 关闭 |
