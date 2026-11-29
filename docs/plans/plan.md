@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：91
+- revision：92
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -8,8 +8,8 @@
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步已落地（ADR-0011 至 ADR-0032）；T0019–T0048 已验收；M30a 完成，M30b 关闭，M31 完成。
 - 进行中：无。
-- 进行中的设计：无；`zeus-operations.md` 已由 T0047/T0048 实现，`zeus-workspace-session.md` 已由 T0046 实现，`zeus-standalone-session.md` 已由 M29 取代。
-- 下一步：无，等用户指定。
+- 进行中的设计：`docs/designs/zeus-persona.md`（M32，decided）；`zeus-operations.md` 已由 T0047/T0048 实现，`zeus-workspace-session.md` 已由 T0046 实现，`zeus-standalone-session.md` 已由 M29 取代。
+- 下一步：M32 Zeus 人设与声音（M 任务，三个文件）；其余等用户指定。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -60,7 +60,7 @@
 
 下一步：
 
-- 无，等用户指定。
+- M32 Zeus 人设与声音（M 任务）：SOUL 管身份与说话，`resident.md` 只管运行；不碰工作流与权限。
 
 未启动/阻塞：
 
@@ -166,3 +166,4 @@
 | 89 | 2026-11-29 | T0048 验收归档：M31 任意会话的 Zeus 进度侧栏 |
 | 90 | 2026-11-29 | M31 完成：T0048 已验收；当前无进行中里程碑 |
 | 91 | 2026-11-29 | `zeus-operations.md` 转 implemented：M30a/M31 已由 T0047/T0048 实现，M30b 关闭 |
+| 92 | 2026-11-29 | Zeus 人设设计定稿（D0041）：SOUL 管身份与说话，`resident.md` 只管运行；句长 2–5 句、去重、补测试；M32 待建 |

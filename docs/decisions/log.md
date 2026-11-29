@@ -82,3 +82,4 @@
 | D0038 | 2026-11-28 | M30b 客户端 hub 暂缓：等 DSH 提供多会话统一 Thread、输入路由、流式合并 API 后另开任务；当前保留 deep link 降级 | 插件侧只能逐会话 prompt/订阅，拼统一 Thread 会复制会话 UI 并绕过审批与富内容；设计明确不伪造 | M30b；`docs/designs/zeus-operations.md` |
 | D0039 | 2026-11-28 | Zeus 侧栏任务同步用 Host `session/event` + `ownEvents`，只观察任务关联 worker；最近对话与 progress 入账本，右栏全局显示并跳转；项目会话只读 | 统一 Thread 的 M30b 未就绪，但用户需要在任意会话看到后台任务；`SessionSnapshot` 无消息，客户端 retain 会多开连接 | M31；ADR-0032；`docs/designs/zeus-operations.md` §4.16 |
 | D0040 | 2026-11-28 | M30b 关闭，不再排期；侧栏可见性由 M31 承接，deep link 降级保留 | 用户决定关闭 M30b；宿主多会话统一 Thread API 无排期，继续挂着只会留假里程碑 | M30b；`docs/designs/zeus-operations.md`；D0038 由本行取代 |
+| D0041 | 2026-11-29 | Zeus 人设细化只改表达层：SOUL 管身份、关系、语气与 2–5 句；`resident.md` 管派发、账本、权限与操作边界；删重复角色/表达/边界句，补测试 | 两份文件都写角色与表达会冲突；只改 SOUL 会与 `resident.md` 的“1–3 句”打架；工作流与权限不能随语气变 | M32；`docs/designs/zeus-persona.md` |
