@@ -1,8 +1,9 @@
 # ADR-0033 Zeus worker 改为工作区普通会话
 
-- 状态：已接受 ｜ 日期：2026-11-29 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/lib/resident/dispatch.js`、`session.js`、`routes.js`、`store.js`、`plugins/dsh/test/**`、`plugins/dsh/README.md`、M33
+- 状态：Superseded by ADR-0034（控制面部分；worker 普通会话目标保留） ｜ 日期：2026-11-29 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/lib/resident/dispatch.js`、`session.js`、`routes.js`、`store.js`、`plugins/dsh/test/**`、`plugins/dsh/README.md`、M33
 - 落点：`docs/designs/resident-worker-sessions.md`
 - 关联：ADR-0015（resident 并入插件）、ADR-0017（worker 可见可打开）、ADR-0030（Zeus 普通会话）、ADR-0032（侧栏同步）
+- 后续修正：ADR-0034 取代本文第 1、3 条；worker 仍改为普通会话，但控制面改为 `agents.create` + `workspace.attachSession` + `followup` + session 事件，不再使用 `sessions.create/prompt/wait/cancel`。
 
 ## 问题
 
