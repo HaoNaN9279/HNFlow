@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0050 | M33 Zeus worker 作为工作区普通会话 | dispatch 按 task.cwd 匹配/创建 workspace，用 agents.create 建普通会话并 attach；brief 经 followup 发出、按 session/event 的 turn/end 结算；审批暂… | ddbd715 | HaoNaN 2026-11-29 |
 | T0049 | M32 Zeus 人设与声音 | SOUL 按设计 §4.1 管理身份、关系与语气；运行规则不再重复表达与边界；测试锁定关键词与句长。 | 77a1933 | HaoNaN 2026-11-29 |
 | T0048 | M31 任意会话的 Zeus 进度侧栏 | 任意会话的右侧 Zeus 页显示账本任务、进度与最近消息；只同步任务关联的 worker/常驻会话；resident 会话可回复，其他会话只读；测试全绿 | 1445cf5 | HaoNaN 2026-11-29 |
 | T0047 | Work Thread 账本、路由与 handoff | Thread 账本可创建/读取/更新；显式路由触发才切换，未 handoff 拒绝；resident_thread 工具可操作；右侧线程页列出 Thread 与 active session；测试全绿。 | 7c8f8fc | HaoNaN 2026-11-28 |

@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：97
+- revision：98
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -174,3 +174,4 @@
 | 95 | 2026-11-29 | M32 完成：`zeus-persona.md` 转 implemented，T0049 已验收；下一步 M33 worker 普通会话 |
 | 96 | 2026-11-29 | M33 设计修正（ADR-0034，D0043）：改用 `agents.create` + `workspace.attachSession` + `followup`；`turn/end` 结算；审批事件暂停超时；`finish` 移出 serial |
 | 97 | 2026-11-29 | M34 设计定稿（ADR-0035，D0044）：Zeus 入口每次点击新建；`forceNew` 绕过复用；卡片“打开 Zeus”仍打开最近一条 |
+| 98 | 2026-11-29 | T0050 验收归档：M33 Zeus worker 作为工作区普通会话 |
