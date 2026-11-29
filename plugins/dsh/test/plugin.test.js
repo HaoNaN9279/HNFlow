@@ -178,7 +178,10 @@ test('the resident-preset row registers the ledger, thread, memory and capabilit
   const tool = ctx.registered.tools[0]
   await tool.execute({ action: 'create', title: 'dispatch later', brief: 'do it' }, { agent: { session: { id: 's' } } })
   assert.equal(created[0].preset, 'hnflow')
-  assert.equal(created[0].cwd, '/w')
+  assert.equal(created[0].presetSource, 'default')
+  assert.equal(created[0].scope, 'system')
+  assert.equal(created[0].agent, 'athena')
+  assert.equal(created[0].cwd, '')
   await tool.execute({ action: 'event', task_id: 'RT-0001', message: 'worker needs a human' }, { agent: { session: { id: 's' } } })
   assert.equal(events[0].text, 'worker needs a human')
   await tool.execute({ action: 'update', task_id: 'RT-0001', status: 'running', pendingApproval: true }, { agent: { session: { id: 's' } } })

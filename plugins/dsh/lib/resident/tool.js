@@ -62,9 +62,13 @@ export function createResidentTool(options) {
         case 'create': {
           const title = required(args, 'title')
           const brief = optional(args, 'brief')
-          const preset = optional(args, 'preset') ?? 'hnflow'
-          const cwd = optional(args, 'cwd') ?? cwdOf(exec?.agent) ?? ''
-          const task = await service.createTask({ title, brief, preset, cwd })
+          const presetArg = optional(args, 'preset')
+          const preset = presetArg ?? 'hnflow'
+          const presetSource = presetArg === undefined ? 'default' : 'user'
+          const scope = optional(args, 'scope') ?? 'system'
+          const agent = optional(args, 'agent') ?? 'athena'
+          const cwd = optional(args, 'cwd') ?? ''
+          const task = await service.createTask({ title, brief, preset, presetSource, scope, agent, cwd })
           return `created ${formatResidentTask(task)}`
         }
         case 'update': {
@@ -114,14 +118,16 @@ export function createResidentTool(options) {
   return defineTool({
     name: 'resident_task',
     description:
-      'Read and write the resident task ledger. `create` opens an RT record with title/brief/preset/cwd; `update` changes status/report/worker/pendingApproval/unread; `event` appends a note; `mark_read` clears the unread flag; `dispatch` starts the worker session; `cancel` stops it; `list`/`get` read. This tool never answers an approval or decides a gate — those stay with the human.',
+      'Read and write the resident task ledger. `create` opens an RT record with title/brief/scope/preset/agent/cwd; `update` changes status/report/worker/pendingApproval/unread; `event` appends a note; `mark_read` clears the unread flag; `dispatch` starts the worker session; `cancel` stops it; `list`/`get` read. This tool never answers an approval or decides a gate — those stay with the human.',
     parameters: {
       action: { type: 'string', required: true, enum: RESIDENT_ACTIONS, description: 'Operation to perform.' },
       task_id: { type: 'string', description: 'RT id; required by get/update/event/mark_read/dispatch/cancel.' },
       title: { type: 'string', description: 'Task title; required by create.' },
       brief: { type: 'string', description: 'Worker brief, ≤2000 characters (create only).' },
-      preset: { type: 'string', description: 'Worker preset for create; defaults to hnflow.' },
-      cwd: { type: 'string', description: 'Worker working directory for create/dispatch; defaults to this session cwd.' },
+      scope: { type: 'string', enum: ['system', 'project'], description: 'Task scope (create only); defaults to system.' },
+      preset: { type: 'string', description: 'Worker preset for create; defaults to hnflow. Setting it explicitly records presetSource=user.' },
+      agent: { type: 'string', enum: ['athena', 'metis', 'hephaestus'], description: 'Initial worker agent (create only); defaults to athena.' },
+      cwd: { type: 'string', description: 'Project cwd (required for project scope); system tasks default to the configured workspace.' },
       status: { type: 'string', enum: [...STATUSES], description: 'New status (update only).' },
       report: { type: 'string', description: 'Worker report, ≤5 lines (update only).' },
       worker: { type: 'string', description: 'Worker session id (update only).' },
@@ -146,7 +152,7 @@ export function createResidentTool(options) {
 function formatTaskDetail(task) {
   const lines = [formatResidentTask(task)]
   if (typeof task.brief === 'string' && task.brief.length > 0) lines.push(`brief: ${task.brief}`)
-  lines.push(`cwd: ${task.cwd || '-'}; preset: ${task.preset || '-'}`)
+  lines.push(`cwd: ${task.cwd || '-'}; preset: ${task.preset || '-'}; scope: ${task.scope || 'system'}; agent: ${task.agent || 'athena'}`)
   const events = Array.isArray(task.events) ? task.events.slice(-5) : []
   for (const event of events) lines.push(`- ${event.kind}: ${event.text}`)
   return lines.join('\n')

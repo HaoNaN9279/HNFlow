@@ -6,6 +6,30 @@
  * the page and the resident prompt share.
  */
 
+import { statSync } from 'node:fs'
+import path from 'node:path'
+
+const CREATE_SCOPES = ['system', 'project']
+const CREATE_AGENTS = ['athena', 'metis', 'hephaestus']
+const CREATE_PRESETS = ['hnflow', 'standard']
+
+function createFailure(code, message) {
+  return Object.assign(new Error(message), { code })
+}
+
+function canonical(value) {
+  const resolved = path.resolve(value)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+function existingDirectory(value) {
+  try {
+    return statSync(value).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 /**
  * Create the resident service.
  * @param {{
@@ -31,6 +55,37 @@ export function createResidentService(options) {
   const threads = options.threads
   /** @type {Promise<void> | null} */
   let opening = null
+
+  /**
+   * Reject task creation that could dispatch into the wrong scope. The store
+   * normalizes old rows; new rows must already be valid.
+   * @param {Record<string, any>} input - create input.
+   * @returns {void}
+   */
+  function validateCreate(input) {
+    const scope = input.scope === undefined ? 'system' : input.scope
+    if (!CREATE_SCOPES.includes(scope)) throw createFailure('scope-invalid', `unknown task scope: ${String(scope)}`)
+    const agent = input.agent === undefined ? 'athena' : input.agent
+    if (!CREATE_AGENTS.includes(agent)) throw createFailure('agent-invalid', `unknown task agent: ${String(agent)}`)
+    const preset = input.preset === undefined ? 'hnflow' : input.preset
+    if (!CREATE_PRESETS.includes(preset)) throw createFailure('preset-invalid', `unknown task preset: ${String(preset)}`)
+    if (preset === 'standard' && input.presetSource !== 'user') {
+      throw createFailure('preset-not-allowed', 'standard workers need an explicit user choice')
+    }
+    const cwd = typeof input.cwd === 'string' ? input.cwd.trim() : ''
+    if (scope === 'project') {
+      if (cwd.length === 0) throw createFailure('cwd-missing', 'project tasks need a cwd')
+      if (!path.isAbsolute(cwd)) throw createFailure('cwd-invalid', `project cwd must be absolute: ${cwd}`)
+      if (!existingDirectory(cwd)) throw createFailure('cwd-invalid', `project cwd is not a directory: ${cwd}`)
+      return
+    }
+    if (cwd.length === 0) return
+    if (!path.isAbsolute(cwd) || !existingDirectory(cwd)) throw createFailure('cwd-invalid', `system cwd is not a directory: ${cwd}`)
+    const configured = settings?.current?.()?.workspaceDirEffective
+    if (typeof configured === 'string' && configured.length > 0 && canonical(cwd) !== canonical(configured)) {
+      throw createFailure('cwd-not-system', `system tasks must stay in ${configured}`)
+    }
+  }
 
   return {
     /** The memory surface, when the P2 row is wired. */
@@ -111,6 +166,7 @@ export function createResidentService(options) {
      * @returns {Promise<Record<string, any>>} task.
      */
     createTask(input) {
+      validateCreate(input ?? {})
       return store.createTask(input)
     },
 

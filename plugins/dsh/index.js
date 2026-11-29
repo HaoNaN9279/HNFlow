@@ -273,11 +273,23 @@ export function applyResident(ctx, config) {
     settings,
     logger,
   })
+  const selectInitialAgent = async (agent, name) => {
+    const session = agent?.session
+    if (session === undefined || typeof session.append !== 'function') {
+      throw new Error('the worker session cannot record its initial agent')
+    }
+    const commandId = `resident-agent-${agent.id}`
+    session.append('command/run', { commandId, name: '/capability-agent', args: name })
+    session.append('command/done', { commandId, kind: 'success' })
+  }
   const dispatch = createResidentDispatch({
     agents: () => ctx.get?.('agents'),
     agentPresets: () => ctx.get?.('agentPresets'),
     agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
     workspaceRegistry: () => ctx.get?.('workspaceRegistry'),
+    settings: () => settings,
+    sessionTitle: () => ctx.get?.('sessionTitle'),
+    selectInitialAgent,
     loadUserMessage,
     subscribe: (handler) => {
       const dispose = ctx.on?.('session/event', handler)

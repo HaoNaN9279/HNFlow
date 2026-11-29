@@ -51,7 +51,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 - `GET /api/resident/task?id=RT-0001`
 - `POST /api/resident/reply`，body `{"taskId":"RT-0001","text":"...","sessionId":"<常驻会话 id>"}`；`sessionId` 可省略
 - `GET/PUT /api/resident/config`，设置 body `{"workspaceDir":"<绝对路径>","memoryDir":"<绝对路径>","allowInRepo":true}`
-- `POST /api/resident/session`，JSON body 可选 `{"sessionId":"..."}`；复用该 resident 会话或创建一个，返回 `sessionId`、`created`、`cwd`；客户端刷新会话目录后再打开
+- `POST /api/resident/session`，JSON body 可选 `{"sessionId":"...","forceNew":true}`；`forceNew` 新建并打开，否则复用该 resident 会话或创建一个，返回 `sessionId`、`created`、`cwd`；客户端刷新会话目录后再打开
 - `GET /api/resident/threads`、`GET /api/resident/thread?id=WT-0001`
 - `POST /api/resident/thread/handoff`，body `{"threadId":"WT-0001","state":"...","next":"...","verify":"..."}`
 - `POST /api/resident/thread/route`，body `{"threadId":"WT-0001","toAgent":"Metis","trigger":"user"}`
@@ -64,7 +64,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 右侧“线程”页列出 Work Thread（`WT-0001`），显示阶段、前台 Agent、任务/设计指针与最近报告，可直接打开其 `activeSessionId`。`resident_thread` 的 `route` 才能换前台 Agent：跨 Agent 必须先由当前 Agent 写 handoff（state/next/verify），否则返回 `handoff-required`；未知 Agent 或后台 Agent 不能成为前台。该页是账本视图，统一的多会话输入在后续里程碑。
 
-`resident_task dispatch` 把 queued/blocked 任务派给一个普通工作区会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。worker 按 `task.cwd` 精确匹配工作区；没有匹配项时用该目录注册一个新工作区，创建后调用 `workspace.attachSession` 挂到该工作区，所以会直接出现在左侧工作区树。常驻层自己发 brief、监听 `turn/end` 结算：成功只写账本，不打断常驻会话；失败与超时标记卡片未读并唤醒常驻会话。审批等待期间暂停超时；`cancel` 调 `agent.cancel` 取消 worker 并释放并发位；审批仍由人在 worker 会话里回答。
+`resident_task dispatch` 把 queued/blocked 任务派给一个普通工作区会话（最多 3 个并发，30 分钟超时）。任务分 `system`/`project`：system 的 cwd 默认取设置里的 `workspaceDir`，显式 cwd 必须与该目录一致；project 的 cwd 必填且必须存在。`preset` 默认 `hnflow`；`standard` 只在创建时显式指定才允许。worker 按 cwd 精确匹配工作区，没有匹配项时注册一个新工作区，创建后调用 `workspace.attachSession` 挂到该工作区；目录 ACL 授权失败返回 `workspace-acl`，不回退其他目录。标题写 `RT-xxxx · 标题`，初始 Agent 按任务 `agent` 写日志投影后生效。常驻层自己发 brief、监听 `turn/end` 结算：完成、失败、阻塞都标记卡片未读并唤醒常驻会话，取消不唤醒。审批等待期间暂停超时；`cancel` 调 `agent.cancel` 取消 worker 并释放并发位；审批仍由人在 worker 会话里回答。
 
 记忆默认在 `<workspaceDir>/zeus/memory/`，`DSH_RESIDENT_MEMORY_DIR` 或配置 `memoryDir` 可覆盖。首次打开建 `user.md`、`machine.md`、`projects/`、`episodes/`、`procedures/` 与生成的 `index.md`；`memory_search` 先查索引、未命中再 grep，最多返回 8 条指针；`memory_read` 只读命中段，正文单次 ≤2 KB。索引在文件新增/删除后自动重建，写入走 preset 自带的 fs 工具；根目录 `index.md` 不接受读取。段首只注入 `user.md` 摘要（≤1.5 KB），不整库进上下文。
 

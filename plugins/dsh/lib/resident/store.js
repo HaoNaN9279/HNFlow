@@ -26,6 +26,13 @@ export const TASK_STATUSES = Object.freeze(['queued', 'running', 'waiting', 'blo
 const TASK_ID = /^RT-\d{4,}$/u
 const SETTLED_STATUSES = new Set(['blocked', 'done', 'failed', 'cancelled'])
 
+/** Task work scopes. */
+export const TASK_SCOPES = Object.freeze(['system', 'project'])
+/** Where the task preset came from. */
+export const PRESET_SOURCES = Object.freeze(['default', 'user'])
+/** Initial worker agents a task may request. */
+export const TASK_AGENTS = Object.freeze(['athena', 'metis', 'hephaestus'])
+
 /** Empty card-side chat summary. */
 export function emptyChat() {
   return { lastUser: '', lastAssistant: '', lastEventType: '', updatedAt: null }
@@ -116,6 +123,9 @@ export function parseLedger(value) {
     }
     task.chat = { ...emptyChat(), ...(task.chat ?? {}) }
     task.progress = { ...emptyProgress(), ...(task.progress ?? {}) }
+    task.scope = TASK_SCOPES.includes(task.scope) ? task.scope : 'system'
+    task.presetSource = PRESET_SOURCES.includes(task.presetSource) ? task.presetSource : 'default'
+    task.agent = TASK_AGENTS.includes(task.agent) ? task.agent : 'athena'
     highest = Math.max(highest, Number(id.slice(3)))
   }
   const storedNext = Number.isInteger(source.next) && source.next > 0 ? source.next : 1
@@ -252,7 +262,7 @@ export function createResidentStore(options) {
 
     /**
      * Record a new task and allocate `RT-xxxx`.
-     * @param {{title: string, brief?: string, preset?: string, cwd?: string}} input - task.
+     * @param {{title: string, brief?: string, preset?: string, scope?: string, presetSource?: string, agent?: string, cwd?: string}} input - task.
      * @returns {Promise<Record<string, any>>} created task.
      */
     createTask(input) {
@@ -264,12 +274,18 @@ export function createResidentStore(options) {
         if (brief.length > RESIDENT_DEFAULTS.briefMaxChars) {
           throw failure('brief-too-long', `a resident brief is limited to ${RESIDENT_DEFAULTS.briefMaxChars} characters`)
         }
+        const scope = TASK_SCOPES.includes(input?.scope) ? input.scope : 'system'
+        const presetSource = PRESET_SOURCES.includes(input?.presetSource) ? input.presetSource : 'default'
+        const agent = TASK_AGENTS.includes(input?.agent) ? input.agent : 'athena'
         const task = {
           id,
           title: requireText(input?.title, 'title'),
           brief,
           status: 'queued',
+          scope,
           preset: typeof input?.preset === 'string' && input.preset.trim().length > 0 ? input.preset.trim() : 'hnflow',
+          presetSource,
+          agent,
           cwd: typeof input?.cwd === 'string' ? input.cwd.trim() : '',
           worker: null,
           residentSessionId: null,

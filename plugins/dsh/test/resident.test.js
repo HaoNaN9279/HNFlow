@@ -195,6 +195,21 @@ test('a future ledger version and a task without events are rejected', async () 
     () => parseLedger({ version: 1, next: 1, tasks: { 'RT-0001': { status: 'queued' } } }),
     (error) => error.code === 'ledger-invalid',
   )
+  const legacy = parseLedger({
+    version: 1,
+    next: 2,
+    tasks: {
+      'RT-0001': {
+        title: 'legacy',
+        brief: 'x',
+        status: 'queued',
+        cwd: 'D:\\workspace\\HNFlow',
+        events: [],
+      },
+    },
+  })
+  assert.equal(legacy.tasks['RT-0001'].scope, 'system')
+  assert.equal(legacy.tasks['RT-0001'].agent, 'athena')
 })
 
 test('the routes expose the ledger, validate ids and map a missing task to 404', async (t) => {
@@ -438,6 +453,10 @@ function fakeRuntime(options = {}) {
       }
       runtime.emit(agent, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
     },
+    sessionTitle: {
+      async rename(_session, title) { runtime.renames.push(title) },
+    },
+    renames: [],
   }
   return runtime
 }
@@ -458,18 +477,22 @@ async function dispatchHarness(t, options = {}) {
     return true
   }
   const runtime = options.runtime ?? fakeRuntime({ workspaces: [{ id: 'ws-1', path: root, sessionIds: [] }] })
+  const settingsValue = options.settings ?? { current: () => ({ workspaceDirEffective: root }) }
   const dispatch = createResidentDispatch({
     agents: () => options.agents ?? runtime.agents,
     agentPresets: () => runtime.presets,
     agentDefaultModel: () => runtime.defaults,
     workspaceRegistry: () => runtime.workspaceRegistry,
+    settings: () => settingsValue,
+    sessionTitle: () => runtime.sessionTitle,
+    selectInitialAgent: options.selectInitialAgent,
     loadUserMessage: options.loadUserMessage ?? (async () => (input) => input),
     subscribe: (handler) => runtime.subscribe(handler),
     store,
     wake,
     timeoutMs: options.timeoutMs ?? 5_000,
   })
-  const service = createResidentService({ store, wake, dispatch })
+  const service = createResidentService({ store, wake, dispatch, settings: settingsValue })
   t.after(async () => { await dispatch.close(); await new Promise((resolve) => setTimeout(resolve, 50)) })
   return { root, store, service, wakes, runtime, dispatch }
 }
@@ -489,8 +512,9 @@ test('dispatch creates a workspace worker, sends the brief, and settles its repo
   assert.deepEqual(runtime.workspaces[0].sessionIds, [agent.id])
   assert.match(agent.followups[0].content[0].text, /RT-0001/u)
   runtime.complete(agent, 'one\ntwo')
-  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
-  assert.equal(wakes.length, 0, 'a successful worker must stay silent')
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done' && wakes.length === 1)
+  assert.equal(wakes.length, 1, 'a successful worker must wake the resident')
+  assert.equal(wakes[0].task.id, task.id)
   const done = await store.getTask(task.id)
   assert.equal(done.chat.lastAssistant, 'one\ntwo')
   assert.equal(done.progress.phase, 'idle')
@@ -549,7 +573,7 @@ test('dispatch pauses the timeout while an approval is open', async (t) => {
 })
 
 test('dispatch caps concurrency and cancel releases the slot', async (t) => {
-  const { root, store, service, runtime } = await dispatchHarness(t)
+  const { root, store, service, runtime, wakes } = await dispatchHarness(t)
   const tasks = []
   for (let index = 0; index < 4; index += 1) {
     tasks.push(await service.createTask({ title: `t${index}`, brief: 'work', cwd: root }))
@@ -565,6 +589,7 @@ test('dispatch caps concurrency and cancel releases the slot', async (t) => {
   await service.cancel(tasks[0].id)
   assert.equal((await store.getTask(tasks[0].id)).status, 'cancelled')
   assert.deepEqual(first.cancelled[0], { kind: 'user' })
+  assert.equal(wakes.length, 0)
   await assert.rejects(
     async () => service.cancel(tasks[0].id),
     (error) => error.code === 'task-not-cancellable',
@@ -651,7 +676,11 @@ test('dispatch reports a missing Agent registry and keeps the task queued', asyn
   const { root } = await temporaryRoot(t)
   const store = createResidentStore({ root })
   await store.open()
-  const dispatch = createResidentDispatch({ agents: () => ({}), store })
+  const dispatch = createResidentDispatch({
+    agents: () => ({}),
+    settings: () => ({ current: () => ({ workspaceDirEffective: root }) }),
+    store,
+  })
   const service = createResidentService({ store, dispatch })
   const task = await service.createTask({ title: 'queued', brief: 'x', cwd: root })
   await assert.rejects(
@@ -730,4 +759,73 @@ test('the resident row provides ctx.resident and registers its nine routes', asy
   assert.equal(saved.memoryDirEffective, next)
   assert.equal(services.resident.memory.rootPath(), next)
   for (const dispose of effects) await dispose()
+})
+
+test('system tasks stay in the configured workspace and standard needs an explicit user choice', async (t) => {
+  const { root, service, store, runtime } = await dispatchHarness(t)
+  const other = await temporaryRoot(t)
+  await assert.rejects(
+    async () => service.createTask({ title: 'standard', brief: 'x', preset: 'standard' }),
+    (error) => error.code === 'preset-not-allowed',
+  )
+  await assert.rejects(
+    async () => service.createTask({ title: 'outside', brief: 'x', cwd: other.root }),
+    (error) => error.code === 'cwd-not-system',
+  )
+  await assert.rejects(
+    async () => service.createTask({ title: 'project', brief: 'x', scope: 'project' }),
+    (error) => error.code === 'cwd-missing',
+  )
+  await assert.rejects(
+    async () => service.createTask({ title: 'bad agent', brief: 'x', agent: 'nobody' }),
+    (error) => error.code === 'agent-invalid',
+  )
+  const system = await service.createTask({ title: 'system', brief: 'x' })
+  await service.dispatch(system.id, { sessionId: 's-res' })
+  assert.equal(runtime.created[0].spec.meta.cwd, root)
+  const explicit = await service.createTask({ title: 'standard', brief: 'x', preset: 'standard', presetSource: 'user' })
+  await service.dispatch(explicit.id, { sessionId: 's-res' })
+  assert.equal((await store.getTask(explicit.id)).status, 'running')
+})
+
+test('an ACL grant failure is reported as workspace-acl', async (t) => {
+  const { root, store, service, runtime, wakes } = await dispatchHarness(t)
+  const other = await temporaryRoot(t)
+  runtime.workspaceRegistry.create = async () => {
+    throw new Error('sandbox-local: windows-acl workspace grant failed: SetNamedSecurityInfoW failed (Win32 5)')
+  }
+  const task = await service.createTask({ title: 'acl', brief: 'x', scope: 'project', cwd: other.root })
+  await assert.rejects(
+    async () => service.dispatch(task.id, { sessionId: 's-res' }),
+    (error) => error.code === 'workspace-acl',
+  )
+  const blocked = await store.getTask(task.id)
+  assert.equal(blocked.status, 'blocked')
+  assert.equal(blocked.unread, true)
+  assert.equal(wakes.length, 1)
+  assert.match(wakes[0].text, /RT-0001.*blocked/u)
+})
+
+test('an initial agent selection failure is recorded without blocking dispatch', async (t) => {
+  const { root, store, service } = await dispatchHarness(t, {
+    selectInitialAgent: async () => { throw new Error('projection rejected') },
+  })
+  const task = await service.createTask({ title: 'fallback', brief: 'x', cwd: root, agent: 'metis' })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  const running = await store.getTask(task.id)
+  assert.equal(running.status, 'running')
+  const fallback = running.events.find((event) => event.kind === 'agent-fallback')
+  assert.equal(fallback.kind, 'agent-fallback')
+  assert.equal(running.unread, false)
+})
+
+test('dispatch titles the worker and selects the requested initial agent', async (t) => {
+  const selected = []
+  const { root, service, runtime } = await dispatchHarness(t, {
+    selectInitialAgent: async (agent, name) => { selected.push([agent.id, name]) },
+  })
+  const task = await service.createTask({ title: 'fix   the bug', brief: 'x', cwd: root, agent: 'metis' })
+  const running = await service.dispatch(task.id, { sessionId: 's-res' })
+  assert.equal(runtime.renames[0], 'RT-0001 · fix the bug')
+  assert.deepEqual(selected, [[running.worker.sessionId, 'metis']])
 })

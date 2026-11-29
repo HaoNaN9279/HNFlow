@@ -13,6 +13,7 @@ import { accessSync, constants, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { RESIDENT_DEFAULTS } from './config.js'
 import { messageText } from './observer.js'
+import { TASK_AGENTS } from './store.js'
 
 const WORKER_PRESETS = Object.freeze(['hnflow', 'standard'])
 
@@ -24,6 +25,17 @@ const WORKER_PRESETS = Object.freeze(['hnflow', 'standard'])
  */
 function failure(code, message) {
   return Object.assign(new Error(message), { code })
+}
+
+/**
+ * Detect the Windows workspace grant failure the host reports for an
+ * unwritable directory.
+ * @param {unknown} error - thrown error.
+ * @returns {boolean} whether this is an ACL grant failure.
+ */
+function isAclFailure(error) {
+  const message = String(error?.message ?? error)
+  return /windows-acl|SetNamedSecurityInfoW|Win32Error|Win32 5/u.test(message)
 }
 
 /**
@@ -159,6 +171,9 @@ export function createResidentDispatch(options) {
   const agentPresets = () => (typeof options.agentPresets === 'function' ? options.agentPresets() : options.agentPresets)
   const agentDefaultModel = () => (typeof options.agentDefaultModel === 'function' ? options.agentDefaultModel() : options.agentDefaultModel)
   const workspaceRegistry = () => (typeof options.workspaceRegistry === 'function' ? options.workspaceRegistry() : options.workspaceRegistry)
+  const settings = () => (typeof options.settings === 'function' ? options.settings() : options.settings)
+  const sessionTitle = () => (typeof options.sessionTitle === 'function' ? options.sessionTitle() : options.sessionTitle)
+  const selectInitialAgent = typeof options.selectInitialAgent === 'function' ? options.selectInitialAgent : null
   /** @type {Map<string, Record<string, any>>} */
   const active = new Map()
   /** @type {Promise<unknown>} */
@@ -192,6 +207,45 @@ export function createResidentDispatch(options) {
   }
 
   /**
+   * Resolve the task cwd under its scope. System tasks belong to the configured
+   * workspace; project tasks must name an existing directory.
+   * @param {Record<string, any>} task - resident task.
+   * @param {string} requested - dispatch input cwd.
+   * @returns {string} absolute cwd.
+   */
+  function taskCwd(task, requested) {
+    const scope = task.scope === 'project' ? 'project' : 'system'
+    if (scope === 'project') {
+      const explicit = String(task.cwd || '').trim()
+      if (explicit.length === 0) throw failure('cwd-missing', `project task ${task.id} needs a cwd`)
+      return workingDirectory(explicit)
+    }
+    const explicit = String(task.cwd || requested || '').trim()
+    const current = settings()?.current?.()
+    const system = current?.workspaceDirEffective
+    if (typeof system !== 'string' || system.length === 0) {
+      throw failure('workspace-dir-invalid', 'the resident workspace directory is not configured')
+    }
+    const root = workingDirectory(system)
+    if (explicit.length === 0) return root
+    const chosen = workingDirectory(explicit)
+    if (canonicalPath(chosen) !== canonicalPath(root)) {
+      throw failure('cwd-not-system', `system task ${task.id} must stay in ${system}`)
+    }
+    return chosen
+  }
+
+  /**
+   * Build the sidebar title for a worker.
+   * @param {Record<string, any>} task - resident task.
+   * @returns {string} bounded title.
+   */
+  function workerTitle(task) {
+    const title = String(task.title ?? '').replace(/\s+/gu, ' ').trim().slice(0, 60)
+    return `${task.id} · ${title.length > 0 ? title : 'Zeus worker'}`
+  }
+
+  /**
    * Find or create the workspace that owns a directory.
    * @param {string} cwd - working directory.
    * @returns {Promise<Record<string, any>>} workspace.
@@ -215,7 +269,8 @@ export function createResidentDispatch(options) {
     try {
       return await registry.create(cwd)
     } catch (error) {
-      throw failure('workspace-create-failed', `cannot create a workspace for ${cwd}: ${error?.message ?? String(error)}`)
+      const code = isAclFailure(error) ? 'workspace-acl' : 'workspace-create-failed'
+      throw failure(code, `cannot create a workspace for ${cwd}: ${error?.message ?? String(error)}`)
     }
   }
 
@@ -270,7 +325,8 @@ export function createResidentDispatch(options) {
       if (String(error?.code ?? '') === 'agent-preset/not-found') {
         throw failure('preset-unavailable', `the host cannot mount ${input.preset}`)
       }
-      throw failure('session-create-failed', `cannot create a worker: ${error?.message ?? String(error)}`)
+      const code = isAclFailure(error) ? 'workspace-acl' : 'session-create-failed'
+      throw failure(code, `cannot create a worker: ${error?.message ?? String(error)}`)
     }
     const agent = handle?.agent
     if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
@@ -291,7 +347,8 @@ export function createResidentDispatch(options) {
       await workspace.attachSession(agent.id)
     } catch (error) {
       await dispose()
-      throw failure('workspace-attach-failed', `cannot attach worker ${agent.id}: ${error?.message ?? String(error)}`)
+      const code = isAclFailure(error) ? 'workspace-acl' : 'workspace-attach-failed'
+      throw failure(code, `cannot attach worker ${agent.id}: ${error?.message ?? String(error)}`)
     }
     return { agent, workspace, dispose }
   }
@@ -365,7 +422,7 @@ export function createResidentDispatch(options) {
     }
     const report = reportText(outcome.report ?? '')
     const at = new Date().toISOString()
-    const unread = outcome.status === 'failed' || outcome.status === 'blocked'
+    const unread = outcome.status !== 'cancelled'
     try {
       const finalized = await store.finalizeTask(id, {
         expectedStatus: 'running',
@@ -537,9 +594,10 @@ export function createResidentDispatch(options) {
         if (!['queued', 'blocked'].includes(task.status)) throw failure('task-not-dispatchable', `task ${id} is ${task.status}`)
         if (typeof task.brief !== 'string' || task.brief.trim().length === 0) throw failure('brief-missing', `task ${id} has no brief`)
         if (!WORKER_PRESETS.includes(task.preset)) throw failure('preset-invalid', `resident workers use ${WORKER_PRESETS.join('/')}`)
-        const requestedCwd = String(task.cwd || input.cwd || '').trim()
-        if (requestedCwd.length === 0) throw failure('cwd-missing', `task ${id} has no working directory`)
-        const cwd = workingDirectory(requestedCwd)
+        if (task.preset === 'standard' && task.presetSource !== 'user') {
+          throw failure('preset-not-allowed', `task ${id} selected standard without an explicit user choice`)
+        }
+        const cwd = taskCwd(task, input.cwd)
         if (typeof agents()?.create !== 'function') {
           throw failure('agents-unavailable', 'the host cannot create a worker session; the task stays queued')
         }
@@ -548,7 +606,58 @@ export function createResidentDispatch(options) {
         }
         const running = (await store.listTasks()).filter((entry) => entry.status === 'running').length
         if (running >= maxParallel) throw failure('too-many-running', `resident runs at most ${maxParallel} workers`)
-        const { agent, workspace, dispose } = await createWorker({ cwd, preset: task.preset })
+        let created
+        try {
+          created = await createWorker({ cwd, preset: task.preset })
+        } catch (error) {
+          if (error?.code === 'workspace-acl') {
+            const blocked = await store.updateTask(id, {
+              status: 'blocked',
+              unread: true,
+              pendingApproval: false,
+              progress: { phase: 'error', running: false, lastEventAt: new Date().toISOString() },
+            })
+            await store.appendEvent(id, {
+              kind: 'blocked',
+              text: `任务 ${id} blocked：workspace ACL denied ${cwd}`,
+              unread: true,
+            })
+            try {
+              await wake({
+                task: blocked,
+                text: `任务 ${id} blocked：workspace ACL denied ${cwd}`,
+                sessionId: input.sessionId,
+              })
+            } catch (wakeError) {
+              logger.warn?.('resident: cannot wake for %s: %o', id, wakeError)
+            }
+          }
+          throw error
+        }
+        const { agent, workspace, dispose } = created
+        const initialAgent = TASK_AGENTS.includes(task.agent) ? task.agent : 'athena'
+        if (selectInitialAgent !== null) {
+          try {
+            await selectInitialAgent(agent, initialAgent, task)
+          } catch (error) {
+            logger.warn?.('resident: cannot select %s for %s: %o', initialAgent, agent.id, error)
+            try {
+              await store.appendEvent(id, {
+                kind: 'agent-fallback',
+                text: `cannot select ${initialAgent}; kept the default agent`,
+                unread: false,
+              })
+            } catch (ledgerError) {
+              logger.warn?.('resident: cannot record agent fallback for %s: %o', id, ledgerError)
+            }
+          }
+        }
+        try {
+          const titles = sessionTitle()
+          if (typeof titles?.rename === 'function') await titles.rename(agent.session, workerTitle(task))
+        } catch (error) {
+          logger.warn?.('resident: cannot rename worker %s: %o', agent.id, error)
+        }
         ensureSubscribed()
         const briefAt = agent.session.seq
         let updated

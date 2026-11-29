@@ -253,12 +253,17 @@ function failure(error) {
     'workspace-dir-not-writable',
     'cwd-invalid',
     'cwd-missing',
+    'cwd-not-system',
     'brief-missing',
     'preset-invalid',
+    'preset-not-allowed',
     'phase-invalid',
     'mode-invalid',
     'trigger-invalid',
     'agent-background',
+    'agent-invalid',
+    'scope-invalid',
+    'preset-invalid',
     'thread-ledger-invalid',
   ].includes(code)
   const notFound = typeof code === 'string' && code.endsWith('-missing')
@@ -272,7 +277,11 @@ function failure(error) {
     'task-not-cancellable',
   ].includes(code)
   const unavailable = typeof code === 'string' && (
-    code.endsWith('-unavailable') || code === 'workspace-pin-failed' || code === 'workspace-attach-failed'
+    code.endsWith('-unavailable') ||
+    code === 'workspace-pin-failed' ||
+    code === 'workspace-attach-failed' ||
+    code === 'workspace-create-failed' ||
+    code === 'workspace-acl'
   )
   const status = badRequest ? 400 : notFound ? 404 : conflict ? 409 : unavailable ? 503 : 500
   return json(
