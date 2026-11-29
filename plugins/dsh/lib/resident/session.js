@@ -222,14 +222,19 @@ export function createResidentSession(options) {
   }
 
   /**
-   * Ensure the single Zeus session for the configured workspace.
-   * @param {{sessionId?: string}} [input] - optional requested session.
+   * Ensure a Zeus session; `forceNew` always creates one instead of reusing.
+   * @param {{sessionId?: string, forceNew?: boolean}} [input] - optional requested session.
    * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
    */
   const run = async (input = {}) => {
     const { root, zeus } = directories()
     prepareDirectories(root, zeus)
     const workspace = await ensureWorkspace(root)
+    if (input?.forceNew === true) {
+      const fresh = await createSession(root)
+      await adopt(workspace, fresh.id, fresh.session)
+      return { sessionId: fresh.id, created: true, cwd: root }
+    }
     const requested = typeof input?.sessionId === 'string' ? input.sessionId.trim() : ''
 
     if (requested.length > 0) {
@@ -275,11 +280,12 @@ export function createResidentSession(options) {
 
   let pending = null
   /**
-   * Share one in-flight ensure across concurrent clicks.
-   * @param {{sessionId?: string}} [input] - optional requested session.
+   * Share one in-flight ensure across concurrent clicks unless `forceNew`.
+   * @param {{sessionId?: string, forceNew?: boolean}} [input] - optional requested session.
    * @returns {Promise<{sessionId: string, created: boolean, cwd: string}>} result.
    */
   const ensure = (input = {}) => {
+    if (input?.forceNew === true) return run(input)
     if (pending !== null) return pending
     pending = run(input).finally(() => { pending = null })
     return pending

@@ -90,6 +90,30 @@ test('Zeus reuses the live session rooted at the workspace', async (t) => {
   assert.equal(harnessed.created(), 0)
 })
 
+test('Zeus forceNew creates a fresh session even when a persisted one exists', async (t) => {
+  const persisted = [{ header: { id: 's-old', cwd: '', agentPreset: 'resident', createdAt: Date.now() } }]
+  const harnessed = await harness(t, { persisted })
+  persisted[0].header.cwd = harnessed.root
+  const result = await harnessed.session.ensure({ forceNew: true })
+  assert.equal(result.created, true)
+  assert.notEqual(result.sessionId, 's-old')
+  assert.equal(harnessed.created(), 1)
+  assert.ok(harnessed.calls.some(([kind]) => kind === 'attach'))
+  assert.ok(harnessed.calls.some(([kind]) => kind === 'pin'))
+  assert.ok(harnessed.calls.some(([kind, id]) => kind === 'rename' && id === result.sessionId))
+})
+
+test('two concurrent forceNew calls create two sessions instead of sharing pending', async (t) => {
+  const harnessed = await harness(t)
+  const [first, second] = await Promise.all([
+    harnessed.session.ensure({ forceNew: true }),
+    harnessed.session.ensure({ forceNew: true }),
+  ])
+  assert.notEqual(first.sessionId, second.sessionId)
+  assert.equal(harnessed.created(), 2)
+  assert.equal(harnessed.workspace.sessionIds.length, 2)
+})
+
 test('a requested non-resident session is never adopted', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-zeus-nonresident-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -140,7 +164,8 @@ test('concurrent clicks share one creation', async (t) => {
 })
 
 test('the session route maps creation and errors without history routes', async () => {
-  const service = { bootstrapSession: async () => ({ sessionId: 's-new', created: true, cwd: '/w' }) }
+  let bootstrapped = null
+  const service = { bootstrapSession: async (input) => { bootstrapped = input; return { sessionId: 's-new', created: true, cwd: '/w' } } }
   const routes = createResidentRoutes({ service })
   assert.deepEqual(routes.map((entry) => entry.path), [
     RESIDENT_ROUTES.tasks,
@@ -157,9 +182,10 @@ test('the session route maps creation and errors without history routes', async 
   const response = await entry.fetch(new Request('http://host/api/resident/session', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ forceNew: true }),
   }))
   assert.deepEqual(await response.json(), { ok: true, sessionId: 's-new', created: true, cwd: '/w' })
+  assert.deepEqual(bootstrapped, { sessionId: undefined, forceNew: true })
 
   const failing = createResidentRoutes({
     service: { bootstrapSession: async () => { throw Object.assign(new Error('bad'), { code: 'workspace-dir-invalid' }) } },

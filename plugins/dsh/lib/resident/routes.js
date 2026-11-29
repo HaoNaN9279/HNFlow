@@ -104,7 +104,8 @@ export function createResidentRoutes(options) {
           throw coded('invalid-json', 'the request body is not JSON')
         })
         const sessionId = optional(body, 'sessionId')
-        const result = await service.bootstrapSession({ sessionId })
+        const forceNew = body?.forceNew === true
+        const result = await service.bootstrapSession({ sessionId, forceNew })
         return json({ ok: true, ...result })
       } catch (error) {
         return failure(error)

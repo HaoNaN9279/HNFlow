@@ -169,8 +169,8 @@ export function createResidentService(options) {
     },
 
     /**
-     * Ensure the single Zeus session for the configured workspace.
-     * @param {{sessionId?: string}} [input] - optional requested session.
+     * Ensure a Zeus session; `forceNew` always creates a fresh one.
+     * @param {{sessionId?: string, forceNew?: boolean}} [input] - optional requested session.
      * @returns {Promise<Record<string, any>>} `{sessionId, created, cwd}`.
      */
     bootstrapSession(input) {

@@ -45,7 +45,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 `cordis.patch.yml` 的 `resident-core` 行提供常驻会话的任务账本，存储在
 `$DSH_HOME/resident/tasks.json`，可用 `residentDir` 覆盖。常驻接口九条（任务三条、设置一条、会话一条、线程四条）：
 
-左侧栏 New Session 行有 `Zeus` 入口：点击打开最近一个 `agentPreset` 为 `resident` 的会话；没有则创建一个常驻会话并打开。常驻会话归属 `DSHWorkspace`，`cwd` 固定为该工作区根，默认 `d:/workspace/DSHworkspace/`（不存在时创建），因此会出现在左侧工作区树中；创建或复用时附加到工作区并置顶，标题固定为 `Zeus`。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 或会话列表不可用时禁用。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，旧会话不迁移。
+左侧栏 New Session 行有 `Zeus` 入口：每次点击都新建一个 `resident` 会话并打开，不查找或复用旧会话；连续点击会留下多条 `Zeus` 会话，旧会话仍在左侧工作区列表中，可自行打开。常驻会话归属 `DSHWorkspace`，`cwd` 固定为该工作区根，默认 `d:/workspace/DSHworkspace/`（不存在时创建），因此会出现在左侧工作区树中；创建后附加到工作区并置顶，标题固定为 `Zeus`。右侧 Zeus 页卡片的“打开 Zeus”仍打开最近一条，不新建。宽栏显示名称，窄栏只显示图标。宿主缺 `uiWorkspace.openSession` 时入口禁用；右侧卡片路径在会话列表不可用时静默不动作。preset 选择器显示 `Zeus`，内部 id 仍是 `resident`，旧会话不迁移。
 
 - `GET /api/resident/tasks`
 - `GET /api/resident/task?id=RT-0001`

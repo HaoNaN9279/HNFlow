@@ -364,6 +364,62 @@ test("Zeus posts the latest resident session and opens the returned one", async 
   assert.equal(opened, "resident-new");
 });
 
+test("Zeus forceNew creates a fresh session even when one is already recent", async () => {
+  let posted = null;
+  const { exports } = applyBundle({
+    fetch: async (url, options) => {
+      posted = { url, options };
+      return new Response(JSON.stringify({ ok: true, sessionId: "resident-fresh", created: true, cwd: "/tmp" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const snapshot = {
+    byId: {
+      "resident-old": { id: "resident-old", updatedAt: 10, projectionValues: { agentPreset: "resident" } },
+    },
+  };
+  let opened = "";
+  const ctx = {
+    get: (name) => {
+      if (name === "uiWorkspace") return { openSession: (id) => { opened = id; } };
+      if (name === "sessions") return { list: { getSnapshot: () => snapshot }, refresh: async () => {} };
+      return undefined;
+    },
+  };
+  const result = await exports.internals.openZeus(ctx, { forceNew: true });
+  assert.deepEqual(result, { sessionId: "resident-fresh", created: true });
+  assert.equal(posted.url, "/api/resident/session");
+  assert.deepEqual(JSON.parse(posted.options.body), { forceNew: true });
+  assert.equal(opened, "resident-fresh");
+});
+
+test("Zeus forceNew needs only the session navigator, not the session catalog", async () => {
+  let posted = null;
+  const { exports } = applyBundle({
+    fetch: async (url, options) => {
+      posted = { url, options };
+      return new Response(JSON.stringify({ ok: true, sessionId: "resident-fresh", created: true, cwd: "/tmp" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  let opened = "";
+  const ctx = {
+    get: (name) => {
+      if (name === "uiWorkspace") return { openSession: (id) => { opened = id; } };
+      if (name === "sessions") throw new Error("catalog offline");
+      return undefined;
+    },
+  };
+  const result = await exports.internals.openZeus(ctx, { forceNew: true });
+  assert.deepEqual(result, { sessionId: "resident-fresh", created: true });
+  assert.deepEqual(JSON.parse(posted.options.body), { forceNew: true });
+  assert.equal(opened, "resident-fresh");
+});
+
 test("Zeus opens a reused session without touching workspace membership", async () => {
   let posted = null;
   const { exports } = applyBundle({
@@ -543,12 +599,14 @@ test("Zeus retries opening once after refreshing the catalog", async () => {
 
 test("a double click on Zeus creates one session", async () => {
   let requested = 0;
+  let postedBody = null;
   /** @type {Function} */
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const { exports } = applyBundle({
-    fetch: async () => {
+    fetch: async (url, options) => {
       requested += 1;
+      postedBody = JSON.parse(options.body);
       await gate;
       return new Response(JSON.stringify({ ok: true, sessionId: "s-new", created: true, cwd: "/tmp" }), {
         status: 200,
@@ -572,6 +630,7 @@ test("a double click on Zeus creates one session", async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   assert.equal(requested, 1);
+  assert.deepEqual(postedBody, { forceNew: true });
   release();
   await Promise.all([first, second]);
   assert.equal(opened, "s-new");
@@ -650,6 +709,7 @@ test("the Zeus entry renders a display-contents layer around the original New Se
   assert.equal(node.children[0].type, "button");
   assert.equal(node.children[0].props.disabled, false);
   assert.equal(node.children[0].props["aria-label"], "Zeus");
+  assert.equal(node.children[0].props.title, "新建 Zeus 会话");
   assert.equal(node.children[1], row);
 });
 

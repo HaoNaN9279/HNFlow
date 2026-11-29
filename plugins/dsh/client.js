@@ -3986,7 +3986,7 @@ function createHnflowModule(require) {
                   : null,
                 h("button", {
                   style: styles.button,
-                  onClick: () => { void openZeus(ctx).catch((failure) => { setError(String(failure?.message ?? failure)); }); },
+                  onClick: () => { void openZeus(ctx, { forceNew: false }).catch((failure) => { setError(String(failure?.message ?? failure)); }); },
                 }, "打开 Zeus"),
                 canReply
                   ? h("button", { style: styles.button, onClick: () => { setSelected(selected === task.id ? "" : task.id); setNote(""); } }, selected === task.id ? "收起" : "回复")
@@ -4272,13 +4272,24 @@ function createHnflowModule(require) {
     }
 
     /**
-     * Enter the latest resident session, or create and open one when none exists.
+     * Open the latest resident session, or create one when asked.
+     * `forceNew` always creates a new session; otherwise the latest is reused.
      * The host attaches and titles the session under the Zeus workspace; the
      * client only navigates.
      * @param {Record<string, any>} ctx - client context.
+     * @param {{forceNew?: boolean}} [options] - force a fresh session.
      * @returns {Promise<{sessionId: string, created: boolean} | undefined>} opened session.
      */
-    async function openZeus(ctx) {
+    async function openZeus(ctx, options = {}) {
+      const forceNew = options?.forceNew === true;
+      const workspace = residentWorkspace(ctx);
+      if (workspace === undefined || typeof workspace.openSession !== "function") return undefined;
+      if (forceNew) {
+        const fresh = await postJson(RESIDENT_SESSION_PATH, { forceNew: true });
+        await refreshResidentSessions(ctx);
+        await openResidentSession(ctx, fresh.sessionId);
+        return { sessionId: fresh.sessionId, created: fresh.created === true };
+      }
       let state = zeusEntryState(ctx);
       if (state.disabled) return undefined;
       if (state.latestId === null) {
@@ -4303,27 +4314,31 @@ function createHnflowModule(require) {
      */
     function ZeusEntry(props) {
       const ctx = props.ctx ?? {};
-      const state = zeusEntryState(ctx);
+      const workspace = residentWorkspace(ctx);
+      const canOpen = typeof workspace?.openSession === "function";
       const wide = props.wide === true;
       const [creating, setCreating] = react.useState(false);
       const [error, setError] = react.useState("");
       const busy = react.useRef(false);
-      const disabled = state.disabled || creating;
+      const disabled = workspace === undefined || !canOpen || creating;
+      const reason = workspace === undefined
+        ? "宿主未提供会话导航"
+        : !canOpen
+          ? "宿主不支持打开会话"
+          : "";
       const title = error
         || (creating
-          ? "正在打开 Zeus 常驻会话"
-          : state.disabled
-            ? state.reason
-            : state.latestId === null
-              ? "新建 Zeus 常驻会话"
-              : "打开 Zeus 常驻会话");
+          ? "正在新建 Zeus 会话"
+          : disabled && reason.length > 0
+            ? reason
+            : "新建 Zeus 会话");
       const enter = async () => {
-        if (state.disabled || busy.current) return;
+        if (disabled || busy.current) return;
         busy.current = true;
         setCreating(true);
         setError("");
         try {
-          await openZeus(ctx);
+          await openZeus(ctx, { forceNew: true });
         } catch (failure) {
           setError(String(failure?.message ?? failure));
         } finally {
