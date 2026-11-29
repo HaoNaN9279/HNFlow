@@ -40,6 +40,7 @@
 | ADR-0032 | 2026-11-28 | Zeus 侧栏任务同步走 Host 事件账本 | Host 观察任务关联会话的 `session/event`，摘要与 progress 入账本；右栏全局显示、卡片跳 worker；不依赖 M30b |
 | ADR-0033 | 2026-11-29 | Zeus worker 改为工作区普通会话 | worker 用 `sessions.create({workspaceId,agentPreset})` 创建，创建即 attach；不再走 subagent；dispatch 自己结算 |
 | ADR-0034 | 2026-11-29 | Zeus worker 控制面改为 `agents.create` + 会话事件 | `agents.create` 以工作区根为 cwd 建普通会话后 attach；`followup` 发 brief；`turn/end` 结算；`approval/asked/decided` 管审批；`finish` 移出 serial |
+| ADR-0035 | 2026-11-29 | Zeus 入口每次点击新建会话 | `POST /api/resident/session` 支持 `forceNew`；入口每次新建、attach、pin、标题 Zeus；卡片“打开 Zeus”仍打开最近一条；preset id 保持 resident |
 ## 台账
 
 | 编号 | 日期 | 决策 | 为什么 | 影响 |
@@ -87,3 +88,4 @@
 | D0041 | 2026-11-29 | Zeus 人设细化只改表达层：SOUL 管身份、关系、语气与 2–5 句；`resident.md` 管派发、账本、权限与操作边界；删重复角色/表达/边界句，补测试 | 两份文件都写角色与表达会冲突；只改 SOUL 会与 `resident.md` 的“1–3 句”打架；工作流与权限不能随语气变 | M32；`docs/designs/zeus-persona.md` |
 | D0042 | 2026-11-29 | Zeus worker 改为工作区普通会话：按 `task.cwd` 精确匹配/创建工作区，宿主 `sessions.create({workspaceId,agentPreset})` 创建即 attach；不再用 subagent；dispatch 自己发 brief、等 turn、结算、超时与取消 | subagent 的 `origin` 被侧栏过滤，改上游会破坏 subagent 语义；普通会话才能进工作区列表并由用户打开 | M33；ADR-0033；`docs/designs/resident-worker-sessions.md` |
 | D0043 | 2026-11-29 | M33 控制面修正：`agents.create` + `workspace.attachSession` + `followup` + `session/event` 的 `turn/end` 结算；审批用 `approval/asked/decided` 并暂停超时；`finish` 移出 serial | T0050 证明 `sessions.prompt/wait/cancel` 不存在，且 serial 内 `await settle` 自锁；`whenIdle` 不标识单条消息 | M33；ADR-0034；`docs/designs/resident-worker-sessions.md` |
+| D0044 | 2026-11-29 | Zeus 入口每次点击新建会话；`POST /api/resident/session` 加 `forceNew`，Host 跳过复用直接建；卡片“打开 Zeus”仍打开最近一条；preset id 保持 resident | 用户要求每次点击进入 DSHWorkspace 下的新会话；旧的“单活跃会话”不再适用；新建后 attach/pin/标题 Zeus | M34；ADR-0035；`docs/designs/zeus-session-per-click.md` |

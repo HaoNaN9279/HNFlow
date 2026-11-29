@@ -2,6 +2,7 @@
 
 - 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/lib/resident/**`、`plugins/dsh/index.js`、`plugins/dsh/client.js`、`plugins/dsh/README.md`、`tests/**`、M29
 - 取代：ADR-0029 的工作区归属部分
+- 后续修正：ADR-0035 改“入口只维护一个活跃会话”为每次点击新建；工作区归属、attach/pin、取消分段仍按本文
 
 ## 问题
 

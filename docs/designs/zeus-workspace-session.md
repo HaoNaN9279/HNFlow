@@ -9,6 +9,8 @@ related: [ADR-0030, ADR-0022, ADR-0024, ADR-0029]
 # Zeus 普通会话：归属 DSHWorkspace，取消会话分段
 
 > 本文取代 `zeus-standalone-session.md` 的“不归属工作区”方案与 ADR-0029 的工作区归属部分。自举与 `openSession` 规则仍沿用 `zeus-session-bootstrap.md`；会话不再是无工作区的独立会话。
+>
+> 后续修正（ADR-0035）：入口改为每次点击新建会话，见 `zeus-session-per-click.md`。本文 §1 目标第 2 条（只维护一个活跃会话）、§3 对“每次点击新建”的否决、§4.2 的复用逻辑、§4.6 的“再次 ensure 复用”测试不再适用；其余继续有效。
 
 ## 1. 目标与非目标
 
