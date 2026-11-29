@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：93
+- revision：94
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -169,3 +169,4 @@
 | 91 | 2026-11-29 | `zeus-operations.md` 转 implemented：M30a/M31 已由 T0047/T0048 实现，M30b 关闭 |
 | 92 | 2026-11-29 | Zeus 人设设计定稿（D0041）：SOUL 管身份与说话，`resident.md` 只管运行；句长 2–5 句、去重、补测试；M32 待建 |
 | 93 | 2026-11-29 | M33 worker 普通会话设计定稿（ADR-0033）：`sessions.create({workspaceId,agentPreset})` 创建即 attach；dispatch 自己结算；不再走 subagent |
+| 94 | 2026-11-29 | T0049 验收归档：M32 Zeus 人设与声音 |
