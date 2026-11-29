@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：94
+- revision：95
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步已落地（ADR-0011 至 ADR-0032）；T0019–T0048 已验收；M30a 完成，M30b 关闭，M31 完成。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格已落地（ADR-0011 至 ADR-0032）；T0019–T0049 已验收；M30a 完成，M30b 关闭，M31、M32 完成。
 - 进行中：无。
-- 进行中的设计：`docs/designs/zeus-persona.md`（M32，decided）、`docs/designs/resident-worker-sessions.md`（M33，decided）；`zeus-operations.md` 已由 T0047/T0048 实现，`zeus-workspace-session.md` 已由 T0046 实现，`zeus-standalone-session.md` 已由 M29 取代。
-- 下一步：M32 Zeus 人设与声音（M 任务，三个文件）；M33 worker 普通会话（L 任务，dispatch 重写）。
+- 进行中的设计：`docs/designs/resident-worker-sessions.md`（M33，decided）；`zeus-persona.md` 已由 T0049 实现。
+- 下一步：M33 worker 普通会话（L 任务，dispatch 重写）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -53,6 +53,7 @@
 - M28 Zeus 独立会话与标题（T0045；ADR-0029；工作区归属由 M29 取代）
 - M30a Zeus Work Thread 插件面（T0047；账本、路由、handoff、右侧线程页）
 - M31 Zeus 侧栏任务同步（T0048；任意会话可见、worker/resident 分流、原子结算）
+- M32 Zeus 人设与声音（T0049；SOUL 管身份与说话，`resident.md` 只管运行）
 
 进行中：
 
@@ -60,7 +61,6 @@
 
 下一步：
 
-- M32 Zeus 人设与声音（M 任务）：SOUL 管身份与说话，`resident.md` 只管运行；不碰工作流与权限。
 - M33 Zeus worker 普通会话（L 任务）：worker 用 `sessions.create({workspaceId,agentPreset})` 创建即进工作区；dispatch 自己结算。
 
 未启动/阻塞：
@@ -170,3 +170,4 @@
 | 92 | 2026-11-29 | Zeus 人设设计定稿（D0041）：SOUL 管身份与说话，`resident.md` 只管运行；句长 2–5 句、去重、补测试；M32 待建 |
 | 93 | 2026-11-29 | M33 worker 普通会话设计定稿（ADR-0033）：`sessions.create({workspaceId,agentPreset})` 创建即 attach；dispatch 自己结算；不再走 subagent |
 | 94 | 2026-11-29 | T0049 验收归档：M32 Zeus 人设与声音 |
+| 95 | 2026-11-29 | M32 完成：`zeus-persona.md` 转 implemented，T0049 已验收；下一步 M33 worker 普通会话 |

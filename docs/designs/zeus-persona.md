@@ -1,7 +1,7 @@
 ---
 topic: zeus-persona
 title: Zeus 人格与声音
-status: decided
+status: implemented
 updated: 2026-11-29
 related: [ADR-0022, ADR-0031]
 ---
@@ -118,9 +118,11 @@ related: [ADR-0022, ADR-0031]
 
 ## 6. 下一步与恢复入口
 
-M32（M 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`）：
+M32 已由 T0049 实现并验收：
 
-- 改 `plugins/dsh/resident/SOUL.md`、`plugins/dsh/resident/rules/resident.md`、`plugins/dsh/test/resident-prompt.test.js`。
-- 验证：`cd plugins/dsh && node test/run.mjs`；`grep -R "1–3 句" plugins/dsh/resident` 无结果；测试断言通过。
-- 验收：默认答复 2–5 句；不出现禁用话术；不确定时直说；审批/错误场景不幽默、不用 emoji；派发与账本行为无变化。
-- 恢复入口：本文 §4.1 的 SOUL 全文、§4.2 的三处删改、§4.3 的测试断言。
+- `plugins/dsh/resident/SOUL.md`：26 行，与 §4.1 一致。
+- `plugins/dsh/resident/rules/resident.md`：开头指向 SOUL；表达节只留报告行数；派发、账本、能力地图、操作边界未动。
+- `plugins/dsh/test/resident-prompt.test.js`：锁定四个关键词、1–3 句负断言与拼接顺序。
+- 验证：301 tests / 300 pass / 1 skip；`1–3 句` 在 resident 目录无残留。
+- 提交：实现 `77a1933`，归档 `62ea224`。
+- 恢复入口：§4.1 SOUL 全文、§4.2 三处删改、§4.3 测试断言。人验未覆盖真实对话手感，只验证了代码与提示词结构。
