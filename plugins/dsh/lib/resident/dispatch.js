@@ -1,13 +1,18 @@
 /**
  * Resident dispatch.
  *
- * One dispatch = one working session started through the host subagent seam
- * with `delivery: 'caller'`. The caller keeps the activation promise, so a
- * successful worker never writes a settlement notice into the resident turn;
- * only failures and timeouts wake the resident (D0018).
+ * A worker is an ordinary Agent session rooted at the workspace that owns the
+ * task's `cwd`. The session is attached to that workspace, so it appears in the
+ * sidebar and the user can answer approvals there. Dispatch sends the brief,
+ * watches the brief turn through `session/event`, and settles the ledger
+ * itself. The resident agent never waits on the worker.
  */
 
+import { randomUUID } from 'node:crypto'
+import { accessSync, constants, realpathSync, statSync } from 'node:fs'
+import path from 'node:path'
 import { RESIDENT_DEFAULTS } from './config.js'
+import { messageText } from './observer.js'
 
 const WORKER_PRESETS = Object.freeze(['hnflow', 'standard'])
 
@@ -22,20 +27,6 @@ function failure(code, message) {
 }
 
 /**
- * Final assistant text from a subagent result.
- * @param {unknown} output - content blocks.
- * @returns {string} joined text.
- */
-function outputText(output) {
-  if (!Array.isArray(output)) return ''
-  return output
-    .filter((block) => block !== null && typeof block === 'object' && block.type === 'text' && typeof block.text === 'string')
-    .map((block) => block.text)
-    .join('\n')
-    .trim()
-}
-
-/**
  * Keep the final report bounded before it reaches the card.
  * @param {string} text - report text.
  * @returns {string} at most `reportMaxLines` lines.
@@ -45,7 +36,7 @@ function reportText(text) {
 }
 
 /**
- * The working brief a spawned session receives.
+ * The working brief a worker session receives.
  * @param {Record<string, any>} task - resident task.
  * @returns {string} prompt text.
  */
@@ -60,9 +51,96 @@ function briefPrompt(task) {
 }
 
 /**
+ * Canonicalise a directory for workspace matching.
+ * @param {string} value - path.
+ * @returns {string} canonical path.
+ */
+function canonicalPath(value) {
+  const absolute = path.resolve(value)
+  let resolved = absolute
+  try {
+    resolved = realpathSync.native(absolute)
+  } catch {
+    // A missing path still has to compare, so keep the absolute form.
+  }
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+/**
+ * Validate a working directory: existing directory, writable by this process.
+ * @param {string} value - path.
+ * @returns {string} absolute path.
+ */
+function workingDirectory(value) {
+  const absolute = path.resolve(value)
+  let stats
+  try {
+    stats = statSync(absolute)
+  } catch {
+    throw failure('cwd-invalid', `working directory ${value} does not exist`)
+  }
+  if (!stats.isDirectory()) throw failure('cwd-invalid', `working directory ${value} is not a directory`)
+  try {
+    accessSync(absolute, constants.W_OK)
+  } catch {
+    throw failure('cwd-invalid', `working directory ${value} is not writable`)
+  }
+  return absolute
+}
+
+/**
+ * Read the worker session id from either ledger shape.
+ * @param {Record<string, any>} task - resident task.
+ * @returns {string} session id or empty.
+ */
+function workerSessionId(task) {
+  const worker = task?.worker
+  if (typeof worker === 'string') return worker
+  return typeof worker?.sessionId === 'string' ? worker.sessionId : ''
+}
+
+/**
+ * Read the brief boundary from the ledger.
+ * @param {Record<string, any>} task - resident task.
+ * @returns {number} event seq, or -1.
+ */
+function briefSeq(task) {
+  const value = task?.worker?.briefSeq
+  return Number.isInteger(value) && value >= 0 ? value : -1
+}
+
+/**
+ * Map one worker turn ending to the ledger outcome.
+ * @param {Record<string, any>} reason - `turn/end` reason.
+ * @param {string} text - the brief turn's last assistant text.
+ * @returns {{status: string, report: string, cancel?: 'parent'}} outcome.
+ */
+function turnOutcome(reason, text) {
+  const kind = reason?.kind
+  if (kind === 'completed' || kind === 'max-tokens') {
+    return { status: 'done', report: text || 'worker finished' }
+  }
+  if (kind === 'aborted') {
+    const cause = reason?.reason?.kind
+    if (cause === 'user') return { status: 'cancelled', report: 'worker cancelled' }
+    return { status: 'blocked', report: 'worker cancelled' }
+  }
+  if (kind === 'error') {
+    const message = reason?.error?.message ?? 'worker failed'
+    return { status: 'failed', report: String(message) }
+  }
+  return { status: 'failed', report: `worker stopped: ${String(kind ?? 'unknown')}` }
+}
+
+/**
  * Create the resident dispatcher.
  * @param {{
- *   subagents?: (() => Record<string, any> | undefined) | Record<string, any>,
+ *   agents?: (() => Record<string, any> | undefined) | Record<string, any>,
+ *   agentPresets?: (() => Record<string, any> | undefined) | Record<string, any>,
+ *   agentDefaultModel?: (() => Record<string, any> | undefined) | Record<string, any>,
+ *   workspaceRegistry?: (() => Record<string, any> | undefined) | Record<string, any>,
+ *   loadUserMessage?: (() => Promise<Function> | Function),
+ *   subscribe?: (handler: (session: any, event: any) => void) => (() => void) | void,
  *   store: Record<string, any>,
  *   wake?: Function,
  *   logger?: Record<string, any>,
@@ -77,15 +155,20 @@ export function createResidentDispatch(options) {
   const logger = options.logger ?? {}
   const maxParallel = Number.isInteger(options.maxParallel) ? options.maxParallel : RESIDENT_DEFAULTS.maxParallel
   const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : RESIDENT_DEFAULTS.dispatchTimeoutMs
-  const subagents = () => (typeof options.subagents === 'function' ? options.subagents() : options.subagents)
+  const agents = () => (typeof options.agents === 'function' ? options.agents() : options.agents)
+  const agentPresets = () => (typeof options.agentPresets === 'function' ? options.agentPresets() : options.agentPresets)
+  const agentDefaultModel = () => (typeof options.agentDefaultModel === 'function' ? options.agentDefaultModel() : options.agentDefaultModel)
+  const workspaceRegistry = () => (typeof options.workspaceRegistry === 'function' ? options.workspaceRegistry() : options.workspaceRegistry)
   /** @type {Map<string, Record<string, any>>} */
   const active = new Map()
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
+  /** @type {(() => void) | null} */
+  let unsubscribe = null
+  let subscribed = false
 
   /**
-   * Run dispatch/cancel operations one at a time so two dispatches cannot both
-   * read the same free slot.
+   * Run dispatch/cancel creation and state transitions one at a time.
    * @template T
    * @param {() => Promise<T>} operation - work.
    * @returns {Promise<T>} result.
@@ -97,71 +180,320 @@ export function createResidentDispatch(options) {
   }
 
   /**
-   * Settle one activation exactly once.
+   * Subscribe once to host session events.
+   * @returns {void}
+   */
+  function ensureSubscribed() {
+    if (subscribed) return
+    subscribed = true
+    if (typeof options.subscribe !== 'function') return
+    const dispose = options.subscribe(handleEvent)
+    unsubscribe = typeof dispose === 'function' ? dispose : null
+  }
+
+  /**
+   * Find or create the workspace that owns a directory.
+   * @param {string} cwd - working directory.
+   * @returns {Promise<Record<string, any>>} workspace.
+   */
+  async function workspaceFor(cwd) {
+    const registry = workspaceRegistry()
+    if (typeof registry?.list !== 'function' || typeof registry?.create !== 'function') {
+      throw failure('workspace-unavailable', 'the host has no workspace registry; the task stays queued')
+    }
+    const wanted = canonicalPath(cwd)
+    let workspaces
+    try {
+      workspaces = await registry.list()
+    } catch (error) {
+      throw failure('workspace-unavailable', `cannot list workspaces: ${error?.message ?? String(error)}`)
+    }
+    const found = Array.isArray(workspaces)
+      ? workspaces.find((workspace) => typeof workspace?.path === 'string' && canonicalPath(workspace.path) === wanted)
+      : undefined
+    if (found !== undefined) return found
+    try {
+      return await registry.create(cwd)
+    } catch (error) {
+      throw failure('workspace-create-failed', `cannot create a workspace for ${cwd}: ${error?.message ?? String(error)}`)
+    }
+  }
+
+  /**
+   * Read the host default model selection.
+   * @returns {{provider: string, model: string, reasoningEffort?: string}} selection.
+   */
+  function defaultSelection() {
+    const defaults = agentDefaultModel()
+    let selection
+    try {
+      selection = defaults?.currentSelection?.()
+    } catch (error) {
+      throw failure('model-unavailable', 'the host cannot read its default model')
+    }
+    if (typeof selection?.provider !== 'string' || selection.provider.length === 0
+      || typeof selection?.model !== 'string' || selection.model.length === 0) {
+      throw failure('model-unavailable', 'the host has no default model for a worker')
+    }
+    return selection
+  }
+
+  /**
+   * Create and attach one ordinary worker session.
+   * @param {{cwd: string, preset: string}} input - creation input.
+   * @returns {Promise<{agent: Record<string, any>, workspace: Record<string, any>}>} created pair.
+   */
+  async function createWorker(input) {
+    const registry = agents()
+    if (typeof registry?.create !== 'function') {
+      throw failure('agents-unavailable', 'the host cannot create a worker session; the task stays queued')
+    }
+    const presets = agentPresets()
+    if (typeof presets?.mount !== 'function') {
+      throw failure('preset-unavailable', 'the host cannot mount a worker preset')
+    }
+    defaultSelection()
+    const workspace = await workspaceFor(input.cwd)
+    let handle
+    try {
+      handle = await registry.create({
+        sessionId: `session-${randomUUID()}`,
+        agentOptions: {
+          get provider() { return defaultSelection().provider },
+          get model() { return defaultSelection().model },
+          get reasoningEffort() { return defaultSelection().reasoningEffort },
+        },
+        meta: { cwd: workspace.path, agentPreset: input.preset },
+        setup: async (agentCtx) => { await presets.mount(agentCtx, input.preset) },
+      })
+    } catch (error) {
+      if (String(error?.code ?? '') === 'agent-preset/not-found') {
+        throw failure('preset-unavailable', `the host cannot mount ${input.preset}`)
+      }
+      throw failure('session-create-failed', `cannot create a worker: ${error?.message ?? String(error)}`)
+    }
+    const agent = handle?.agent
+    if (agent === undefined || typeof agent.id !== 'string' || agent.id.length === 0) {
+      throw failure('session-create-failed', 'the host returned no worker session id')
+    }
+    const dispose = async () => {
+      try {
+        await handle?.dispose?.()
+      } catch (error) {
+        logger.warn?.('resident: cannot dispose unattached worker %s: %o', agent.id, error)
+      }
+    }
+    if (typeof workspace.attachSession !== 'function') {
+      await dispose()
+      throw failure('workspace-attach-failed', 'the workspace cannot attach sessions')
+    }
+    try {
+      await workspace.attachSession(agent.id)
+    } catch (error) {
+      await dispose()
+      throw failure('workspace-attach-failed', `cannot attach worker ${agent.id}: ${error?.message ?? String(error)}`)
+    }
+    return { agent, workspace, dispose }
+  }
+
+  /**
+   * Stop the timeout while a worker waits for an approval.
+   * @param {Record<string, any>} slot - active slot.
+   * @returns {void}
+   */
+  function pauseTimer(slot) {
+    if (slot.timer === undefined) return
+    clearTimeout(slot.timer)
+    slot.timer = undefined
+    slot.remainingMs = Math.max(1, slot.deadline - Date.now())
+  }
+
+  /**
+   * Resume the timeout after the last approval is decided.
+   * @param {Record<string, any>} slot - active slot.
+   * @returns {void}
+   */
+  function resumeTimer(slot) {
+    if (slot.timer !== undefined || slot.settled) return
+    slot.deadline = Date.now() + slot.remainingMs
+    slot.timer = setTimeout(() => {
+      slot.timer = undefined
+      void finish(slot.id, { status: 'blocked', report: 'worker timed out', cancel: 'parent' })
+    }, slot.remainingMs)
+    slot.timer?.unref?.()
+  }
+
+  /**
+   * Persist an approval state and pause or resume the timeout.
+   * @param {Record<string, any>} slot - active slot.
+   * @param {boolean} pending - approval state.
+   * @returns {Promise<void>} resolves after the ledger write.
+   */
+  async function setPending(slot, pending) {
+    try {
+      await store.updateTask(slot.id, {
+        pendingApproval: pending,
+        progress: {
+          phase: pending ? 'waiting-approval' : 'running',
+          running: !slot.settled,
+          lastEventAt: new Date().toISOString(),
+        },
+      })
+    } catch (error) {
+      logger.warn?.('resident: cannot update approval for %s: %o', slot.id, error)
+    }
+  }
+
+  /**
+   * Settle one worker exactly once. Never enters `serial()`.
    * @param {string} id - task id.
-   * @param {{kind: 'success' | 'failure' | 'timeout', report: string}} outcome - result.
+   * @param {{status: string, report: string, cancel?: 'parent' | 'user'}} outcome - result.
    * @returns {Promise<void>} resolves once persisted.
    */
-  function settle(id, outcome) {
-    return serial(async () => {
-      const slot = active.get(id)
-      if (slot === undefined) return
-      active.delete(id)
-      if (slot.timer !== undefined) clearTimeout(slot.timer)
+  async function finish(id, outcome) {
+    const slot = active.get(id)
+    if (slot === undefined || slot.settled) return
+    slot.settled = true
+    if (slot.timer !== undefined) clearTimeout(slot.timer)
+    active.delete(id)
+    if (outcome.cancel !== undefined) {
       try {
-        const task = await store.getTask(id)
-        if (task === null || task.status === 'cancelled') return
-        const report = reportText(outcome.report)
-        const at = new Date().toISOString()
-        if (outcome.kind === 'success') {
-          const finalized = await store.finalizeTask(id, {
-            status: 'done',
-            report,
-            unread: false,
-            telemetry: {
-              chat: { lastAssistant: report || 'worker finished', lastEventType: 'done', updatedAt: at },
-              progress: { phase: 'idle', running: false, lastEventAt: at },
-              worker: { running: false },
-            },
-          })
-          if (finalized.status !== 'done') return
-          await store.appendEvent(id, { kind: 'done', text: 'worker finished', unread: false })
-          return
-        }
-        const status = outcome.kind === 'timeout' ? 'blocked' : 'failed'
-        const finalized = await store.finalizeTask(id, {
-          status,
-          report,
-          unread: true,
-          telemetry: {
-            chat: { lastAssistant: report || `worker ${status}`, lastEventType: status, updatedAt: at },
-            progress: { phase: 'idle', running: false, lastEventAt: at },
-            worker: { running: false },
-          },
-        })
-        if (finalized.status !== status) return
-        await store.appendEvent(id, { kind: status, text: report, unread: true })
-        if (typeof wake === 'function') {
-          const latest = await store.getTask(id)
-          try {
-            await wake({
-              task: latest ?? task,
-              text: `任务 ${id} ${status}：${report}`,
-              sessionId: latest?.residentSessionId ?? task.residentSessionId ?? undefined,
-            })
-          } catch (error) {
-            logger.warn?.('resident: cannot wake after %s: %o', status, error)
-          }
-        }
+        slot.agent?.cancel?.({ kind: outcome.cancel })
       } catch (error) {
-        logger.warn?.('resident: cannot settle task %s: %o', id, error)
+        logger.warn?.('resident: cannot cancel worker %s: %o', slot.sessionId, error)
       }
-    })
+    }
+    const report = reportText(outcome.report ?? '')
+    const at = new Date().toISOString()
+    const unread = outcome.status === 'failed' || outcome.status === 'blocked'
+    try {
+      const finalized = await store.finalizeTask(id, {
+        expectedStatus: 'running',
+        status: outcome.status,
+        report,
+        unread,
+        pendingApproval: false,
+        telemetry: {
+          chat: {
+            lastAssistant: report || (outcome.status === 'done' ? 'worker finished' : outcome.status),
+            lastEventType: outcome.status,
+            updatedAt: at,
+          },
+          progress: { phase: 'idle', running: false, lastEventAt: at },
+          worker: { running: false },
+        },
+      })
+      if (finalized === null) return
+      await store.appendEvent(id, {
+        kind: outcome.status,
+        text: report || outcome.status,
+        unread,
+      })
+      if (wake === undefined || !unread) return
+      const latest = await store.getTask(id)
+      try {
+        await wake({
+          task: latest ?? finalized,
+          text: `任务 ${id} ${outcome.status}：${report || outcome.status}`,
+          sessionId: latest?.residentSessionId ?? finalized.residentSessionId ?? undefined,
+        })
+      } catch (error) {
+        logger.warn?.('resident: cannot wake after %s: %o', outcome.status, error)
+      }
+    } catch (error) {
+      logger.warn?.('resident: cannot settle task %s: %o', id, error)
+    }
+  }
+
+  /**
+   * Handle one session event for a tracked worker.
+   * @param {Record<string, any>} session - event session.
+   * @param {Record<string, any>} event - durable session event.
+   * @returns {void}
+   */
+  function handleEvent(session, event) {
+    const id = [...active.entries()].find(([, slot]) => slot.sessionId === session?.id)?.[0]
+    if (id === undefined) return
+    const slot = active.get(id)
+    if (slot === undefined || slot.settled) return
+    if (!Number.isInteger(event?.seq) || event.seq <= slot.briefSeq) return
+    if (event.type === 'turn/start') {
+      if (slot.turn === null) {
+        slot.turn = event.data?.turn
+        slot.lastText = ''
+      }
+      return
+    }
+    if (event.type === 'assistant/message') {
+      if (slot.turn === null || event.data?.turn !== slot.turn) return
+      const text = messageText(event.data?.message)
+      if (text.length > 0) slot.lastText = text
+      return
+    }
+    if (event.type === 'approval/asked') {
+      if (typeof event.data?.id === 'string') slot.approvals.add(event.data.id)
+      pauseTimer(slot)
+      void setPending(slot, true)
+      return
+    }
+    if (event.type === 'approval/decided') {
+      if (typeof event.data?.id === 'string') slot.approvals.delete(event.data.id)
+      slot.approvals.delete('recovered-approval')
+      if (slot.approvals.size === 0) {
+        void setPending(slot, false)
+        resumeTimer(slot)
+      }
+      return
+    }
+    if (event.type === 'turn/end') {
+      if (slot.turn === null || event.data?.turn !== slot.turn) return
+      const outcome = turnOutcome(event.data?.reason, slot.lastText)
+      void finish(id, outcome)
+    }
+  }
+
+  /**
+   * Replay a live worker's events after a restart.
+   * @param {string} id - task id.
+   * @param {Record<string, any>} task - running task.
+   * @param {Record<string, any>} agent - live agent.
+   * @returns {void}
+   */
+  function resume(id, task, agent) {
+    const events = typeof agent?.session?.ownEvents === 'function' ? agent.session.ownEvents() : null
+    if (!Array.isArray(events)) return false
+    const slot = {
+      id,
+      agent,
+      sessionId: agent.id,
+      workspaceId: task.worker?.workspaceId,
+      briefSeq: briefSeq(task),
+      turn: null,
+      lastText: '',
+      approvals: new Set(),
+      remainingMs: 1,
+      deadline: Date.now() + 1,
+      timer: undefined,
+      settled: false,
+    }
+    slot.remainingMs = timeoutMs
+    slot.deadline = Date.now() + slot.remainingMs
+    active.set(id, slot)
+    for (const event of events) {
+      if (Number.isInteger(event?.seq) && event.seq > slot.briefSeq) handleEvent(agent.session, event)
+      if (slot.settled) return true
+    }
+    if (task.pendingApproval === true && slot.approvals.size === 0) {
+      slot.approvals.add('recovered-approval')
+      void setPending(slot, true)
+    }
+    if (slot.approvals.size === 0) resumeTimer(slot)
+    return true
   }
 
   return {
     /**
-     * Mark workers left `running` by a previous process as interrupted.
+     * Reattach live workers left running by a previous process.
      * @returns {Promise<number>} recovered task count.
      */
     async recover() {
@@ -169,7 +501,23 @@ export function createResidentDispatch(options) {
       let count = 0
       for (const task of tasks) {
         if (task.status !== 'running') continue
-        await store.updateTask(task.id, { status: 'blocked', unread: true })
+        const sessionId = workerSessionId(task)
+        const registry = agents()
+        const agent = sessionId.length > 0 && typeof registry?.get === 'function' ? registry.get(sessionId) : undefined
+        if (agent !== undefined && briefSeq(task) >= 0) {
+          ensureSubscribed()
+          if (resume(task.id, task, agent)) {
+            count += 1
+            continue
+          }
+        }
+        await store.updateTask(task.id, {
+          status: 'blocked',
+          unread: true,
+          pendingApproval: false,
+          progress: { phase: 'idle', running: false, lastEventAt: new Date().toISOString() },
+          worker: { running: false },
+        })
         await store.appendEvent(task.id, { kind: 'interrupted', text: 'worker lost on restart', unread: true })
         count += 1
       }
@@ -177,9 +525,9 @@ export function createResidentDispatch(options) {
     },
 
     /**
-     * Dispatch one queued task to a working session.
+     * Dispatch one queued task to an ordinary workspace session.
      * @param {string} id - task id.
-     * @param {{parent?: unknown, sessionId?: string, cwd?: string}} input - resident context.
+     * @param {{sessionId?: string, cwd?: string}} input - resident context.
      * @returns {Promise<Record<string, any>>} running task.
      */
     dispatch(id, input = {}) {
@@ -189,73 +537,88 @@ export function createResidentDispatch(options) {
         if (!['queued', 'blocked'].includes(task.status)) throw failure('task-not-dispatchable', `task ${id} is ${task.status}`)
         if (typeof task.brief !== 'string' || task.brief.trim().length === 0) throw failure('brief-missing', `task ${id} has no brief`)
         if (!WORKER_PRESETS.includes(task.preset)) throw failure('preset-invalid', `resident workers use ${WORKER_PRESETS.join('/')}`)
-        const cwd = String(task.cwd || input.cwd || '').trim()
-        if (cwd.length === 0) throw failure('cwd-missing', `task ${id} has no working directory`)
-        if (input.parent === undefined) throw failure('parent-missing', 'dispatch needs the resident agent as parent')
-        const service = subagents()
-        if (typeof service?.startActivation !== 'function') {
-          throw failure('subagents-unavailable', 'the host has no subagent service; the task stays queued')
+        const requestedCwd = String(task.cwd || input.cwd || '').trim()
+        if (requestedCwd.length === 0) throw failure('cwd-missing', `task ${id} has no working directory`)
+        const cwd = workingDirectory(requestedCwd)
+        if (typeof agents()?.create !== 'function') {
+          throw failure('agents-unavailable', 'the host cannot create a worker session; the task stays queued')
+        }
+        if (typeof options.loadUserMessage !== 'function') {
+          throw failure('message-unavailable', 'the host cannot build a worker brief')
         }
         const running = (await store.listTasks()).filter((entry) => entry.status === 'running').length
         if (running >= maxParallel) throw failure('too-many-running', `resident runs at most ${maxParallel} workers`)
-
-        const controller = new AbortController()
-        let activation
-        try {
-          activation = await service.startActivation({
-            provider: 'spawn',
-            label: `resident ${id}`,
-            delivery: 'caller',
-            signal: controller.signal,
-            parent: input.parent,
-            cwd,
-            agentPreset: task.preset,
-            maxDepth: 1,
-            prompt: [{ type: 'text', text: briefPrompt(task) }],
-          })
-        } catch (error) {
-          throw failure('dispatch-failed', `cannot start worker for ${id}: ${error?.message ?? String(error)}`)
-        }
-        const workerSessionId = String(activation.childId ?? '')
+        const { agent, workspace, dispose } = await createWorker({ cwd, preset: task.preset })
+        ensureSubscribed()
+        const briefAt = agent.session.seq
         let updated
         try {
           updated = await store.updateTask(id, {
             status: 'running',
-            worker: { sessionId: workerSessionId, dispatchedAt: new Date().toISOString() },
+            worker: {
+              sessionId: agent.id,
+              workspaceId: workspace.id,
+              dispatchedAt: new Date().toISOString(),
+              briefSeq: briefAt,
+              running: true,
+            },
             residentSessionId: input.sessionId ?? null,
             pendingApproval: false,
           })
-          await store.appendEvent(id, { kind: 'dispatch', text: `worker ${workerSessionId} started`, unread: false })
+          await store.appendEvent(id, { kind: 'dispatch', text: `worker ${agent.id} started`, unread: false })
         } catch (error) {
-          try {
-            await activation.dispose?.()
-          } catch (cleanupError) {
-            logger.warn?.('resident: cannot dispose %s after a ledger failure: %o', id, cleanupError)
+          try { agent.cancel?.({ kind: 'parent' }) } catch (cancelError) {
+            logger.warn?.('resident: cannot cancel %s after a ledger failure: %o', agent.id, cancelError)
           }
           try {
-            await store.updateTask(id, { status: 'failed', report: 'cannot record the dispatch', unread: true })
+            await workspace.detachSession?.(agent.id)
+          } catch (detachError) {
+            logger.warn?.('resident: cannot detach %s after a ledger failure: %o', agent.id, detachError)
+          }
+          await dispose()
+          try {
+            await store.updateTask(id, { status: 'failed', report: 'cannot record the dispatch', unread: true, pendingApproval: false })
           } catch (ledgerError) {
             logger.warn?.('resident: cannot mark %s failed: %o', id, ledgerError)
           }
-          throw failure('dispatch-failed', `cannot record worker ${workerSessionId}: ${error?.message ?? String(error)}`)
+          throw failure('dispatch-failed', `cannot record worker ${agent.id}: ${error?.message ?? String(error)}`)
         }
-        const timer = timeoutMs > 0
-          ? setTimeout(() => {
-            void settle(id, { kind: 'timeout', report: `worker ${workerSessionId} timed out after ${Math.round(timeoutMs / 1000)}s` })
-            void Promise.resolve().then(() => activation.dispose?.()).catch(() => {})
-          }, timeoutMs)
-          : undefined
-        timer?.unref?.()
-        active.set(id, { activation, timer, controller })
-        Promise.resolve(activation.result)
-          .then((result) => settle(id, {
-            kind: result?.stopReason === 'completed' ? 'success' : 'failure',
-            report: outputText(result?.output) || `worker ended with ${String(result?.stopReason ?? 'error')}`,
+        const slot = {
+          id,
+          agent,
+          sessionId: agent.id,
+          workspaceId: workspace.id,
+          briefSeq: briefAt,
+          turn: null,
+          lastText: '',
+          approvals: new Set(),
+          remainingMs: timeoutMs,
+          deadline: Date.now() + timeoutMs,
+          timer: undefined,
+          settled: false,
+        }
+        active.set(id, slot)
+        resumeTimer(slot)
+        let createUserMessage
+        try {
+          createUserMessage = await options.loadUserMessage()
+        } catch (error) {
+          await finish(id, { status: 'failed', report: `cannot build the brief: ${error?.message ?? String(error)}` })
+          return await store.getTask(id) ?? updated
+        }
+        if (typeof createUserMessage !== 'function') {
+          await finish(id, { status: 'failed', report: 'cannot build the worker brief' })
+          return await store.getTask(id) ?? updated
+        }
+        try {
+          agent.followup(createUserMessage({
+            content: [{ type: 'text', text: briefPrompt(task) }],
+            source: { kind: 'user' },
           }))
-          .catch((error) => settle(id, {
-            kind: 'failure',
-            report: `worker failed: ${error?.message ?? String(error)}`,
-          }))
+        } catch (error) {
+          await finish(id, { status: 'failed', report: `cannot send the brief: ${error?.message ?? String(error)}` })
+          return await store.getTask(id) ?? updated
+        }
         return updated
       })
     },
@@ -272,41 +635,34 @@ export function createResidentDispatch(options) {
         if (['done', 'failed', 'cancelled'].includes(task.status)) {
           throw failure('task-not-cancellable', `task ${id} is already ${task.status}`)
         }
-        const slot = active.get(id)
-        if (slot !== undefined) {
-          active.delete(id)
-          if (slot.timer !== undefined) clearTimeout(slot.timer)
-          try {
-            await slot.activation?.dispose?.()
-          } catch (error) {
-            logger.warn?.('resident: cannot dispose %s: %o', id, error)
-          }
+        if (active.has(id)) {
+          await finish(id, { status: 'cancelled', report: 'cancelled by the resident', cancel: 'user' })
+        } else {
+          await store.updateTask(id, { status: 'cancelled', pendingApproval: false })
+          await store.appendEvent(id, { kind: 'cancelled', text: 'cancelled by the resident', unread: false })
         }
-        const updated = await store.updateTask(id, { status: 'cancelled', pendingApproval: false })
-        await store.appendEvent(id, { kind: 'cancelled', text: 'cancelled by the resident', unread: false })
-        return updated
+        return await store.getTask(id) ?? task
       })
     },
 
     /**
-     * Dispose every live activation.
+     * Stop timers and event routing without cancelling the user's workers.
      * @returns {Promise<void>} resolves always.
      */
     async close() {
-      for (const [id, slot] of active) {
+      for (const slot of active.values()) {
+        slot.settled = true
         if (slot.timer !== undefined) clearTimeout(slot.timer)
-        try {
-          await slot.activation?.dispose?.()
-        } catch (error) {
-          logger.warn?.('resident: cannot dispose %s on close: %o', id, error)
-        }
       }
       active.clear()
+      if (unsubscribe !== null) unsubscribe()
+      unsubscribe = null
+      subscribed = false
     },
 
     /**
      * Number of workers this process is currently tracking.
-     * @returns {number} live activations.
+     * @returns {number} live workers.
      */
     live() {
       return active.size

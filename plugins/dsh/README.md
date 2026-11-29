@@ -64,7 +64,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 右侧“线程”页列出 Work Thread（`WT-0001`），显示阶段、前台 Agent、任务/设计指针与最近报告，可直接打开其 `activeSessionId`。`resident_thread` 的 `route` 才能换前台 Agent：跨 Agent 必须先由当前 Agent 写 handoff（state/next/verify），否则返回 `handoff-required`；未知 Agent 或后台 Agent 不能成为前台。该页是账本视图，统一的多会话输入在后续里程碑。
 
-`resident_task dispatch` 把 queued/blocked 任务派给一个工作会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。派发用 `delivery: 'caller'`：成功完成只写账本，不打断常驻会话；失败、超时与非完成停止原因标记卡片未读并唤醒常驻会话。`cancel` 停掉 worker 并释放并发位；审批仍由人在 worker 会话里回答。
+`resident_task dispatch` 把 queued/blocked 任务派给一个普通工作区会话（`hnflow` 或 `standard` preset，最多 3 个并发，30 分钟超时）。worker 按 `task.cwd` 精确匹配工作区；没有匹配项时用该目录注册一个新工作区，创建后调用 `workspace.attachSession` 挂到该工作区，所以会直接出现在左侧工作区树。常驻层自己发 brief、监听 `turn/end` 结算：成功只写账本，不打断常驻会话；失败与超时标记卡片未读并唤醒常驻会话。审批等待期间暂停超时；`cancel` 调 `agent.cancel` 取消 worker 并释放并发位；审批仍由人在 worker 会话里回答。
 
 记忆默认在 `<workspaceDir>/zeus/memory/`，`DSH_RESIDENT_MEMORY_DIR` 或配置 `memoryDir` 可覆盖。首次打开建 `user.md`、`machine.md`、`projects/`、`episodes/`、`procedures/` 与生成的 `index.md`；`memory_search` 先查索引、未命中再 grep，最多返回 8 条指针；`memory_read` 只读命中段，正文单次 ≤2 KB。索引在文件新增/删除后自动重建，写入走 preset 自带的 fs 工具；根目录 `index.md` 不接受读取。段首只注入 `user.md` 摘要（≤1.5 KB），不整库进上下文。
 

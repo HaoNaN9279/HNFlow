@@ -224,8 +224,8 @@ export function applyPass(ctx, config) {
  *
  * It is deliberately independent of `hnflow-core`: disabling this row removes
  * the resident surface while HNFlow keeps working, and nothing here imports the
- * orchestrator. It records tasks, replies, dispatches workers and settles them
- * through the subagent seam.
+ * orchestrator. It records tasks, replies, dispatches workers as ordinary
+ * workspace sessions and settles them through session events.
  * @param {Record<string, any>} ctx - Cordis plugin context.
  * @param {ReturnType<typeof resolveConfig>} config - resolved config.
  * @returns {Record<string, any>} the resident service.
@@ -276,7 +276,15 @@ export function applyResident(ctx, config) {
     logger,
   })
   const dispatch = createResidentDispatch({
-    subagents: () => ctx.get?.('subagents'),
+    agents: () => ctx.get?.('agents'),
+    agentPresets: () => ctx.get?.('agentPresets'),
+    agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
+    workspaceRegistry: () => ctx.get?.('workspaceRegistry'),
+    loadUserMessage,
+    subscribe: (handler) => {
+      const dispose = ctx.on?.('session/event', handler)
+      return typeof dispose === 'function' ? dispose : undefined
+    },
     store,
     wake,
     logger,

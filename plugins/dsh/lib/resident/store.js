@@ -305,12 +305,22 @@ export function createResidentStore(options) {
           if (!TASK_STATUSES.includes(patch.status)) throw failure('status-invalid', `unknown resident status: ${String(patch.status)}`)
           task.status = patch.status
         }
-        if (patch?.worker !== undefined) task.worker = patch.worker === null ? null : clone(patch.worker)
+        if (patch?.worker !== undefined) {
+          if (patch.worker === null) task.worker = null
+          else if (typeof patch.worker === 'string') task.worker = patch.worker
+          else {
+            task.worker = {
+              ...(task.worker !== null && typeof task.worker === 'object' ? task.worker : {}),
+              ...clone(patch.worker),
+            }
+          }
+        }
         if (patch?.residentSessionId !== undefined) {
           task.residentSessionId = patch.residentSessionId === null ? null : String(patch.residentSessionId)
         }
         if (patch?.report !== undefined) task.report = patch.report === null ? null : clampReport(patch.report)
         if (patch?.pendingApproval !== undefined) task.pendingApproval = patch.pendingApproval === true
+        if (patch?.progress !== undefined) mergeTelemetry(task, { progress: patch.progress })
         if (patch?.unread !== undefined) task.unread = patch.unread === true
         task.updatedAt = now()
         await save()
@@ -375,20 +385,24 @@ export function createResidentStore(options) {
      *   status: string,
      *   report?: string | null,
      *   unread?: boolean,
+     *   pendingApproval?: boolean,
+     *   expectedStatus?: string,
      *   telemetry?: {chat?: Record<string, any>, progress?: Record<string, any>, worker?: Record<string, any>},
      * }} input - final state.
-     * @returns {Promise<Record<string, any>>} updated task.
+     * @returns {Promise<Record<string, any> | null>} updated task, or null when `expectedStatus` no longer matches.
      */
     finalizeTask(id, input) {
       return serial(async () => {
         await load()
         const task = taskOrThrow(id)
-        if (task.status === 'cancelled') return clone(task)
+        if (input?.expectedStatus !== undefined && task.status !== input.expectedStatus) return null
+        if (task.status === 'cancelled') return null
         if (!TASK_STATUSES.includes(input?.status)) throw failure('status-invalid', `unknown resident status: ${String(input?.status)}`)
         mergeTelemetry(task, input.telemetry)
         task.status = input.status
         if (input.report !== undefined) task.report = input.report === null ? null : clampReport(input.report)
         if (input.unread !== undefined) task.unread = input.unread === true
+        if (input.pendingApproval !== undefined) task.pendingApproval = input.pendingApproval === true
         task.updatedAt = now()
         await save()
         return clone(task)

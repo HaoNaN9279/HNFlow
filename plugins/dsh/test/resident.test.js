@@ -26,7 +26,15 @@ import { createResidentWake } from '../lib/resident/wake.js'
 async function temporaryRoot(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-resident-'))
   t.after(async () => {
-    await rm(root, { recursive: true, force: true })
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await rm(root, { recursive: true, force: true })
+        return
+      } catch (error) {
+        if (attempt === 4) throw error
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+    }
   })
   let tick = 0
   return {
@@ -308,118 +316,317 @@ async function waitFor(check) {
 }
 
 /**
- * Build a dispatch seam with controllable activations.
+ * Fake workspace registry.
+ * @param {Record<string, any>[]} workspaces - initial workspaces.
+ * @returns {Record<string, any>} registry.
+ */
+function fakeWorkspaceRegistry(workspaces) {
+  const created = []
+  return {
+    created,
+    async list() { return workspaces },
+    async create(path) {
+      created.push(path)
+      const workspace = { id: `ws-${workspaces.length + 1}`, path, sessionIds: [], attachSession: async (id) => { workspace.sessionIds.push(id) } }
+      workspaces.push(workspace)
+      return workspace
+    },
+  }
+}
+
+/**
+ * Build a fake Agent runtime with a session event bus.
+ * @param {{workspaces?: Record<string, any>[]}} [options] - wiring.
+ * @returns {Record<string, any>} runtime.
+ */
+function fakeRuntime(options = {}) {
+  const workspaces = (options.workspaces ?? []).map((source) => {
+    const workspace = { ...source, sessionIds: Array.isArray(source.sessionIds) ? [...source.sessionIds] : [] }
+    if (typeof source.attachSession === 'function') workspace.attachSession = source.attachSession.bind(workspace)
+    else workspace.attachSession = async (id) => { workspace.sessionIds.push(id) }
+    return workspace
+  })
+  const workspaceRegistry = fakeWorkspaceRegistry(workspaces)
+  const listeners = new Set()
+  const agents = new Map()
+  const created = []
+  let next = 0
+
+  /**
+   * Create one fake session.
+   * @param {string} id - session id.
+   * @param {string} cwd - session cwd.
+   * @param {string} preset - preset.
+   * @returns {Record<string, any>} session.
+   */
+  function sessionFor(id, cwd, preset) {
+    let seq = 0
+    const events = []
+    const session = {
+      id,
+      header: { cwd, agentPreset: preset },
+      get seq() { return seq },
+      append(type, data) {
+        const event = { seq: ++seq, type, data }
+        events.push(event)
+        for (const listener of listeners) listener(session, event)
+        return event
+      },
+      ownEvents() { return events.slice() },
+      snapshotEvents() { return events.slice() },
+    }
+    return session
+  }
+
+  const runtime = {
+    workspaceRegistry,
+    workspaces,
+    created,
+    agents: {
+      get(id) { return agents.get(id) },
+      async create(spec) {
+        next += 1
+        const id = `w-${next}`
+        const session = sessionFor(id, spec.meta.cwd, spec.meta.agentPreset)
+        const agent = {
+          id,
+          session,
+          followups: [],
+          cancelled: [],
+          followup(message) { agent.followups.push(message); session.append('user/message', { message }) },
+          cancel(cause) { agent.cancelled.push(cause) },
+        }
+        agents.set(id, agent)
+        const record = { spec, agent, disposed: false }
+        created.push(record)
+        return { agent, dispose: async () => { record.disposed = true } }
+      },
+    },
+    presets: { mount: async () => {} },
+    defaults: { currentSelection: () => ({ provider: 'test', model: 'test-model' }) },
+    subscribe(handler) {
+      listeners.add(handler)
+      return () => listeners.delete(handler)
+    },
+    emit(target, type, data) {
+      const agent = typeof target === 'string' ? agents.get(target) : target
+      assert.notEqual(agent, undefined)
+      return agent.session.append(type, data)
+    },
+    complete(target, text) {
+      const agent = typeof target === 'string' ? agents.get(target) : target
+      runtime.emit(agent, 'turn/start', { turn: 1 })
+      if (text !== undefined) {
+        runtime.emit(agent, 'assistant/message', {
+          turn: 1,
+          step: 1,
+          message: { content: [{ type: 'text', text }] },
+        })
+      }
+      runtime.emit(agent, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
+    },
+  }
+  return runtime
+}
+
+/**
+ * Build a dispatch seam with controllable agents.
  * @param {import('node:test').TestContext} t - test context.
- * @param {{timeoutMs?: number}} [options] - timeout.
- * @returns {Promise<{store: any, service: any, wakes: any[], acts: any[], dispatch: any}>} wiring.
+ * @param {{timeoutMs?: number, runtime?: Record<string, any>, loadUserMessage?: Function, agents?: Record<string, any>}} [options] - wiring.
+ * @returns {Promise<{root: string, store: any, service: any, wakes: any[], runtime: any, dispatch: any}>} wiring.
  */
 async function dispatchHarness(t, options = {}) {
-  const { root, now } = await temporaryRoot(t)
-  const store = createResidentStore({ root, now })
+  const { root } = await temporaryRoot(t)
+  const store = createResidentStore({ root })
   await store.open()
   const wakes = []
-  const acts = []
   const wake = async (input) => {
     wakes.push(input)
     return true
   }
+  const runtime = options.runtime ?? fakeRuntime({ workspaces: [{ id: 'ws-1', path: root, sessionIds: [] }] })
   const dispatch = createResidentDispatch({
-    subagents: () => ({
-      async startActivation(spec) {
-        assert.equal(spec.request, undefined, 'activation spec is flat')
-        assert.equal(spec.delivery, 'caller')
-        assert.equal(spec.maxDepth, 1)
-        assert.equal(spec.agentPreset, 'hnflow')
-        assert.notEqual(spec.parent, undefined)
-        assert.equal(spec.prompt[0].type, 'text')
-        /** @type {(value: any) => void} */
-        let resolve
-        const result = new Promise((settle) => { resolve = settle })
-        const record = {
-          childId: `s-${acts.length + 1}`,
-          result,
-          disposed: false,
-          resolve,
-          async dispose() { record.disposed = true },
-        }
-        acts.push(record)
-        return record
-      },
-    }),
+    agents: () => options.agents ?? runtime.agents,
+    agentPresets: () => runtime.presets,
+    agentDefaultModel: () => runtime.defaults,
+    workspaceRegistry: () => runtime.workspaceRegistry,
+    loadUserMessage: options.loadUserMessage ?? (async () => (input) => input),
+    subscribe: (handler) => runtime.subscribe(handler),
     store,
     wake,
     timeoutMs: options.timeoutMs ?? 5_000,
   })
   const service = createResidentService({ store, wake, dispatch })
-  t.after(async () => { await dispatch.close() })
-  return { store, service, wakes, acts, dispatch }
+  t.after(async () => { await dispatch.close(); await new Promise((resolve) => setTimeout(resolve, 50)) })
+  return { root, store, service, wakes, runtime, dispatch }
 }
 
-test('dispatch runs a worker, settles success silently and wakes on failure', async (t) => {
-  const { store, service, wakes, acts } = await dispatchHarness(t)
-  const success = await service.createTask({ title: 'ok', brief: 'do it', cwd: '/w' })
-  const running = await service.dispatch(success.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+test('dispatch creates a workspace worker, sends the brief, and settles its report', async (t) => {
+  const { root, store, service, wakes, runtime } = await dispatchHarness(t)
+  const task = await service.createTask({ title: 'ok', brief: 'do it', cwd: root })
+  const running = await service.dispatch(task.id, { sessionId: 's-res' })
+  const { spec, agent } = runtime.created[0]
   assert.equal(running.status, 'running')
-  assert.equal(running.worker.sessionId, 's-1')
-  assert.equal(acts[0].childId, 's-1')
-  acts[0].resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'one\ntwo' }] })
-  await waitFor(async () => (await store.getTask(success.id)).status === 'done')
+  assert.equal(running.worker.sessionId, agent.id)
+  assert.equal(running.worker.workspaceId, 'ws-1')
+  assert.match(spec.sessionId, /^session-/u)
+  assert.equal(spec.meta.cwd, root)
+  assert.equal(spec.meta.agentPreset, 'hnflow')
+  assert.equal(agent.session.header.cwd, root)
+  assert.deepEqual(runtime.workspaces[0].sessionIds, [agent.id])
+  assert.match(agent.followups[0].content[0].text, /RT-0001/u)
+  runtime.complete(agent, 'one\ntwo')
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
   assert.equal(wakes.length, 0, 'a successful worker must stay silent')
-  const done = await store.getTask(success.id)
-  assert.equal(done.chat.lastAssistant, 'one\ntwo', 'the final report survives the settle')
+  const done = await store.getTask(task.id)
+  assert.equal(done.chat.lastAssistant, 'one\ntwo')
   assert.equal(done.progress.phase, 'idle')
-  assert.equal(done.progress.running, false)
   assert.equal(done.worker.running, false)
-
-  const failure = await service.createTask({ title: 'bad', brief: 'fail', cwd: '/w' })
-  await service.dispatch(failure.id, { parent: { id: 's-res' }, sessionId: 's-res' })
-  acts[1].resolve({ stopReason: 'error', output: [] })
-  await waitFor(async () => (await store.getTask(failure.id)).status === 'failed' && wakes.length === 1)
-  assert.equal(wakes.length, 1)
-  assert.equal(wakes[0].sessionId, 's-res')
-  assert.match(wakes[0].text, /failed/u)
+  assert.equal(done.pendingApproval, false)
 })
 
-test('dispatch caps concurrency and cancel frees the slot', async (t) => {
-  const { store, service, acts } = await dispatchHarness(t)
+test('dispatch registers a workspace when the cwd has none', async (t) => {
+  const runtime = fakeRuntime({ workspaces: [] })
+  const { root, store, service } = await dispatchHarness(t, { runtime })
+  const task = await service.createTask({ title: 'new ws', brief: 'go', cwd: root })
+  const running = await service.dispatch(task.id, { sessionId: 's-res' })
+  assert.equal(runtime.workspaceRegistry.created[0], root)
+  assert.equal(running.worker.workspaceId, 'ws-1')
+  runtime.complete(runtime.created[0].agent, 'ok')
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
+})
+
+test('dispatch disposes a worker whose attach fails and keeps the task queued', async (t) => {
+  const runtime = fakeRuntime({ workspaces: [] })
+  const { root, store, service } = await dispatchHarness(t, { runtime })
+  runtime.workspaceRegistry.list = async () => [{
+    id: 'ws-1',
+    path: root,
+    sessionIds: [],
+    attachSession: async () => { throw new Error('attach denied') },
+  }]
+  const task = await service.createTask({ title: 'attach', brief: 'x', cwd: root })
+  await assert.rejects(
+    service.dispatch(task.id, { sessionId: 's-res' }),
+    (error) => error.code === 'workspace-attach-failed',
+  )
+  assert.equal((await store.getTask(task.id)).status, 'queued')
+  assert.equal(runtime.created[0].disposed, true)
+})
+
+test('dispatch pauses the timeout while an approval is open', async (t) => {
+  const { root, store, service, runtime } = await dispatchHarness(t, { timeoutMs: 80 })
+  const task = await service.createTask({ title: 'ask', brief: 'go', cwd: root })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  const { agent } = runtime.created[0]
+  runtime.emit(agent, 'turn/start', { turn: 1 })
+  runtime.emit(agent, 'approval/asked', { id: 'a-1', toolName: 'bash' })
+  await waitFor(async () => (await store.getTask(task.id)).pendingApproval === true)
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  assert.equal((await store.getTask(task.id)).status, 'running')
+  runtime.emit(agent, 'approval/decided', { id: 'a-1', outcome: 'allowed-once' })
+  runtime.emit(agent, 'assistant/message', {
+    turn: 1,
+    step: 1,
+    message: { content: [{ type: 'text', text: 'approved' }] },
+  })
+  runtime.emit(agent, 'turn/end', { turn: 1, reason: { kind: 'completed' } })
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
+  assert.equal((await store.getTask(task.id)).pendingApproval, false)
+})
+
+test('dispatch caps concurrency and cancel releases the slot', async (t) => {
+  const { root, store, service, runtime } = await dispatchHarness(t)
   const tasks = []
   for (let index = 0; index < 4; index += 1) {
-    tasks.push(await service.createTask({ title: `t${index}`, brief: 'work', cwd: '/w' }))
+    tasks.push(await service.createTask({ title: `t${index}`, brief: 'work', cwd: root }))
   }
   for (let index = 0; index < 3; index += 1) {
-    await service.dispatch(tasks[index].id, { parent: { id: 's-res' }, sessionId: 's-res' })
+    await service.dispatch(tasks[index].id, { sessionId: 's-res' })
   }
   await assert.rejects(
-    service.dispatch(tasks[3].id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    service.dispatch(tasks[3].id, { sessionId: 's-res' }),
     (error) => error.code === 'too-many-running',
   )
+  const first = runtime.created[0].agent
   await service.cancel(tasks[0].id)
   assert.equal((await store.getTask(tasks[0].id)).status, 'cancelled')
-  assert.equal(acts[0].disposed, true)
+  assert.deepEqual(first.cancelled[0], { kind: 'user' })
   await assert.rejects(
     async () => service.cancel(tasks[0].id),
     (error) => error.code === 'task-not-cancellable',
   )
-  await service.dispatch(tasks[3].id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  await service.dispatch(tasks[3].id, { sessionId: 's-res' })
   assert.equal((await store.getTask(tasks[3].id)).status, 'running')
 })
 
-test('a worker that never settles times out and wakes the resident', async (t) => {
-  const { store, service, wakes } = await dispatchHarness(t, { timeoutMs: 100 })
-  const task = await service.createTask({ title: 'slow', brief: 'wait', cwd: '/w' })
-  await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+test('a worker that never ends times out, cancels, and wakes the resident', async (t) => {
+  const { root, store, service, wakes, runtime } = await dispatchHarness(t, { timeoutMs: 50 })
+  const task = await service.createTask({ title: 'slow', brief: 'wait', cwd: root })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  const { agent } = runtime.created[0]
   await waitFor(async () => (await store.getTask(task.id)).status === 'blocked' && wakes.length === 1)
-  assert.equal(wakes.length, 1)
   assert.match(wakes[0].text, /timed out/u)
+  assert.deepEqual(agent.cancelled[0], { kind: 'parent' })
   const blocked = await store.getTask(task.id)
   assert.match(blocked.chat.lastAssistant, /timed out/u)
   assert.equal(blocked.progress.phase, 'idle')
 })
 
+test('open resumes a live worker whose brief turn already ended', async (t) => {
+  const runtime = fakeRuntime({ workspaces: [] })
+  const { root, store, service } = await dispatchHarness(t, { runtime })
+  const task = await service.createTask({ title: 'live', brief: 'x', cwd: root })
+  const { agent } = await runtime.agents.create({ meta: { cwd: root, agentPreset: 'hnflow' } })
+  runtime.complete(agent, 'resumed')
+  await store.updateTask(task.id, {
+    status: 'running',
+    worker: { sessionId: agent.id, dispatchedAt: new Date().toISOString(), briefSeq: 0 },
+  })
+  await service.open()
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
+  assert.equal((await store.getTask(task.id)).chat.lastAssistant, 'resumed')
+})
+
+test('open leaves a recovered worker paused while its approval is pending', async (t) => {
+  const { root, store, service, runtime, dispatch } = await dispatchHarness(t, { timeoutMs: 60 })
+  const task = await service.createTask({ title: 'recover-approval', brief: 'x', cwd: root })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  const { agent } = runtime.created[0]
+  runtime.emit(agent, 'approval/asked', { id: 'a-1', toolName: 'bash' })
+  await waitFor(async () => (await store.getTask(task.id)).pendingApproval === true)
+  const running = await store.getTask(task.id)
+  await store.updateTask(task.id, {
+    worker: { ...running.worker, dispatchedAt: new Date(Date.now() - 120).toISOString() },
+  })
+  await dispatch.close()
+  assert.equal(await dispatch.recover(), 1)
+  runtime.emit(agent, 'approval/decided', { id: 'a-1', outcome: 'allowed-once' })
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  assert.equal((await store.getTask(task.id)).status, 'running')
+  runtime.complete(agent, 'approved')
+  await waitFor(async () => (await store.getTask(task.id)).status === 'done')
+})
+
+test('a settled task is not overwritten by a late worker turn end', async (t) => {
+  const { root, store, service, runtime } = await dispatchHarness(t)
+  const task = await service.createTask({ title: 'settled', brief: 'x', cwd: root })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  const { agent } = runtime.created[0]
+  await store.updateTask(task.id, { status: 'done', report: 'human verdict' })
+  const before = (await store.getTask(task.id)).events.length
+  runtime.complete(agent, 'worker text')
+  await new Promise((resolve) => setTimeout(resolve, 15))
+  const settled = await store.getTask(task.id)
+  assert.equal(settled.status, 'done')
+  assert.equal(settled.report, 'human verdict')
+  assert.equal(settled.events.length, before)
+})
+
 test('open marks a worker left running by a previous process as interrupted', async (t) => {
   const { store, service } = await dispatchHarness(t)
-  const task = await service.createTask({ title: 'stale', brief: 'x', cwd: '/w' })
-  await store.updateTask(task.id, { status: 'running', worker: { sessionId: 's-9' } })
+  const task = await service.createTask({ title: 'stale', brief: 'x' })
+  await store.updateTask(task.id, { status: 'running', worker: { sessionId: 'w-9' } })
   await service.open()
   const recovered = await store.getTask(task.id)
   assert.equal(recovered.status, 'blocked')
@@ -427,31 +634,42 @@ test('open marks a worker left running by a previous process as interrupted', as
   assert.equal(recovered.events.at(-1).kind, 'interrupted')
 })
 
-test('dispatch reports a missing host subagent service and keeps the task queued', async (t) => {
+test('dispatch reports a missing Agent registry and keeps the task queued', async (t) => {
   const { root } = await temporaryRoot(t)
   const store = createResidentStore({ root })
   await store.open()
-  const dispatch = createResidentDispatch({ subagents: () => ({}), store })
+  const dispatch = createResidentDispatch({ agents: () => ({}), store })
   const service = createResidentService({ store, dispatch })
-  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: '/w' })
+  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: root })
   await assert.rejects(
-    async () => service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
-    (error) => error.code === 'subagents-unavailable',
+    async () => service.dispatch(task.id, { sessionId: 's-res' }),
+    (error) => error.code === 'agents-unavailable',
   )
   assert.equal((await store.getTask(task.id)).status, 'queued')
 })
 
+test('dispatch reports a brief failure without leaving a running worker', async (t) => {
+  const { root, store, service, wakes } = await dispatchHarness(t, {
+    loadUserMessage: async () => { throw new Error('no message factory') },
+  })
+  const task = await service.createTask({ title: 'brief', brief: 'x', cwd: root })
+  await service.dispatch(task.id, { sessionId: 's-res' })
+  await waitFor(async () => (await store.getTask(task.id)).status === 'failed')
+  assert.equal(wakes.length, 1)
+  assert.match((await store.getTask(task.id)).report, /cannot build the brief/u)
+})
+
 test('dispatch reports readable errors for a missing seam and an invalid task', async (t) => {
-  const { service, store } = await dispatchHarness(t)
-  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: '/w' })
+  const { root, service, store } = await dispatchHarness(t)
+  const task = await service.createTask({ title: 'queued', brief: 'x', cwd: root })
   const bare = createResidentService({ store })
   await assert.rejects(
-    async () => bare.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    async () => bare.dispatch(task.id, { sessionId: 's-res' }),
     (error) => error.code === 'dispatch-unavailable',
   )
-  await service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' })
+  await service.dispatch(task.id, { sessionId: 's-res' })
   await assert.rejects(
-    async () => service.dispatch(task.id, { parent: { id: 's-res' }, sessionId: 's-res' }),
+    async () => service.dispatch(task.id, { sessionId: 's-res' }),
     (error) => error.code === 'task-not-dispatchable',
   )
 })

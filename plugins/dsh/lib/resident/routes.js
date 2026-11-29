@@ -250,6 +250,10 @@ function failure(error) {
     'repo-opt-in-required',
     'workspace-dir-invalid',
     'workspace-dir-not-writable',
+    'cwd-invalid',
+    'cwd-missing',
+    'brief-missing',
+    'preset-invalid',
     'phase-invalid',
     'mode-invalid',
     'trigger-invalid',
@@ -262,6 +266,9 @@ function failure(error) {
     'handoff-stale',
     'handoff-target-mismatch',
     'route-required',
+    'too-many-running',
+    'task-not-dispatchable',
+    'task-not-cancellable',
   ].includes(code)
   const unavailable = typeof code === 'string' && (
     code.endsWith('-unavailable') || code === 'workspace-pin-failed' || code === 'workspace-attach-failed'
