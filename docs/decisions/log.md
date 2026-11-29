@@ -38,6 +38,7 @@
 | ADR-0030 | 2026-11-28 | Zeus 普通会话归属 DSHWorkspace | 会话挂到默认 `d:/workspace/DSHworkspace/`；attach + pin + 标题 Zeus；取消分段；自有产物/记忆进 `zeus/`；billion-context 可选 |
 | ADR-0031 | 2026-11-28 | Zeus Work Thread 单入口与 Active Agent 路由 | 用户只面对一个 Thread，输入直接投给 active Agent，不做逐轮转发；阶段切换用 handoff；未就绪降级 deep link |
 | ADR-0032 | 2026-11-28 | Zeus 侧栏任务同步走 Host 事件账本 | Host 观察任务关联会话的 `session/event`，摘要与 progress 入账本；右栏全局显示、卡片跳 worker；不依赖 M30b |
+| ADR-0033 | 2026-11-29 | Zeus worker 改为工作区普通会话 | worker 用 `sessions.create({workspaceId,agentPreset})` 创建，创建即 attach；不再走 subagent；dispatch 自己结算 |
 ## 台账
 
 | 编号 | 日期 | 决策 | 为什么 | 影响 |
@@ -83,3 +84,4 @@
 | D0039 | 2026-11-28 | Zeus 侧栏任务同步用 Host `session/event` + `ownEvents`，只观察任务关联 worker；最近对话与 progress 入账本，右栏全局显示并跳转；项目会话只读 | 统一 Thread 的 M30b 未就绪，但用户需要在任意会话看到后台任务；`SessionSnapshot` 无消息，客户端 retain 会多开连接 | M31；ADR-0032；`docs/designs/zeus-operations.md` §4.16 |
 | D0040 | 2026-11-28 | M30b 关闭，不再排期；侧栏可见性由 M31 承接，deep link 降级保留 | 用户决定关闭 M30b；宿主多会话统一 Thread API 无排期，继续挂着只会留假里程碑 | M30b；`docs/designs/zeus-operations.md`；D0038 由本行取代 |
 | D0041 | 2026-11-29 | Zeus 人设细化只改表达层：SOUL 管身份、关系、语气与 2–5 句；`resident.md` 管派发、账本、权限与操作边界；删重复角色/表达/边界句，补测试 | 两份文件都写角色与表达会冲突；只改 SOUL 会与 `resident.md` 的“1–3 句”打架；工作流与权限不能随语气变 | M32；`docs/designs/zeus-persona.md` |
+| D0042 | 2026-11-29 | Zeus worker 改为工作区普通会话：按 `task.cwd` 精确匹配/创建工作区，宿主 `sessions.create({workspaceId,agentPreset})` 创建即 attach；不再用 subagent；dispatch 自己发 brief、等 turn、结算、超时与取消 | subagent 的 `origin` 被侧栏过滤，改上游会破坏 subagent 语义；普通会话才能进工作区列表并由用户打开 | M33；ADR-0033；`docs/designs/resident-worker-sessions.md` |
