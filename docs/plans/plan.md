@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：99
+- revision：100
 - 更新：2026-11-29
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格已落地（ADR-0011 至 ADR-0035）；T0019–T0050 已验收；M30a 完成，M30b 关闭，M31、M32、M33 完成。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格已落地（ADR-0011 至 ADR-0035）；T0019–T0050 已验收；M30a 完成，M30b 关闭，M31、M32、M33 完成；Zeus 任务创建策略设计定稿（M35）。
 - 进行中：M34 Zeus 入口每次新建（T0051，review）。
-- 进行中的设计：`docs/designs/zeus-session-per-click.md`（M34，decided）；`zeus-persona.md` 已由 T0049 实现；`docs/designs/resident-worker-sessions.md` 已由 T0050 实现，待转 implemented。
-- 下一步：T0051 验收后把 M34 设计转 implemented、收尾 plan；之后无进行中里程碑。
+- 进行中的设计：`docs/designs/zeus-session-per-click.md`（M34，decided）；`docs/designs/zeus-task-policy.md`（M35，decided）；`zeus-persona.md` 已由 T0049 实现；`docs/designs/resident-worker-sessions.md` 已由 T0050 实现，待转 implemented。
+- 下一步：T0051 验收后把 M34 设计转 implemented；随后建 M35 L 契约（system/project scope、preset、初始 Agent、标题、终态通知）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -62,7 +62,8 @@
 
 下一步：
 
-- T0051 验收后把 `zeus-session-per-click.md` 与 `resident-worker-sessions.md` 转 implemented，收尾 plan；无进行中里程碑。
+- T0051 验收后把 `zeus-session-per-click.md` 与 `resident-worker-sessions.md` 转 implemented。
+- 建 M35 L 契约：task scope/preset/初始 Agent/标题/终态通知；设计见 `docs/designs/zeus-task-policy.md`。
 
 未启动/阻塞：
 
@@ -176,3 +177,4 @@
 | 97 | 2026-11-29 | M34 设计定稿（ADR-0035，D0044）：Zeus 入口每次点击新建；`forceNew` 绕过复用；卡片“打开 Zeus”仍打开最近一条 |
 | 98 | 2026-11-29 | T0050 验收归档：M33 Zeus worker 作为工作区普通会话 |
 | 99 | 2026-11-29 | M33 完成、M34 实现进入 review（T0051）：入口 `forceNew` 新建；卡片仍打开最近一条 |
+| 100 | 2026-11-29 | M35 Zeus 任务创建策略设计定稿（ADR-0036，D0045）：system/project scope、默认 hnflow、创建时选 Agent、标题、终态通知 |
