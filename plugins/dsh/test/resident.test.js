@@ -12,6 +12,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import { apply } from '../index.js'
+import { createUserMessage } from '../capability/lib/messages.js'
 import { createResidentDispatch } from '../lib/resident/dispatch.js'
 import { createResidentRoutes, RESIDENT_ROUTES } from '../lib/resident/routes.js'
 import { createResidentService } from '../lib/resident/service.js'
@@ -42,6 +43,18 @@ async function temporaryRoot(t) {
     now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, tick++)).toISOString(),
   }
 }
+
+/**
+ * The harness package is not exposed to plugins in packaged builds; the local
+ * factory must still produce the branded message shape dispatch expects.
+ */
+test('the resident message factory is local and immutable', () => {
+  const message = createUserMessage({ content: [{ type: 'text', text: 'brief' }], source: { kind: 'user' } })
+  assert.equal(message.role, 'user')
+  assert.equal(typeof message.id, 'string')
+  assert.equal(message.content[0].text, 'brief')
+  assert.equal(Object.isFrozen(message), true)
+})
 
 /**
  * Find one route.

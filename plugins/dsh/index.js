@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 import { createFlowCommand } from './lib/commands.js'
 import { createAuthorTool } from './lib/author.js'
+import { createUserMessage } from './capability/lib/messages.js'
 import { PLUGIN_VERSION, resolveConfig } from './lib/config.js'
 import { writeBreadcrumb } from './lib/diagnostics.js'
 import { capabilityAvailable, capabilityOf, capabilityWarnings } from './lib/layers.js'
@@ -242,16 +243,13 @@ export function applyResident(ctx, config) {
   const memory = createResidentMemory({ root: settings.memoryDir(), logger })
   settings.attach(memory)
   /**
-   * Import the harness message factory through the Loader when possible.
+   * The harness package `@deepseek-ai/dsh-llm` is not exposed to plugins in
+   * packaged DSH builds, so importing it fails at dispatch time. The value is
+   * only a branded `{ ...input, role: 'user', id }`; `capability/lib/messages.js`
+   * reproduces that runtime shape without the dependency.
    * @returns {Promise<Function>} `createUserMessage`.
    */
-  const loadUserMessage = async () => {
-    const internal = ctx.get?.('loader')?.internal
-    const module = typeof internal?.import === 'function'
-      ? await internal.import('@deepseek-ai/dsh-llm', new URL('./', import.meta.url).href, {})
-      : await import('@deepseek-ai/dsh-llm')
-    return module.createUserMessage
-  }
+  const loadUserMessage = async () => createUserMessage
   /**
    * Only the resident preset may be woken from a task card. Agent ids are not
    * secrets, so without this guard any caller of the reply route could inject a
