@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0055 | M36 P0b 远端交付 push/pr/ci | delivery push/pr/ci 可用；push 不 force 且拒绝受保护分支；PR 正文带任务与模块；CI 按 required checks 轮询并可超时 | 7c55999 | HaoNaN 2026-11-30 |
 | T0054 | M36 P0b 本地交付 branch/status/commit | delivery branch/status/commit 可用；branch 幂等并从 dev 创建；status 只读且 ahead/behind 正确；commit 复用 guard；测试与 validate 全绿 | d36ab87 | HaoNaN 2026-11-30 |
 | T0053 | M36 P0a Git 策略与 delivery plan | 项目可声明 .hnflow/git.json；delivery validate 拒绝未知字段/步骤；delivery plan 输出分支、模块、步骤与阻塞；文档与技能同步；测试全绿 | 5397305 | HaoNaN 2026-11-30 |
 | T0052 | 任务范围、初始 Agent 与完成通知 | system 任务落在配置工作区，project 任务要求 cwd；standard 仅显式指定可用；worker 标题与初始 Agent 生效；完成/失败/阻塞通知常驻，取消不通知；测试全绿 | a0f6f07 | HaoNaN 2026-11-30 |

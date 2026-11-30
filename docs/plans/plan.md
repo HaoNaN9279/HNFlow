@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：109
+- revision：110
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -188,3 +188,4 @@
 | 107 | 2026-11-30 | M36 P0b 本地交付 T0054 启动：`delivery branch/status/commit` |
 | 108 | 2026-11-30 | T0054 验收归档：M36 P0b 本地 branch/status/commit |
 | 109 | 2026-11-30 | M36 P0b 远端交付 T0055 启动：`delivery push/pr/ci` |
+| 110 | 2026-11-30 | T0055 验收归档：M36 P0b 远端交付 push/pr/ci |
