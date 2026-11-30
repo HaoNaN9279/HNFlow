@@ -14,6 +14,7 @@ import os
 import shutil
 import string
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -179,6 +180,9 @@ def validate_strategy(data: object) -> dict[str, Any]:
     unknown_config = [step for step in steps_config if step not in steps]
     if unknown_config:
         raise _error(f"stepsConfig names steps that are not enabled: {unknown_config}")
+    invalid_config = [step for step, value in steps_config.items() if not isinstance(value, dict)]
+    if invalid_config:
+        raise _error(f"stepsConfig values must be objects: {invalid_config}")
     return {
         "version": 1,
         "provider": provider,
@@ -225,7 +229,11 @@ def _git(root: Path, *args: str) -> str:
             errors="replace",
             capture_output=True,
             timeout=20,
-            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+            env={
+                **os.environ,
+                "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_TERMINAL_PROMPT": "0",
+            },
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise _error(f"cannot run git {' '.join(args)}: {exc}") from exc
@@ -235,15 +243,24 @@ def _git(root: Path, *args: str) -> str:
 
 
 def _run(root: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", *args],
-        cwd=root,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            check=False,
+            timeout=120,
+            env={
+                **os.environ,
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_OPTIONAL_LOCKS": "0",
+            },
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise _error(f"cannot run git {' '.join(args)}: {exc}") from exc
     if result.returncode != 0:
         raise _error(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.rstrip("\r\n")
@@ -342,6 +359,224 @@ def commit(root: Path, *, message: str = "", quiet: bool = False) -> int:
     return guarded_commit(root, message=message, quiet=quiet)
 
 
+def _require_step(data: dict[str, Any], step: str) -> None:
+    if step not in data["steps"]:
+        raise _error(f"step disabled by strategy: {step}")
+
+
+def _task_branch_name(data: dict[str, Any], task_id: str) -> str:
+    current = data["currentBranch"]
+    if not current.startswith("feat/") or f"/{task_id}-" not in f"/{current}":
+        raise _error(f"not on a task branch for {task_id}: {current or '(detached)'}")
+    return current
+
+
+def _protected(name: str, data: dict[str, Any]) -> bool:
+    protected = {data["base"], "main", "master", "dev", "develop"}
+    return name in protected or name.startswith("release/")
+
+
+def push(root: Path, task_id: str) -> dict[str, Any]:
+    """Push the current task branch without force."""
+    data = plan(root, task_id)
+    _require_step(data, "push")
+    hard = list(data["blockers"])
+    if hard:
+        raise _error(f"cannot push: {hard[0]}")
+    branch_name = _task_branch_name(data, task_id)
+    if _protected(branch_name, data):
+        raise _error(f"refusing to push protected branch: {branch_name}")
+    remotes = _git(root, "remote").splitlines()
+    remote = "origin" if "origin" in remotes else (remotes[0] if remotes else "")
+    if not remote:
+        raise _error("no git remote is configured")
+    _run(root, "push", "-u", remote, f"refs/heads/{branch_name}:refs/heads/{branch_name}")
+    return {
+        "ok": True,
+        "branch": branch_name,
+        "remote": remote,
+    }
+
+
+def _gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    executable = shutil.which("gh")
+    if not executable:
+        raise _error("gh is unavailable; install GitHub CLI")
+    env = dict(os.environ)
+    env["GH_PROMPT_DISABLED"] = "1"
+    return subprocess.run(
+        [executable, *args],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+        env=env,
+    )
+
+
+def _pr_body(task: dict[str, Any], data: dict[str, Any]) -> str:
+    lines = [
+        "## Task",
+        f"{task['id']} · {task['title']}",
+        "",
+        "## Modules",
+        ", ".join(data["modules"]),
+    ]
+    if task.get("verify"):
+        lines += ["", "## Verify", f"`{task['verify']}`"]
+    if task.get("adr"):
+        adrs = task["adr"] if isinstance(task["adr"], list) else [task["adr"]]
+        lines += ["", "## Design", ", ".join(str(item) for item in adrs)]
+    return "\n".join(lines)
+
+
+def pr(root: Path, task_id: str, *, title: str = "", body: str = "") -> dict[str, Any]:
+    """Create or update a pull request for the current task branch."""
+    data = plan(root, task_id)
+    _require_step(data, "pr")
+    hard = list(data["blockers"])
+    if hard:
+        raise _error(f"cannot open PR: {hard[0]}")
+    branch_name = _task_branch_name(data, task_id)
+    if _protected(branch_name, data):
+        raise _error(f"refusing to open PR from protected branch: {branch_name}")
+    title = title or f"{data['task']['id']}: {data['task']['title']}"
+    body = body or _pr_body(data["task"], data)
+
+    existing = _gh(
+        root,
+        "pr",
+        "view",
+        branch_name,
+        "--json",
+        "number,url,state",
+    )
+    if existing.returncode == 0:
+        try:
+            found = json.loads(existing.stdout)
+        except json.JSONDecodeError:
+            found = {}
+        if found.get("number"):
+            edited = _gh(
+                root,
+                "pr",
+                "edit",
+                str(found["number"]),
+                "--title",
+                title,
+                "--body",
+                body,
+            )
+            if edited.returncode != 0:
+                raise _error(f"gh pr edit failed: {edited.stderr.strip()}")
+            return {
+                "ok": True,
+                "number": found["number"],
+                "url": found.get("url"),
+                "created": False,
+            }
+    created = _gh(
+        root,
+        "pr",
+        "create",
+        "--base",
+        data["base"],
+        "--head",
+        branch_name,
+        "--title",
+        title,
+        "--body",
+        body,
+    )
+    if created.returncode != 0:
+        raise _error(f"gh pr create failed: {created.stderr.strip()}")
+    return {"ok": True, "url": created.stdout.strip(), "created": True}
+
+
+def _parse_duration(value: str, default_seconds: int = 1800) -> int:
+    text = value.strip().lower()
+    if not text:
+        return default_seconds
+    units = {"s": 1, "m": 60, "h": 3600}
+    if text[-1:] in units and text[:-1].isdigit():
+        return int(text[:-1]) * units[text[-1]]
+    if text.isdigit():
+        return int(text)
+    raise _error(f"invalid duration: {value}")
+
+
+def _pr_number(root: Path, branch_name: str) -> int:
+    proc = _gh(root, "pr", "view", branch_name, "--json", "number,state")
+    if proc.returncode != 0:
+        raise _error(f"no pull request for branch: {branch_name}")
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise _error(f"invalid gh output: {exc}") from exc
+    number = data.get("number")
+    if not isinstance(number, int):
+        raise _error(f"no pull request for branch: {branch_name}")
+    return number
+
+
+def ci(root: Path, task_id: str, *, timeout: str = "") -> dict[str, Any]:
+    """Poll PR checks until they pass, fail, or time out."""
+    data = plan(root, task_id)
+    _require_step(data, "ci")
+    hard = list(data["blockers"])
+    if hard:
+        raise _error(f"cannot poll CI: {hard[0]}")
+    branch_name = _task_branch_name(data, task_id)
+    number = _pr_number(root, branch_name)
+    ci_config = data.get("stepsConfig", {}).get("ci", {})
+    if not isinstance(ci_config, dict):
+        raise _error("stepsConfig.ci must be an object")
+    seconds = _parse_duration(timeout or str(ci_config.get("timeout", "30m")))
+    deadline = time.monotonic() + seconds
+    while True:
+        proc = _gh(
+            root,
+            "pr",
+            "checks",
+            str(number),
+            "--required",
+            "--json",
+            "name,state,bucket",
+        )
+        if proc.returncode != 0:
+            if "no checks reported" in proc.stderr or "no required checks reported" in proc.stderr:
+                if time.monotonic() >= deadline:
+                    return {
+                        "ok": False,
+                        "number": number,
+                        "checks": [],
+                        "reason": "no-required-checks",
+                    }
+                time.sleep(5)
+                continue
+            raise _error(f"gh pr checks failed: {proc.stderr.strip()}")
+        try:
+            checks = json.loads(proc.stdout or "[]")
+        except json.JSONDecodeError as exc:
+            raise _error(f"invalid gh checks output: {exc}") from exc
+        failed = [item for item in checks if item.get("bucket") in {"fail", "cancel"}]
+        pending = [item for item in checks if item.get("bucket") in {"pending"}]
+        if failed:
+            return {"ok": False, "number": number, "checks": checks, "reason": "failed"}
+        if not pending and checks:
+            return {"ok": True, "number": number, "checks": checks, "reason": "passed"}
+        if time.monotonic() >= deadline:
+            return {
+                "ok": False,
+                "number": number,
+                "checks": checks,
+                "reason": "timeout" if checks else "no-required-checks",
+            }
+        time.sleep(5)
+
+
 def _changed_paths(root: Path) -> list[str]:
     try:
         output = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
@@ -404,6 +639,8 @@ def _task(root: Path, task_id: str) -> dict[str, Any]:
         "title": str(parsed.data.get("title", "")),
         "status": str(parsed.data.get("status", "")),
         "module": parsed.data.get("module"),
+        "verify": str(parsed.data.get("verify", "")),
+        "adr": parsed.data.get("adr") or [],
         "path": path.relative_to(root).as_posix(),
     }
 
@@ -451,6 +688,7 @@ def plan(root: Path, task_id: str) -> dict[str, Any]:
         "dirtyPaths": paths,
         "modules": modules or [module],
         "steps": strategy["steps"],
+        "stepsConfig": strategy.get("stepsConfig", {}),
         "provider": strategy["provider"],
         "concurrency": strategy["concurrency"],
         "blockers": blockers,

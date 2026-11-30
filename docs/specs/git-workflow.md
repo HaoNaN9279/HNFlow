@@ -64,19 +64,31 @@
 
 ## 本阶段范围
 
-本规范只覆盖策略加载、校验和 `plan`。`branch`、`commit`、`status` 由 T0054 的本地执行器提供；`push`、`pr`、`ci` 在 T0055 实现，`queue` 在 P1，`doctor`/`discover` 在 P2。在此之前不能用本 CLI 执行远端动作。
+本规范覆盖策略加载、校验、`plan`、`branch/status/commit` 与 `push/pr/ci`；`queue` 在 P1，`doctor`/`discover` 在 P2。远端动作只经项目 remote 与 `gh` 适配器。
 
 ### branch
 
-`hnflow-stack delivery branch --task T####` 按 plan 的目标分支从 `dev` 创建或恢复；已在目标分支返回 `created:false`、`switched:false`。缺 dev、detached、非 git 报错；无 remote 不阻塞。
+`hnflow-stack delivery branch --task T####` 按 plan 的目标分支从 `dev` 创建或恢复；已有同任务 `feat/` 分支则恢复；已在目标分支返回 `created:false`、`switched:false`。缺 dev、detached、非 git 报错；无 remote 不阻塞。
 
 ### commit
 
-`hnflow-stack delivery commit -m "<message>"` 要求先暂存，复用 `hnflow-stack guard --staged` 与 `hnflow-stack commit`；guard 失败不提交。
+`hnflow-stack delivery commit -m "<message>"` 要求先暂存，复用 `hnflow-stack guard --staged` 与 `hnflow-stack commit`；guard 失败不提交。`--json` 时 stdout 只有一行 JSON。
 
 ### status
 
 `hnflow-stack delivery status --task T####` 只读，输出分支、ahead/behind、dirty、模块；有 `gh` 时附 GitHub PR 状态，没有则为 `null`。
+
+### push
+
+`hnflow-stack delivery push --task T####` 只推当前任务分支到 `origin`（无 origin 用第一个 remote），不 force，受保护分支拒绝。缺 remote、非任务分支、受保护分支报错。
+
+### pr
+
+`hnflow-stack delivery pr --task T#### [--title] [--body]` 用 `gh` 对 `base` 创建/更新 PR；正文带 task、模块、verify、ADR。已存在 PR 时更新标题与正文。
+
+### ci
+
+`hnflow-stack delivery ci --task T#### [--timeout 30m]` 只读轮询 PR 的 required checks；失败立即返回 `reason:"failed"`，超时 `reason:"timeout"`，全部通过 `reason:"passed"`，无 required checks 到 deadline 返回 `reason:"no-required-checks"`。超时默认取 `stepsConfig.ci.timeout`，否则 30m。
 
 ## 与 flow 的边界
 

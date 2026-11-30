@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from hnflow_stack.cli import main
+from hnflow_stack import delivery as delivery_module
 from hnflow_stack.delivery import (
     affected_modules,
     branch,
@@ -361,3 +362,185 @@ def test_commit_requires_staged_changes(tmp_path: Path) -> None:
     _commit(root)
     with pytest.raises(HNFlowError, match="nothing staged"):
         commit(root, message="T0001: noop")
+
+
+def _is_sandbox_git_failure(exc: Exception) -> bool:
+    text = str(exc)
+    return "couldn't create signal pipe" in text and "Win32 error 5" in text
+
+
+def test_push_reaches_local_bare_remote(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    remote = tmp_path / "remote.git"
+    try:
+        subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    except subprocess.CalledProcessError as exc:
+        message = exc.stderr.decode("utf-8", errors="replace") if exc.stderr else str(exc)
+        if "Permission denied" in message:
+            pytest.skip(f"bare init unavailable in this environment: {message}")
+        raise
+    _git(root, "remote", "set-url", "origin", str(remote))
+    try:
+        made = branch(root, "T0001")
+        delivery_module.push(root, "T0001")
+    except HNFlowError as exc:
+        if _is_sandbox_git_failure(exc):
+            pytest.skip(f"local push unavailable in this environment: {exc}")
+        raise
+    remote_tip = subprocess.run(
+        ["git", "--git-dir", str(remote), "rev-parse", "--verify", f"refs/heads/{made['branch']}"],
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+    )
+    local_tip = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+    )
+    assert remote_tip.returncode == 0
+    assert remote_tip.stdout.strip() == local_tip.stdout.strip()
+
+
+def test_push_uses_current_task_branch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    made = branch(root, "T0001")
+    calls: list[tuple[str, ...]] = []
+
+    def fake_run(root: Path, *args: str) -> str:
+        calls.append(args)
+        return ""
+
+    monkeypatch.setattr(delivery_module, "_run", fake_run)
+    pushed = delivery_module.push(root, "T0001")
+    assert pushed["branch"] == made["branch"]
+    assert calls == [
+        (
+            "push",
+            "-u",
+            "origin",
+            f"refs/heads/{made['branch']}:refs/heads/{made['branch']}",
+        )
+    ]
+
+
+def test_pr_creates_or_updates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    made = branch(root, "T0001")
+
+    def fake_gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("pr", "view"):
+            return subprocess.CompletedProcess(args, 1, "", "no pull requests found")
+        if args[:2] == ("pr", "create"):
+            assert "--base" in args and "dev" in args
+            assert made["branch"] in args
+            return subprocess.CompletedProcess(args, 0, "https://example.invalid/pr/1\n", "")
+        raise AssertionError(args)
+
+    monkeypatch.setattr(delivery_module, "_gh", fake_gh)
+    result = delivery_module.pr(root, "T0001")
+    assert result == {"ok": True, "url": "https://example.invalid/pr/1", "created": True}
+
+
+def test_ci_reports_passed_checks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+
+    def fake_gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("pr", "view"):
+            return subprocess.CompletedProcess(args, 0, '{"number": 7}', "")
+        if args[:2] == ("pr", "checks"):
+            assert "--required" in args
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                '[{"name": "test", "state": "SUCCESS", "bucket": "pass"}]',
+                "",
+            )
+        raise AssertionError(args)
+
+    monkeypatch.setattr(delivery_module, "_gh", fake_gh)
+    result = delivery_module.ci(root, "T0001")
+    assert result["ok"] is True
+    assert result["reason"] == "passed"
+    assert result["number"] == 7
+
+
+def test_ci_no_required_checks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+
+    def fake_gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("pr", "view"):
+            return subprocess.CompletedProcess(args, 0, '{"number": 7}', "")
+        if args[:2] == ("pr", "checks"):
+            return subprocess.CompletedProcess(args, 1, "", "no checks reported on the branch")
+        raise AssertionError(args)
+
+    monkeypatch.setattr(delivery_module, "_gh", fake_gh)
+    result = delivery_module.ci(root, "T0001", timeout="0s")
+    assert result["ok"] is False
+    assert result["reason"] == "no-required-checks"
+
+
+def test_ci_reports_failed_checks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+
+    def fake_gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("pr", "view"):
+            return subprocess.CompletedProcess(args, 0, '{"number": 7}', "")
+        if args[:2] == ("pr", "checks"):
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                '[{"name": "test", "state": "FAILURE", "bucket": "fail"}]',
+                "",
+            )
+        raise AssertionError(args)
+
+    monkeypatch.setattr(delivery_module, "_gh", fake_gh)
+    result = delivery_module.ci(root, "T0001")
+    assert result["ok"] is False
+    assert result["reason"] == "failed"
+
+
+def test_ci_json_is_parseable(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+
+    def fake_gh(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if args[:2] == ("pr", "view"):
+            return subprocess.CompletedProcess(args, 0, '{"number": 7}', "")
+        if args[:2] == ("pr", "checks"):
+            assert "--required" in args
+            return subprocess.CompletedProcess(
+                args,
+                0,
+                '[{"name": "test", "state": "SUCCESS", "bucket": "pass"}]',
+                "",
+            )
+        raise AssertionError(args)
+
+    monkeypatch.setattr(delivery_module, "_gh", fake_gh)
+    code = main(["delivery", "ci", "--task", "T0001", "--root", str(root), "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert payload["reason"] == "passed"

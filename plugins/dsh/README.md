@@ -151,8 +151,10 @@ Git 交付策略在项目根 `.hnflow/git.json`，规范见 `docs/specs/git-work
 计算 feature 分支名、受影响模块与阻塞，不建分支、不推送、不调用 provider。
 
 P0b 本地执行器再加 `delivery branch`、`delivery status` 与 `delivery commit`：branch 按 plan
-创建/恢复 feature 分支，status 只读报告 ahead/behind/dirty/PR，commit 复用 guard。`push`、
-`pr`、`ci` 与合并队列仍未实现；在此之前不要让 Agent 宣称已完成远端交付。
+创建/恢复 feature 分支，status 只读报告 ahead/behind/dirty/PR，commit 复用 guard。
+
+远端步骤 `delivery push`、`delivery pr`、`delivery ci` 也已接入：push 只推当前任务分支且不 force，
+pr 用 `gh` 创建/更新 PR，ci 只轮询 PR 的 required checks 到通过/失败/超时。合并队列仍未实现。
 
 ## 工具
 

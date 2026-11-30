@@ -13,10 +13,13 @@ from hnflow_stack.brief import build as build_brief, render as render_brief
 from hnflow_stack.commit import commit as commit_changes
 from hnflow_stack.delivery import (
     branch as delivery_branch,
+    ci as delivery_ci,
     commit as delivery_commit,
     find_project_root,
     load_strategy,
     plan as delivery_plan,
+    pr as delivery_pr,
+    push as delivery_push,
     status as delivery_status,
 )
 from hnflow_stack.bindings import (
@@ -369,6 +372,21 @@ def build_parser() -> argparse.ArgumentParser:
     delivery_commit.add_argument("-m", "--message", required=True)
     delivery_commit.add_argument("--root", type=Path, default=None)
     delivery_commit.add_argument("--json", action="store_true")
+    delivery_push = delivery_sub.add_parser("push", help="push the task branch without force")
+    delivery_push.add_argument("--task", required=True)
+    delivery_push.add_argument("--root", type=Path, default=None)
+    delivery_push.add_argument("--json", action="store_true")
+    delivery_pr = delivery_sub.add_parser("pr", help="create or update a pull request")
+    delivery_pr.add_argument("--task", required=True)
+    delivery_pr.add_argument("--root", type=Path, default=None)
+    delivery_pr.add_argument("--title", default="")
+    delivery_pr.add_argument("--body", default="")
+    delivery_pr.add_argument("--json", action="store_true")
+    delivery_ci = delivery_sub.add_parser("ci", help="poll required PR checks")
+    delivery_ci.add_argument("--task", required=True)
+    delivery_ci.add_argument("--root", type=Path, default=None)
+    delivery_ci.add_argument("--timeout", default="")
+    delivery_ci.add_argument("--json", action="store_true")
 
     return parser
 
@@ -426,6 +444,27 @@ def _delivery(args: argparse.Namespace) -> int:
         if code == 0 and args.json:
             print(json.dumps({"ok": True, "message": args.message}, ensure_ascii=False))
         return code
+    if args.delivery_command == "push":
+        result = delivery_push(root, args.task)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"pushed: {result['branch']} -> {result['remote']}")
+        return 0
+    if args.delivery_command == "pr":
+        result = delivery_pr(root, args.task, title=args.title, body=args.body)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"pr: {result.get('url')}")
+        return 0
+    if args.delivery_command == "ci":
+        result = delivery_ci(root, args.task, timeout=args.timeout)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"ci: {result['reason']}")
+        return 0 if result["ok"] else 1
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)
