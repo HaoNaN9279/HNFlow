@@ -17,15 +17,17 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 
 1. 读 `.hnflow/git.json`，跑 `hnflow-stack delivery plan --task T####`。
 2. 处理 plan 报的 blockers（无 remote、无 dev、detached）；dirty 范围与模块归属要自己核对。
-3. 实现提交仍走 `hnflow-stack commit`；不裸 `git commit`。
-4. 推送、PR、CI、AI review、人工 review 等 P0b/P1 命令上线后按阶段执行；当前只有 validate/plan，AI 不合并、不写 approval。
-5. 合并串行；`dev` 前进后其余 PR 必须 rebase 最新 `dev` 并重跑 CI。
+3. `delivery branch --task T####` 建/切分支；实现提交走 `hnflow-stack commit`，不裸 `git commit`。
+4. `delivery push`、`delivery pr`、`delivery ci` 按顺序执行；CI 只认 required checks。
+5. 独立复核产出 JSON 后用 `delivery review record --task T#### --file <json>` 落盘；`delivery review check --task T#### --require-human` 校验 AI 与人工结论。
+6. 合并串行；`dev` 前进后其余 PR 必须 rebase 最新 `dev` 并重跑 CI。
 
 ## Review
 
-- AI review 先，人工 review 后；`fail` 阻断，`concern` 需人确认。
+- AI review 先，人工 review 后；`fail` 阻断，`concern` 需人确认，`pass` 不替代人工。
 - AI review 复用 task 的独立复核结果，只补 CI、冲突、发布说明。
 - 人工 approval 是合并前提；S 档也不能关闭 review。
+- review 记录只在本机 `.hnflow/reviews/`，不提交；换 head 后旧记录自动失效。
 
 ## 模块与测试
 
@@ -36,4 +38,4 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 
 - 不在 flow 里跑 branch/commit/push/PR/CI。
 - 不自动合并，不绕过保护，不把令牌写进策略。
-- P0a 只有 `delivery validate` / `plan`；执行器上线前不宣称已完成推送或 PR。
+- 当前执行器覆盖 `validate/plan/branch/commit/push/pr/ci/review`；`queue`、`doctor`、`discover` 未实现，不宣称已完成。

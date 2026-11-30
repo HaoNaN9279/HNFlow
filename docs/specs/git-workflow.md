@@ -1,6 +1,6 @@
 # 项目级 Git 工作流规范
 
-现状契约，对应 M36 P0a。设计取舍见 `docs/designs/git-workflow.md`，决策见 ADR-0037。
+现状契约，对应 M36 P0（策略、plan、本地/远端交付与 review gate）。设计取舍见 `docs/designs/git-workflow.md`，决策见 ADR-0037。
 
 ## 策略文件
 
@@ -64,7 +64,7 @@
 
 ## 本阶段范围
 
-本规范覆盖策略加载、校验、`plan`、`branch/status/commit` 与 `push/pr/ci`；`queue` 在 P1，`doctor`/`discover` 在 P2。远端动作只经项目 remote 与 `gh` 适配器。
+本规范覆盖策略加载、校验、`plan`、`branch/status/commit`、`push/pr/ci` 与 `review`；`queue` 在 P1，`doctor`/`discover` 在 P2。远端动作只经项目 remote 与 `gh` 适配器。
 
 ### branch
 
@@ -76,7 +76,7 @@
 
 ### status
 
-`hnflow-stack delivery status --task T####` 只读，输出分支、ahead/behind、dirty、模块；有 `gh` 时附 GitHub PR 状态，没有则为 `null`。
+`hnflow-stack delivery status --task T####` 只读，输出分支、ahead/behind、dirty、模块；有 `gh` 时附 GitHub PR 状态，没有则为 `null`；附带当前 head 的 AI review 记录（无则 `null`）；记录损坏时 `review` 为 `null` 且 `reviewError` 给出原因。
 
 ### push
 
@@ -89,6 +89,14 @@
 ### ci
 
 `hnflow-stack delivery ci --task T#### [--timeout 30m]` 只读轮询 PR 的 required checks；失败立即返回 `reason:"failed"`，超时 `reason:"timeout"`，全部通过 `reason:"passed"`，无 required checks 到 deadline 返回 `reason:"no-required-checks"`。超时默认取 `stepsConfig.ci.timeout`，否则 30m。
+
+### review
+
+`hnflow-stack delivery review record --task T#### --file <json>` 把 AI 复核结果写到 `.hnflow/reviews/<task>-<head>.json`，记录 `task/branch/head/recordedAt/verdict/findings/evidence`。`verdict` 只接受 `pass|concern|fail`；`findings[].severity` 只接受 `high|medium|low`，`line` 为正整数；`concern`/`fail` 至少一条 finding。非任务分支、plan 有 blocker、工作区不干净、同 head 已有记录、文件非法均拒绝。
+
+`hnflow-stack delivery review check --task T#### [--require-human]` 只读校验当前 head 的记录：当前 head 无记录但存在该 task 的旧记录时为 `stale-review`，完全没有为 `missing-review`；记录损坏为 `invalid-review`；`fail` 为 `review-failed`；`concern` 未获人工批准为 `concern-needs-human`；当前不在任务分支为 `not-on-task-branch`。人工批准按实际当前分支查 PR。加 `--require-human` 时还要求 PR `reviewDecision === APPROVED`，缺 PR/权限为 `human-review-unavailable`，未批准为 `human-review-required`。存在 blocker 退出 1。
+
+AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由人工批准放行，`pass` 不替代人工 review。
 
 ## 与 flow 的边界
 

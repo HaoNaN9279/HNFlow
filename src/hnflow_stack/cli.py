@@ -13,6 +13,7 @@ from hnflow_stack.brief import build as build_brief, render as render_brief
 from hnflow_stack.commit import commit as commit_changes
 from hnflow_stack.delivery import (
     branch as delivery_branch,
+    check_review as delivery_check_review,
     ci as delivery_ci,
     commit as delivery_commit,
     find_project_root,
@@ -20,6 +21,7 @@ from hnflow_stack.delivery import (
     plan as delivery_plan,
     pr as delivery_pr,
     push as delivery_push,
+    record_review as delivery_record_review,
     status as delivery_status,
 )
 from hnflow_stack.bindings import (
@@ -387,6 +389,20 @@ def build_parser() -> argparse.ArgumentParser:
     delivery_ci.add_argument("--root", type=Path, default=None)
     delivery_ci.add_argument("--timeout", default="")
     delivery_ci.add_argument("--json", action="store_true")
+    delivery_review = delivery_sub.add_parser(
+        "review", help="record an AI review or check the review gate"
+    )
+    review_sub = delivery_review.add_subparsers(dest="review_command", required=True)
+    review_record = review_sub.add_parser("record", help="record an AI review verdict")
+    review_record.add_argument("--task", required=True)
+    review_record.add_argument("--file", type=Path, required=True)
+    review_record.add_argument("--root", type=Path, default=None)
+    review_record.add_argument("--json", action="store_true")
+    review_check = review_sub.add_parser("check", help="check AI and human review gates")
+    review_check.add_argument("--task", required=True)
+    review_check.add_argument("--require-human", action="store_true")
+    review_check.add_argument("--root", type=Path, default=None)
+    review_check.add_argument("--json", action="store_true")
 
     return parser
 
@@ -465,6 +481,25 @@ def _delivery(args: argparse.Namespace) -> int:
         else:
             print(f"ci: {result['reason']}")
         return 0 if result["ok"] else 1
+    if args.delivery_command == "review":
+        if args.review_command == "record":
+            try:
+                payload = json.loads(args.file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise HNFlowError(f"cannot read review file: {exc}") from exc
+            result = delivery_record_review(root, args.task, payload)
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            else:
+                print(f"review: {result['review']['verdict']} @ {result['review']['head'][:12]}")
+            return 0
+        result = delivery_check_review(root, args.task, require_human=args.require_human)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            verdict = result["review"]["verdict"] if result["review"] else "missing"
+            print(f"review: {verdict}; blockers: {', '.join(result['blockers']) or '-'}")
+        return 0 if result["ok"] else 1
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)
@@ -482,6 +517,12 @@ def _delivery(args: argparse.Namespace) -> int:
             print(f"ahead/behind: {result['ahead']}/{result['behind']}")
             print(f"dirty: {len(result['dirtyPaths'])}")
             print(f"pr: {result['pr']['state'] if result['pr'] else 'none'}")
+            if result["review"]:
+                print(f"review: {result['review']['verdict']} @ {result['review']['head'][:8]}")
+            elif result.get("reviewError"):
+                print(f"review: invalid ({result['reviewError']})")
+            else:
+                print("review: none")
         return 0 if result["ok"] else 1
     if args.json:
         print(json.dumps(plan, ensure_ascii=False, indent=2))

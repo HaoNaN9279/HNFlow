@@ -11,10 +11,12 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shutil
 import string
 import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -301,6 +303,205 @@ def branch(root: Path, task_id: str) -> dict[str, Any]:
     return {"ok": True, "branch": target, "created": True, "switched": True}
 
 
+REVIEWS_DIR = ".hnflow/reviews"
+REVIEW_VERDICTS = {"pass", "concern", "fail"}
+REVIEW_SEVERITIES = {"high", "medium", "low"}
+
+
+def _review_path(root: Path, task_id: str, head: str) -> Path:
+    if not re.fullmatch(r"T\d{4}", task_id):
+        raise _error(f"invalid task id: {task_id}")
+    return root / REVIEWS_DIR / f"{task_id}-{head}.json"
+
+
+def _head(root: Path) -> str:
+    return _git(root, "rev-parse", "HEAD")
+
+
+def _validate_review(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise _error("review must be a JSON object")
+    verdict = payload.get("verdict")
+    if verdict not in REVIEW_VERDICTS:
+        raise _error("review.verdict must be pass, concern or fail")
+    findings = payload.get("findings", [])
+    if not isinstance(findings, list):
+        raise _error("review.findings must be a list")
+    normalized: list[dict[str, Any]] = []
+    for index, finding in enumerate(findings, start=1):
+        if not isinstance(finding, dict):
+            raise _error(f"review.findings[{index}] must be an object")
+        severity = finding.get("severity")
+        if severity not in REVIEW_SEVERITIES:
+            raise _error(f"review.findings[{index}].severity must be high, medium or low")
+        message = finding.get("message")
+        if not isinstance(message, str) or not message.strip():
+            raise _error(f"review.findings[{index}].message must be a non-empty string")
+        path = finding.get("path", "")
+        if not isinstance(path, str):
+            raise _error(f"review.findings[{index}].path must be a string")
+        line = finding.get("line")
+        if line is not None and (type(line) is not int or line < 1):
+            raise _error(f"review.findings[{index}].line must be a positive integer")
+        normalized.append(
+            {
+                "severity": severity,
+                "path": path,
+                "line": line,
+                "message": message.strip(),
+            }
+        )
+    evidence = payload.get("evidence", [])
+    if not isinstance(evidence, list) or any(not isinstance(item, str) for item in evidence):
+        raise _error("review.evidence must be a list of strings")
+    return {"verdict": verdict, "findings": normalized, "evidence": evidence}
+
+
+def record_review(root: Path, task_id: str, payload: Any) -> dict[str, Any]:
+    """Record an AI review verdict for the current task-branch head."""
+    data = plan(root, task_id)
+    if data["blockers"]:
+        raise _error(f"cannot record review: {'; '.join(data['blockers'])}")
+    if data["dirtyPaths"]:
+        raise _error("cannot record review: worktree is dirty; commit first")
+    branch = _task_branch_name(data, task_id)
+    head = _head(root)
+    review = _validate_review(payload)
+    if review["verdict"] in {"fail", "concern"} and not review["findings"]:
+        raise _error(f"review.verdict {review['verdict']} needs at least one finding")
+    target = _review_path(root, task_id, head)
+    if target.exists():
+        raise _error(f"review already recorded for {task_id} at {head}")
+    record = {
+        "task": task_id,
+        "branch": branch,
+        "head": head,
+        "recordedAt": datetime.now(timezone.utc).isoformat(),
+        **review,
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(target.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    os.replace(temporary, target)
+    return {"ok": True, "review": record}
+
+
+def read_review(root: Path, task_id: str) -> dict[str, Any] | None:
+    head = _head(root)
+    target = _review_path(root, task_id, head)
+    if not target.is_file():
+        return None
+    try:
+        value = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise _error(f"invalid review record: {target.name}: {error}") from error
+    if not isinstance(value, dict):
+        raise _error(f"invalid review record: {target.name}: not an object")
+    _validate_review(value)
+    if value.get("task") != task_id or value.get("head") != head:
+        raise _error(f"invalid review record: {target.name}: task/head mismatch")
+    return value
+
+
+def _stale_review(root: Path, task_id: str) -> str | None:
+    if not re.fullmatch(r"T\d{4}", task_id):
+        raise _error(f"invalid task id: {task_id}")
+    folder = root / REVIEWS_DIR
+    if not folder.is_dir():
+        return None
+    current = f"{task_id}-{_head(root)}.json"
+    for path in folder.glob(f"{task_id}-*.json"):
+        if path.name != current:
+            return path.name
+    return None
+
+
+def _human_review(root: Path, branch: str) -> dict[str, Any]:
+    gh = shutil.which("gh")
+    if not gh:
+        return {"available": False, "approved": False, "decision": None}
+    environment = dict(os.environ)
+    environment["GH_PROMPT_DISABLED"] = "1"
+    try:
+        proc = subprocess.run(
+            [gh, "pr", "view", branch, "--json", "number,reviewDecision"],
+            cwd=root,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            check=False,
+            timeout=30,
+            env=environment,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": False, "approved": False, "decision": None}
+    if proc.returncode != 0:
+        return {"available": False, "approved": False, "decision": None}
+    try:
+        value = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return {"available": False, "approved": False, "decision": None}
+    decision = value.get("reviewDecision")
+    return {
+        "available": True,
+        "number": value.get("number"),
+        "decision": decision,
+        "approved": decision == "APPROVED",
+    }
+
+
+def check_review(
+    root: Path, task_id: str, require_human: bool = False
+) -> dict[str, Any]:
+    """Check the AI review record and, optionally, human PR approval."""
+    data = plan(root, task_id)
+    blockers = list(data["blockers"])
+    review = None
+    try:
+        review = read_review(root, task_id)
+    except HNFlowError as error:
+        blockers.append("invalid-review")
+        review = None
+        error_message = str(error)
+    else:
+        error_message = None
+    try:
+        branch = _task_branch_name(data, task_id)
+    except HNFlowError:
+        branch = data["currentBranch"]
+        blockers.append("not-on-task-branch")
+    human = _human_review(root, branch) if branch else {
+        "available": False,
+        "approved": False,
+        "decision": None,
+    }
+    if review is None and "invalid-review" not in blockers:
+        stale = _stale_review(root, task_id)
+        blockers.append("stale-review" if stale else "missing-review")
+    elif review is not None:
+        if review.get("verdict") == "fail":
+            blockers.append("review-failed")
+        elif review.get("verdict") == "concern" and not human["approved"]:
+            blockers.append("concern-needs-human")
+    if require_human:
+        if not human["available"]:
+            blockers.append("human-review-unavailable")
+        elif not human["approved"]:
+            blockers.append("human-review-required")
+    return {
+        "ok": not blockers,
+        "task": data["task"]["id"],
+        "branch": branch,
+        "review": review,
+        "humanReview": human,
+        "blockers": blockers,
+        **({"error": error_message} if error_message else {}),
+    }
+
+
 def status(root: Path, task_id: str) -> dict[str, Any]:
     """Report branch, dirty paths, ahead/behind and GitHub PR state."""
     data = plan(root, task_id)
@@ -338,6 +539,12 @@ def status(root: Path, task_id: str) -> dict[str, Any]:
                 pr = json.loads(proc.stdout)
             except json.JSONDecodeError:
                 pr = None
+    try:
+        review = read_review(root, task_id)
+        review_error = None
+    except HNFlowError as error:
+        review = None
+        review_error = str(error)
     return {
         "ok": not data["blockers"],
         "task": data["task"]["id"],
@@ -348,6 +555,8 @@ def status(root: Path, task_id: str) -> dict[str, Any]:
         "dirtyPaths": data["dirtyPaths"],
         "modules": data["modules"],
         "pr": pr,
+        "review": review,
+        "reviewError": review_error,
         "blockers": data["blockers"],
     }
 

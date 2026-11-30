@@ -156,6 +156,10 @@ P0b 本地执行器再加 `delivery branch`、`delivery status` 与 `delivery co
 远端步骤 `delivery push`、`delivery pr`、`delivery ci` 也已接入：push 只推当前任务分支且不 force，
 pr 用 `gh` 创建/更新 PR，ci 只轮询 PR 的 required checks 到通过/失败/超时。合并队列仍未实现。
 
+Review 用 `delivery review record --task T#### --file <json>` 记录 AI 复核结论，再用
+`delivery review check --task T#### --require-human` 校验当前 head 的结论与 PR 人工批准；
+记录存放 `.hnflow/reviews/`，不进 git，head 变化后旧记录失效。
+
 ## 工具
 
 `hnflow`：

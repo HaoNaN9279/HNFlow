@@ -36,6 +36,8 @@ def _repo(tmp_path: Path) -> Path:
     _git(root, "config", "user.name", "Test")
     _git(root, "remote", "add", "origin", "https://example.invalid/repo.git")
     (root / ".hnflow").mkdir()
+    (root / ".hnflow" / "reviews").mkdir()
+    (root / ".gitignore").write_text(".hnflow/reviews/\n", encoding="utf-8")
     (root / ".tasks").mkdir()
     (root / "src").mkdir()
     (root / "src" / "api.py").write_text("x = 1\n", encoding="utf-8")
@@ -544,3 +546,161 @@ def test_ci_json_is_parseable(
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
     assert payload["reason"] == "passed"
+
+def test_review_record_and_gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    payload = {
+        "verdict": "concern",
+        "findings": [{"severity": "low", "path": "src/a.py", "line": 1, "message": "note"}],
+        "evidence": ["tests passed"],
+    }
+    recorded = delivery_module.record_review(root, "T0001", payload)
+    assert recorded["review"]["head"] == delivery_module._head(root)
+    assert (root / ".hnflow" / "reviews" / f"T0001-{recorded['review']['head']}.json").is_file()
+
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": True, "approved": False, "decision": "REVIEW_REQUIRED"},
+    )
+    blocked = delivery_module.check_review(root, "T0001")
+    assert blocked["blockers"] == ["concern-needs-human"]
+    assert blocked["ok"] is False
+
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": True, "approved": True, "decision": "APPROVED"},
+    )
+    passed = delivery_module.check_review(root, "T0001", require_human=True)
+    assert passed["ok"] is True
+    assert passed["review"]["verdict"] == "concern"
+
+
+def test_review_rejects_invalid_payload(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    with pytest.raises(HNFlowError, match="verdict"):
+        delivery_module.record_review(root, "T0001", {"verdict": "ok"})
+    with pytest.raises(HNFlowError, match="severity"):
+        delivery_module.record_review(
+            root,
+            "T0001",
+            {"verdict": "pass", "findings": [{"severity": "blocker", "message": "x"}]},
+        )
+
+
+def test_review_gate_blocks_fail_and_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": False, "approved": False, "decision": None},
+    )
+    assert delivery_module.check_review(root, "T0001")["blockers"] == ["missing-review"]
+    delivery_module.record_review(
+        root,
+        "T0001",
+        {
+            "verdict": "fail",
+            "findings": [{"severity": "high", "message": "broken"}],
+            "evidence": [],
+        },
+    )
+    assert delivery_module.check_review(root, "T0001")["blockers"] == ["review-failed"]
+
+
+def test_review_stale_after_head_change(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": False, "approved": False, "decision": None},
+    )
+    delivery_module.record_review(root, "T0001", {"verdict": "pass", "evidence": ["ok"]})
+    _git(root, "commit", "--allow-empty", "-m", "advance")
+    assert delivery_module.check_review(root, "T0001")["blockers"] == ["stale-review"]
+
+
+def test_review_rejects_dirty_worktree_and_duplicate(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    with pytest.raises(HNFlowError, match="dirty"):
+        delivery_module.record_review(root, "T0001", {"verdict": "pass"})
+    _commit(root)
+    delivery_module.record_review(root, "T0001", {"verdict": "pass"})
+    with pytest.raises(HNFlowError, match="already recorded"):
+        delivery_module.record_review(root, "T0001", {"verdict": "pass"})
+
+
+def test_review_invalid_record_is_not_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": False, "approved": False, "decision": None},
+    )
+    head = delivery_module._head(root)
+    target = root / ".hnflow" / "reviews" / f"T0001-{head}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("{broken", encoding="utf-8")
+    assert delivery_module.check_review(root, "T0001")["blockers"] == ["invalid-review"]
+
+
+def test_review_blocks_on_non_task_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.record_review(root, "T0001", {"verdict": "pass"})
+    _git(root, "switch", "dev")
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": False, "approved": False, "decision": None},
+    )
+    assert "not-on-task-branch" in delivery_module.check_review(root, "T0001")["blockers"]
+
+
+def test_review_requires_human_when_requested(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.record_review(root, "T0001", {"verdict": "pass"})
+    monkeypatch.setattr(
+        delivery_module,
+        "_human_review",
+        lambda root, branch: {"available": True, "approved": False, "decision": "REVIEW_REQUIRED"},
+    )
+    assert delivery_module.check_review(root, "T0001")["ok"] is True
+    assert delivery_module.check_review(root, "T0001", require_human=True)["blockers"] == [
+        "human-review-required"
+    ]
+
+
+def test_review_uses_actual_branch_for_human_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.record_review(root, "T0001", {"verdict": "concern", "findings": [{"severity": "low", "message": "x"}]})
+    seen: list[str] = []
+
+    def fake_human(root: Path, branch_name: str) -> dict[str, object]:
+        seen.append(branch_name)
+        return {"available": True, "approved": True, "decision": "APPROVED"}
+
+    monkeypatch.setattr(delivery_module, "_human_review", fake_human)
+    assert delivery_module.check_review(root, "T0001")["ok"] is True
+    assert seen == ["feat/api/T0001-add-api-route"]
