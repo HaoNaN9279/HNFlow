@@ -11,7 +11,14 @@ from hnflow_stack import __version__
 from hnflow_stack.archive import archive as archive_task
 from hnflow_stack.brief import build as build_brief, render as render_brief
 from hnflow_stack.commit import commit as commit_changes
-from hnflow_stack.delivery import find_project_root, load_strategy, plan as delivery_plan
+from hnflow_stack.delivery import (
+    branch as delivery_branch,
+    commit as delivery_commit,
+    find_project_root,
+    load_strategy,
+    plan as delivery_plan,
+    status as delivery_status,
+)
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
     bind_layer,
@@ -350,6 +357,18 @@ def build_parser() -> argparse.ArgumentParser:
     delivery_plan.add_argument("--task", required=True, help="task id, e.g. T0053")
     delivery_plan.add_argument("--root", type=Path, default=None)
     delivery_plan.add_argument("--json", action="store_true")
+    delivery_branch_parser = delivery_sub.add_parser("branch", help="create or switch to the task branch")
+    delivery_branch_parser.add_argument("--task", required=True)
+    delivery_branch_parser.add_argument("--root", type=Path, default=None)
+    delivery_branch_parser.add_argument("--json", action="store_true")
+    delivery_status = delivery_sub.add_parser("status", help="branch, dirty, ahead/behind and PR state")
+    delivery_status.add_argument("--task", required=True)
+    delivery_status.add_argument("--root", type=Path, default=None)
+    delivery_status.add_argument("--json", action="store_true")
+    delivery_commit = delivery_sub.add_parser("commit", help="guard and commit staged files")
+    delivery_commit.add_argument("-m", "--message", required=True)
+    delivery_commit.add_argument("--root", type=Path, default=None)
+    delivery_commit.add_argument("--json", action="store_true")
 
     return parser
 
@@ -402,7 +421,29 @@ def _delivery(args: argparse.Namespace) -> int:
         else:
             print(f"ok: {root / '.hnflow' / 'git.json'}")
         return 0
+    if args.delivery_command == "commit":
+        code = delivery_commit(root, message=args.message, quiet=args.json)
+        if code == 0 and args.json:
+            print(json.dumps({"ok": True, "message": args.message}, ensure_ascii=False))
+        return code
     plan = delivery_plan(root, args.task)
+    if args.delivery_command == "branch":
+        result = delivery_branch(root, args.task)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"branch: {result['branch']} ({'created' if result['created'] else 'existing'})")
+        return 0
+    if args.delivery_command == "status":
+        result = delivery_status(root, args.task)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"branch: {result['branch']}")
+            print(f"ahead/behind: {result['ahead']}/{result['behind']}")
+            print(f"dirty: {len(result['dirtyPaths'])}")
+            print(f"pr: {result['pr']['state'] if result['pr'] else 'none'}")
+        return 0 if result["ok"] else 1
     if args.json:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
         return 0 if plan["ok"] else 1

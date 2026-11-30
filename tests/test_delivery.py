@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
+from hnflow_stack.cli import main
 from hnflow_stack.delivery import (
     affected_modules,
+    branch,
+    commit,
     find_project_root,
     load_strategy,
     plan,
+    status,
     validate_strategy,
 )
 from hnflow_stack.errors import HNFlowError
@@ -35,7 +39,7 @@ def _repo(tmp_path: Path) -> Path:
     (root / "src").mkdir()
     (root / "src" / "api.py").write_text("x = 1\n", encoding="utf-8")
     (root / ".tasks" / "T0001-demo.md").write_text(
-        "---\nid: T0001\ntitle: Add API route\nstatus: doing\n---\n\nbody\n",
+        "---\nid: T0001\ntitle: Add API route\nstatus: doing\nmodule: api\n---\n\nbody\n",
         encoding="utf-8",
     )
     strategy = {
@@ -274,3 +278,86 @@ def test_unknown_dependency_is_rejected() -> None:
                 "modules": {"api": {"paths": ["api/**"], "dependsOn": ["db"]}},
             }
         )
+
+
+def test_branch_creates_and_switches_idempotently(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    created = branch(root, "T0001")
+    assert created == {
+        "ok": True,
+        "branch": "feat/api/T0001-add-api-route",
+        "created": True,
+        "switched": True,
+    }
+    again = branch(root, "T0001")
+    assert again["created"] is False
+    assert again["switched"] is False
+
+
+def test_status_reports_branch_and_ahead_behind(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _git(root, "switch", "-c", "feat/api/T0001-add-api-route")
+    (root / "src" / "api.py").write_text("x = 9\n", encoding="utf-8")
+    _commit(root, "change")
+    result = status(root, "T0001")
+    assert result["branch"] == "feat/api/T0001-add-api-route"
+    assert result["ahead"] == 1
+    assert result["behind"] == 0
+    assert result["dirtyPaths"] == []
+    assert result["pr"] is None
+
+
+def test_branch_recovers_existing_task_branch(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    first = branch(root, "T0001")
+    _git(root, "switch", "dev")
+    task = next((root / ".tasks").glob("T0001-*.md"))
+    task.write_text(
+        "---\nid: T0001\ntitle: Add API route\nstatus: doing\n---\n\nbody\n",
+        encoding="utf-8",
+    )
+    (root / "docs").mkdir(exist_ok=True)
+    (root / "docs" / "note.md").write_text("x\n", encoding="utf-8")
+    recovered = branch(root, "T0001")
+    assert recovered["branch"] == first["branch"]
+    assert recovered["created"] is False
+    assert recovered["switched"] is True
+
+
+def test_plan_json_is_parseable(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    code = main(["delivery", "plan", "--task", "T0001", "--root", str(root), "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["task"]["id"] == "T0001"
+    assert payload["branch"].startswith("feat/api/T0001-")
+
+
+def test_branch_and_status_json_are_parseable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch_code = main(
+        ["delivery", "branch", "--task", "T0001", "--root", str(root), "--json"]
+    )
+    branch_payload = json.loads(capsys.readouterr().out)
+    assert branch_code == 0
+    assert branch_payload["branch"].startswith("feat/api/T0001-")
+    status_code = main(
+        ["delivery", "status", "--task", "T0001", "--root", str(root), "--json"]
+    )
+    status_payload = json.loads(capsys.readouterr().out)
+    assert status_code == 0
+    assert status_payload["branch"] == branch_payload["branch"]
+
+
+def test_commit_requires_staged_changes(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    with pytest.raises(HNFlowError, match="nothing staged"):
+        commit(root, message="T0001: noop")

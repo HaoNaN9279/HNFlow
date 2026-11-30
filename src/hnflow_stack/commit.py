@@ -39,6 +39,7 @@ def commit(
     message: str = "",
     amend: bool = False,
     no_edit: bool = False,
+    quiet: bool = False,
 ) -> int:
     """Run the staged guard, then commit with ``--no-verify``.
 
@@ -72,4 +73,7 @@ def commit(
         args.append("--no-edit")
     else:
         args.extend(["-m", message])
-    return _git(root, *args).returncode
+    proc = _git(root, *args, capture=quiet)
+    if quiet and proc.returncode != 0 and proc.stderr:
+        print(proc.stderr, file=sys.stderr, end="")
+    return proc.returncode

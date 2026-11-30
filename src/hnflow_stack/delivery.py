@@ -11,6 +11,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import shutil
 import string
 import subprocess
 from pathlib import Path
@@ -233,21 +234,112 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.rstrip("\r\n")
 
 
-def _task(root: Path, task_id: str) -> dict[str, Any]:
-    path = root / ".tasks" / f"{task_id}.md"
-    if not path.is_file():
-        matches = sorted((root / ".tasks").glob(f"{task_id}-*.md"))
-        if not matches:
-            raise _error(f"task not found: {task_id}")
-        path = matches[0]
-    parsed = parse_frontmatter(path.read_text(encoding="utf-8"))
+def _run(root: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=root,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise _error(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.rstrip("\r\n")
+
+
+def _task_branch(root: Path, task_id: str, preferred: str, current: str) -> str:
+    """Return an existing task feature branch, else the planned branch."""
+    names = [
+        name
+        for name in _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
+        if name.startswith("feat/") and f"/{task_id}-" in f"/{name}"
+    ]
+    if current in names:
+        return current
+    if preferred in names:
+        return preferred
+    return sorted(names)[0] if names else preferred
+
+
+def branch(root: Path, task_id: str) -> dict[str, Any]:
+    """Create or switch to the task feature branch."""
+    data = plan(root, task_id)
+    hard = [blocker for blocker in data["blockers"] if "remote" not in blocker]
+    if hard:
+        raise _error(f"cannot branch: {hard[0]}")
+    target = _task_branch(root, task_id, data["branch"], data["currentBranch"])
+    current = data["currentBranch"]
+    if current == target:
+        return {"ok": True, "branch": target, "created": False, "switched": False}
+    existing = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{target}"],
+        cwd=root,
+    )
+    if existing.returncode == 0:
+        _run(root, "switch", target)
+        return {"ok": True, "branch": target, "created": False, "switched": True}
+    _run(root, "switch", "-c", target, data["base"])
+    return {"ok": True, "branch": target, "created": True, "switched": True}
+
+
+def status(root: Path, task_id: str) -> dict[str, Any]:
+    """Report branch, dirty paths, ahead/behind and GitHub PR state."""
+    data = plan(root, task_id)
+    current = data["currentBranch"]
+    ahead = behind = None
+    base = data["base"]
+    if current and subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", base],
+        cwd=root,
+        capture_output=True,
+    ).returncode == 0:
+        counts = _run(root, "rev-list", "--left-right", "--count", f"{base}...HEAD")
+        behind_text, ahead_text = counts.split()
+        ahead, behind = int(ahead_text), int(behind_text)
+    pr = None
+    gh = shutil.which("gh")
+    if gh and current:
+        proc = subprocess.run(
+            [
+                gh,
+                "pr",
+                "view",
+                "--json",
+                "number,state,url,reviewDecision,statusCheckRollup",
+            ],
+            cwd=root,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            try:
+                pr = json.loads(proc.stdout)
+            except json.JSONDecodeError:
+                pr = None
     return {
-        "id": str(parsed.data.get("id", task_id)),
-        "title": str(parsed.data.get("title", "")),
-        "status": str(parsed.data.get("status", "")),
-        "module": parsed.data.get("module"),
-        "path": path.relative_to(root).as_posix(),
+        "ok": not data["blockers"],
+        "task": data["task"]["id"],
+        "branch": current,
+        "base": base,
+        "ahead": ahead,
+        "behind": behind,
+        "dirtyPaths": data["dirtyPaths"],
+        "modules": data["modules"],
+        "pr": pr,
+        "blockers": data["blockers"],
     }
+
+
+def commit(root: Path, *, message: str = "", quiet: bool = False) -> int:
+    """Run the staged guard and commit through ``hnflow_stack.commit``."""
+    from hnflow_stack.commit import commit as guarded_commit
+
+    return guarded_commit(root, message=message, quiet=quiet)
 
 
 def _changed_paths(root: Path) -> list[str]:
@@ -297,6 +389,23 @@ def _slug(title: str, task_id: str) -> str:
     )
     value = "-".join(part for part in value.split("-") if part)
     return value[:40].strip("-") or task_id.lower()
+
+
+def _task(root: Path, task_id: str) -> dict[str, Any]:
+    path = root / ".tasks" / f"{task_id}.md"
+    if not path.is_file():
+        matches = sorted((root / ".tasks").glob(f"{task_id}-*.md"))
+        if not matches:
+            raise _error(f"task not found: {task_id}")
+        path = matches[0]
+    parsed = parse_frontmatter(path.read_text(encoding="utf-8"))
+    return {
+        "id": str(parsed.data.get("id", task_id)),
+        "title": str(parsed.data.get("title", "")),
+        "status": str(parsed.data.get("status", "")),
+        "module": parsed.data.get("module"),
+        "path": path.relative_to(root).as_posix(),
+    }
 
 
 def plan(root: Path, task_id: str) -> dict[str, Any]:

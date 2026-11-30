@@ -62,9 +62,21 @@
 
 `ok` 为 `blockers` 为空。`plan` 不写仓库、不建分支、不调用 provider。
 
-## P0a 范围
+## 本阶段范围
 
-本规范只覆盖策略加载、校验和 `plan`。`branch`、`commit`、`push`、`pr`、`ci`、`status` 在 P0b 实现；`queue` 在 P1，`doctor`/`discover` 在 P2。在此之前不能用本 CLI 执行远端动作。
+本规范只覆盖策略加载、校验和 `plan`。`branch`、`commit`、`status` 由 T0054 的本地执行器提供；`push`、`pr`、`ci` 在 T0055 实现，`queue` 在 P1，`doctor`/`discover` 在 P2。在此之前不能用本 CLI 执行远端动作。
+
+### branch
+
+`hnflow-stack delivery branch --task T####` 按 plan 的目标分支从 `dev` 创建或恢复；已在目标分支返回 `created:false`、`switched:false`。缺 dev、detached、非 git 报错；无 remote 不阻塞。
+
+### commit
+
+`hnflow-stack delivery commit -m "<message>"` 要求先暂存，复用 `hnflow-stack guard --staged` 与 `hnflow-stack commit`；guard 失败不提交。
+
+### status
+
+`hnflow-stack delivery status --task T####` 只读，输出分支、ahead/behind、dirty、模块；有 `gh` 时附 GitHub PR 状态，没有则为 `null`。
 
 ## 与 flow 的边界
 

@@ -40,6 +40,7 @@ TASK_OPTIONAL = {
     "also",
     "auto_done",
     "acceptance",
+    "module",
 }
 TRUTH_PREFIXES = (
     "AGENTS.md",

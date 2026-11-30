@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：106
+- revision：107
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0052 已验收；M30a 完成，M30b 关闭，M31、M32、M33、M34、M35 完成。
-- 进行中：M36 P0a Git 策略与 `delivery plan`（T0053）。
+- 进行中：M36 P0b 本地交付 `branch/status/commit`（T0054）。
 - 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
-- 下一步：M36 P0a 验收；之后 P0b 执行器（branch/commit/push/pr/ci）。
+- 下一步：T0054 完成后做远端 push/PR/CI（T0055），再做 review 闭环与队列。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
@@ -60,11 +60,11 @@
 
 进行中：
 
-- M36 项目级 Git 工作流（P0a T0053：策略与只读 plan；P0b 执行器待建；ADR-0037）。
+- M36 项目级 Git 工作流（P0a T0053 已验收；P0b T0054 本地 branch/status/commit；远端 T0055；ADR-0037）。
 
 下一步：
 
-- M36 P0b：`delivery branch/commit/push/pr/ci/status`、模块测试与 review 闭环；P0a 只读 plan 已由 T0053 落地。
+- T0055：`delivery push/pr/ci`、GitHub 适配器与 PR 正文；T0054 先做本地 branch/status/commit。
 
 未启动/阻塞：
 
@@ -185,3 +185,4 @@
 | 104 | 2026-11-30 | M34/M35 设计转 implemented；下一步 M36 P0 |
 | 105 | 2026-11-30 | M36 P0a 进入 review：`.hnflow/git.json`、`delivery validate/plan`、规范与技能 |
 | 106 | 2026-11-30 | T0053 验收归档：M36 P0a Git 策略与 delivery plan |
+| 107 | 2026-11-30 | M36 P0b 本地交付 T0054 启动：`delivery branch/status/commit` |
