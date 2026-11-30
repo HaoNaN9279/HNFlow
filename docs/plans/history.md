@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0051 | M34 Zeus 入口每次新建会话 | 左侧 Zeus 入口每次点击 POST forceNew 并新建/打开一条 resident 会话；卡片“打开 Zeus”仍打开最近一条且不新建；新会话 attach/pin/标题 Zeus；普通 ensure 复用不变；测试覆盖 for… | 707be8c | HaoNaN 2026-11-30 |
 | T0050 | M33 Zeus worker 作为工作区普通会话 | dispatch 按 task.cwd 匹配/创建 workspace，用 agents.create 建普通会话并 attach；brief 经 followup 发出、按 session/event 的 turn/end 结算；审批暂… | ddbd715 | HaoNaN 2026-11-29 |
 | T0049 | M32 Zeus 人设与声音 | SOUL 按设计 §4.1 管理身份、关系与语气；运行规则不再重复表达与边界；测试锁定关键词与句长。 | 77a1933 | HaoNaN 2026-11-29 |
 | T0048 | M31 任意会话的 Zeus 进度侧栏 | 任意会话的右侧 Zeus 页显示账本任务、进度与最近消息；只同步任务关联的 worker/常驻会话；resident 会话可回复，其他会话只读；测试全绿 | 1445cf5 | HaoNaN 2026-11-29 |
