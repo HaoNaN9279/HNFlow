@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -865,17 +863,14 @@ def test_queue_cli_check_and_release_exit_codes(tmp_path: Path) -> None:
     assert main(["delivery", "queue", "release", "--task", "T0001", "--root", str(root)]) == 0
 
 
-def test_queue_reclaims_a_stale_guard_atomically(tmp_path: Path) -> None:
+def test_queue_lock_file_does_not_block_acquire(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _commit(root)
     branch(root, "T0001")
-    guard = root / ".hnflow" / "delivery-queue.guard"
-    guard.mkdir()
-    old = time.time() - 60
-    os.utime(guard, (old, old))
+    lock = root / ".hnflow" / "delivery-queue.lock"
+    lock.write_bytes(b"0")
     lease = delivery_module.queue_acquire(root, "T0001")
     assert lease["lease"]["task"] == "T0001"
-    assert not guard.exists()
     delivery_module.queue_release(root, "T0001")
 
 

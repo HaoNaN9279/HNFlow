@@ -17,6 +17,7 @@ import socket
 import string
 import subprocess
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -50,7 +51,7 @@ BRANCH_KEYS = {"main", "develop", "feature", "release", "hotfix"}
 CONCURRENCY_KEYS = {"activeBranches", "merge"}
 MODULE_KEYS = {"paths", "tests", "reviewers", "reviewPrompt", "dependsOn"}
 QUEUE_PATH = Path(".hnflow") / "delivery-queue.json"
-QUEUE_GUARD = Path(".hnflow") / "delivery-queue.guard"
+QUEUE_LOCK = Path(".hnflow") / "delivery-queue.lock"
 
 
 def _error(message: str) -> HNFlowError:
@@ -335,42 +336,50 @@ def _queue_lock(root: Path) -> Path:
     return root / QUEUE_PATH
 
 
-def _queue_guard(root: Path) -> Path:
-    """Serialize lease reads/writes with a short-lived directory lock."""
-    guard = root / QUEUE_GUARD
-    guard.parent.mkdir(parents=True, exist_ok=True)
-    for _ in range(100):
+@contextmanager
+def _queue_guard(root: Path):
+    """Serialize lease reads/writes with an OS advisory lock."""
+    path = root / QUEUE_LOCK
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+b")
+    handle.seek(0, os.SEEK_END)
+    if handle.tell() == 0:
+        handle.write(b"0")
+        handle.flush()
+    deadline = time.monotonic() + 10
+    while True:
         try:
-            os.mkdir(guard)
-            return guard
-        except FileExistsError:
-            try:
-                age = time.time() - guard.stat().st_mtime
-            except FileNotFoundError:
-                continue
-            if age > 30:
-                stale = guard.with_name(
-                    f"{guard.name}.stale.{os.getpid()}.{time.time_ns()}"
-                )
-                try:
-                    # Rename is atomic: only one contender can steal this guard.
-                    os.rename(guard, stale)
-                except OSError:
-                    time.sleep(0.05)
-                    continue
-                try:
-                    os.rmdir(stale)
-                except OSError:
-                    pass
+            if os.name == "nt":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.monotonic() > deadline:
+                handle.close()
+                raise _error("queue-busy: could not acquire the queue lock")
             time.sleep(0.05)
-    raise _error("queue-busy: could not acquire the queue guard")
-
-
-def _release_guard(guard: Path) -> None:
     try:
-        os.rmdir(guard)
-    except OSError:
-        pass
+        yield path
+    finally:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        handle.close()
 
 
 def _parse_timestamp(value: Any) -> datetime | None:
@@ -412,8 +421,7 @@ def queue_acquire(root: Path, task_id: str, lease_minutes: int = 30) -> dict[str
     branch_name = _task_branch_name(data, task_id)
     if data["currentBranch"] != branch_name:
         raise _error(f"cannot queue: not on a task branch for {task_id}")
-    guard = _queue_guard(root)
-    try:
+    with _queue_guard(root):
         lock = _queue_lock(root)
         for leftover in lock.parent.glob(f"{lock.name}.*.tmp"):
             try:
@@ -444,14 +452,11 @@ def queue_acquire(root: Path, task_id: str, lease_minutes: int = 30) -> dict[str
             except FileNotFoundError:
                 pass
         return {"ok": True, "lease": lease}
-    finally:
-        _release_guard(guard)
 
 
 def queue_release(root: Path, task_id: str) -> dict[str, Any]:
     """Release the merge lease if it belongs to the task."""
-    guard = _queue_guard(root)
-    try:
+    with _queue_guard(root):
         current = queue_status(root)
         if not current["held"]:
             raise _error("queue-empty: no merge lease is held")
@@ -465,8 +470,6 @@ def queue_release(root: Path, task_id: str) -> dict[str, Any]:
         except FileNotFoundError:
             pass
         return {"ok": True, "released": task_id}
-    finally:
-        _release_guard(guard)
 
 
 def queue_check(root: Path, task_id: str, require_human: bool = False) -> dict[str, Any]:
@@ -1073,7 +1076,13 @@ def plan(root: Path, task_id: str) -> dict[str, Any]:
         remotes = ""
     if any(step in strategy["steps"] for step in ("push", "pr", "ci")) and not remotes:
         blockers.append("no git remote is configured; push/pr/ci cannot run")
-    paths = _changed_paths(root)
+    paths = [
+        path
+        for path in _changed_paths(root)
+        if not path.startswith(REVIEWS_DIR + "/")
+        and path != REVIEWS_DIR
+        and not path.startswith(".hnflow/delivery-queue.")
+    ]
     modules = affected_modules(strategy, paths)
     module = str(task["module"]) if task.get("module") else (modules[0] if modules else "repo")
     branch = branches["feature"].format(

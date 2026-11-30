@@ -10,6 +10,7 @@ plugins/dsh/dist/
 .hnflow/tmp/
 .hnflow/reviews/
 .hnflow/delivery-queue.json*
+.hnflow/delivery-queue.lock
 .hnflow/lock.json
 .hnflow/hooks.json
 /projects.local.json

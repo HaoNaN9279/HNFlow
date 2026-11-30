@@ -100,9 +100,9 @@ AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由�
 
 ### queue
 
-`hnflow-stack delivery queue acquire --task T#### [--minutes 30]` 要求 plan 无 blocker、当前在任务分支；在短锁内原子替换 `.hnflow/delivery-queue.json` 租约，忙碌时报 `queue-busy: <task>`，过期或非法租约可回收。`queue status` 只读返回 `held/expired/lease`，非法租约同时带 `invalid`；`queue release --task` 只允许租约持有者释放，无租约报 `queue-empty`，坏租约报 `queue-invalid`，他人持有报 `queue-not-owner`。
+`hnflow-stack delivery queue acquire --task T#### [--minutes 30]` 要求 plan 无 blocker、当前在任务分支；用 `.hnflow/delivery-queue.lock` 的 OS 级 advisory lock 串行化租约读写，崩溃自动释放，原子替换 `.hnflow/delivery-queue.json`，忙碌时报 `queue-busy: <task>`，过期或非法租约可回收。`queue status` 只读返回 `held/expired/lease`，非法租约同时带 `invalid`；`queue release --task` 只允许租约持有者释放，无租约报 `queue-empty`，坏租约报 `queue-invalid`，他人持有报 `queue-not-owner`。
 
-`hnflow-stack delivery queue check --task T#### [--require-human]` 要求当前任务持有未过期租约（`queue-empty`/`queue-expired`/`queue-not-owner`），并汇总 plan/review 的 blocker；分支落后 `base` 时追加 `branch-behind-<base>:<n>`。只读，不合并。租约文件不进 git。
+`hnflow-stack delivery queue check --task T#### [--require-human]` 要求当前任务持有未过期租约（`queue-empty`/`queue-expired`/`queue-not-owner`），并汇总 plan/review 的 blocker；分支落后 `base` 时追加 `branch-behind-<base>:<n>`。只读，不合并。租约文件、锁文件与 `.hnflow/reviews/` 属于运行态，不进入 `plan` 的 `dirtyPaths`，也不得提交。
 
 ## 与 flow 的边界
 
