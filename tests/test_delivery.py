@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -37,7 +39,9 @@ def _repo(tmp_path: Path) -> Path:
     _git(root, "remote", "add", "origin", "https://example.invalid/repo.git")
     (root / ".hnflow").mkdir()
     (root / ".hnflow" / "reviews").mkdir()
-    (root / ".gitignore").write_text(".hnflow/reviews/\n", encoding="utf-8")
+    (root / ".gitignore").write_text(
+        ".hnflow/reviews/\n.hnflow/delivery-queue.json\n", encoding="utf-8"
+    )
     (root / ".tasks").mkdir()
     (root / "src").mkdir()
     (root / "src" / "api.py").write_text("x = 1\n", encoding="utf-8")
@@ -704,3 +708,159 @@ def test_review_uses_actual_branch_for_human_gate(
     monkeypatch.setattr(delivery_module, "_human_review", fake_human)
     assert delivery_module.check_review(root, "T0001")["ok"] is True
     assert seen == ["feat/api/T0001-add-api-route"]
+def test_branch_caps_active_feature_branches(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    strategy = load_strategy(root)
+    strategy["concurrency"]["activeBranches"] = 1
+    (root / ".hnflow" / "git.json").write_text(json.dumps(strategy), encoding="utf-8")
+    (root / ".tasks" / "T0002-second.md").write_text(
+        "---\nid: T0002\ntitle: Second task\nstatus: doing\nmodule: api\n---\n\nbody\n",
+        encoding="utf-8",
+    )
+    _commit(root)
+    branch(root, "T0001")
+    with pytest.raises(HNFlowError, match="active branch limit"):
+        branch(root, "T0002")
+
+
+def test_queue_acquire_release_and_busy(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    lease = delivery_module.queue_acquire(root, "T0001")
+    assert lease["lease"]["task"] == "T0001"
+    assert delivery_module.queue_status(root)["held"] is True
+    with pytest.raises(HNFlowError, match="queue-busy"):
+        delivery_module.queue_acquire(root, "T0001")
+    delivery_module.queue_release(root, "T0001")
+    assert delivery_module.queue_status(root)["held"] is False
+    delivery_module.queue_acquire(root, "T0001")
+    delivery_module.queue_release(root, "T0001")
+
+
+def test_queue_stale_lease_is_reclaimed(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    stale = {
+        "task": "T0000",
+        "branch": "feat/api/T0000-old",
+        "owner": "old:1",
+        "acquiredAt": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(),
+        "expiresAt": (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(),
+    }
+    (root / ".hnflow" / "delivery-queue.json").write_text(
+        json.dumps(stale), encoding="utf-8"
+    )
+    assert delivery_module.queue_status(root)["expired"] is True
+    lease = delivery_module.queue_acquire(root, "T0001")
+    assert lease["lease"]["task"] == "T0001"
+
+
+def test_queue_check_requires_owner_and_review(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.queue_acquire(root, "T0001")
+    blocked = delivery_module.queue_check(root, "T0001")
+    assert "missing-review" in blocked["blockers"]
+    delivery_module.record_review(root, "T0001", {"verdict": "pass", "findings": [], "evidence": ["ok"]})
+    passed = delivery_module.queue_check(root, "T0001")
+    assert passed["ok"] is True, passed["blockers"]
+    with pytest.raises(HNFlowError, match="queue-not-owner"):
+        delivery_module.queue_release(root, "T0002")
+    delivery_module.queue_release(root, "T0001")
+
+
+def test_queue_check_without_lease_is_empty(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    result = delivery_module.queue_check(root, "T0001")
+    assert result["ok"] is False
+    assert "queue-empty" in result["blockers"]
+
+
+def test_queue_cli_acquire_and_status(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    code = main(["delivery", "queue", "acquire", "--task", "T0001", "--root", str(root), "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["lease"]["task"] == "T0001"
+    code = main(["delivery", "queue", "status", "--root", str(root), "--json"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["held"] is True
+    assert payload["lease"]["task"] == "T0001"
+
+
+def test_queue_check_rejects_expired_lease(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.queue_acquire(root, "T0001")
+    lock = root / ".hnflow" / "delivery-queue.json"
+    lease = json.loads(lock.read_text(encoding="utf-8"))
+    lease["expiresAt"] = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    lock.write_text(json.dumps(lease), encoding="utf-8")
+    result = delivery_module.queue_check(root, "T0001")
+    assert result["ok"] is False
+    assert "queue-expired" in result["blockers"]
+
+
+def test_queue_status_handles_naive_and_missing_expiry(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    lock = root / ".hnflow" / "delivery-queue.json"
+    lock.write_text(
+        json.dumps({"task": "T0001", "expiresAt": "2020-01-01T00:00:00"}),
+        encoding="utf-8",
+    )
+    status = delivery_module.queue_status(root)
+    assert status["expired"] is True
+    lock.write_text(json.dumps({"task": "T0001"}), encoding="utf-8")
+    status = delivery_module.queue_status(root)
+    assert status["expired"] is True
+
+
+def test_queue_acquire_is_mutex_under_threads(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    barrier = threading.Barrier(2)
+    outcomes: list[str] = []
+
+    def worker() -> None:
+        barrier.wait()
+        try:
+            delivery_module.queue_acquire(root, "T0001")
+            outcomes.append("ok")
+        except HNFlowError as exc:
+            outcomes.append(str(exc))
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert outcomes.count("ok") == 1
+    assert any("queue-busy" in outcome for outcome in outcomes)
+    delivery_module.queue_release(root, "T0001")
+
+
+def test_queue_cli_check_and_release_exit_codes(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    code = main(["delivery", "queue", "check", "--task", "T0001", "--root", str(root)])
+    assert code == 1
+    assert main(["delivery", "queue", "acquire", "--task", "T0001", "--root", str(root)]) == 0
+    assert main(["delivery", "queue", "release", "--task", "T0002", "--root", str(root)]) == 1
+    assert main(["delivery", "queue", "release", "--task", "T0001", "--root", str(root)]) == 0
+
+
+

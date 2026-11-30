@@ -13,10 +13,11 @@ import json
 import os
 import re
 import shutil
+import socket
 import string
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -48,6 +49,8 @@ TOP_KEYS = {
 BRANCH_KEYS = {"main", "develop", "feature", "release", "hotfix"}
 CONCURRENCY_KEYS = {"activeBranches", "merge"}
 MODULE_KEYS = {"paths", "tests", "reviewers", "reviewPrompt", "dependsOn"}
+QUEUE_PATH = Path(".hnflow") / "delivery-queue.json"
+QUEUE_GUARD = Path(".hnflow") / "delivery-queue.guard"
 
 
 def _error(message: str) -> HNFlowError:
@@ -282,6 +285,23 @@ def _task_branch(root: Path, task_id: str, preferred: str, current: str) -> str:
     return sorted(names)[0] if names else preferred
 
 
+def _feature_branch_pattern(template: str) -> re.Pattern[str]:
+    pattern = re.escape(template)
+    pattern = pattern.replace(re.escape("{module}"), "[^/]+")
+    pattern = pattern.replace(re.escape("{task}"), r"T\d{4,}")
+    pattern = pattern.replace(re.escape("{slug}"), "[^/]+")
+    return re.compile(pattern)
+
+
+def _active_feature_branches(root: Path, strategy: dict[str, Any]) -> list[str]:
+    pattern = _feature_branch_pattern(strategy["branches"]["feature"])
+    return [
+        name
+        for name in _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
+        if pattern.fullmatch(name)
+    ]
+
+
 def branch(root: Path, task_id: str) -> dict[str, Any]:
     """Create or switch to the task feature branch."""
     data = plan(root, task_id)
@@ -299,8 +319,170 @@ def branch(root: Path, task_id: str) -> dict[str, Any]:
     if existing.returncode == 0:
         _run(root, "switch", target)
         return {"ok": True, "branch": target, "created": False, "switched": True}
+    strategy = load_strategy(root)
+    limit = strategy["concurrency"]["activeBranches"]
+    active = _active_feature_branches(root, strategy)
+    if len(active) >= limit:
+        raise _error(
+            f"active branch limit reached ({limit}): {', '.join(active)}; "
+            "merge or release one before starting another"
+        )
     _run(root, "switch", "-c", target, data["base"])
     return {"ok": True, "branch": target, "created": True, "switched": True}
+
+
+def _queue_lock(root: Path) -> Path:
+    return root / QUEUE_PATH
+
+
+def _queue_guard(root: Path) -> Path:
+    """Serialize lease reads/writes with a short-lived directory lock."""
+    guard = root / QUEUE_GUARD
+    guard.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(100):
+        try:
+            os.mkdir(guard)
+            return guard
+        except FileExistsError:
+            try:
+                age = time.time() - guard.stat().st_mtime
+            except FileNotFoundError:
+                continue
+            if age > 30:
+                try:
+                    os.rmdir(guard)
+                except OSError:
+                    pass
+            time.sleep(0.05)
+    raise _error("queue-busy: could not acquire the queue guard")
+
+
+def _release_guard(guard: Path) -> None:
+    try:
+        os.rmdir(guard)
+    except OSError:
+        pass
+
+
+def _parse_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def queue_status(root: Path, now: datetime | None = None) -> dict[str, Any]:
+    """Return the local merge-queue lease without modifying it."""
+    lock = _queue_lock(root)
+    if not lock.is_file():
+        return {"held": False, "expired": False, "lease": None}
+    try:
+        lease = json.loads(lock.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"held": True, "expired": True, "lease": None, "invalid": True}
+    if not isinstance(lease, dict):
+        return {"held": True, "expired": True, "lease": None, "invalid": True}
+    expires = _parse_timestamp(lease.get("expiresAt"))
+    current = now or datetime.now(timezone.utc)
+    expired = expires is None or expires <= current
+    return {"held": True, "expired": expired, "lease": lease}
+
+
+def queue_acquire(root: Path, task_id: str, lease_minutes: int = 30) -> dict[str, Any]:
+    """Acquire the local merge lease for one task branch."""
+    if lease_minutes < 1:
+        raise _error("lease minutes must be positive")
+    data = plan(root, task_id)
+    if data["blockers"]:
+        raise _error(f"cannot queue: {'; '.join(data['blockers'])}")
+    branch_name = _task_branch_name(data, task_id)
+    if data["currentBranch"] != branch_name:
+        raise _error(f"cannot queue: not on a task branch for {task_id}")
+    guard = _queue_guard(root)
+    try:
+        existing = queue_status(root)
+        if existing["held"] and not existing["expired"]:
+            holder = (existing.get("lease") or {}).get("task", "unknown")
+            raise _error(f"queue-busy: {holder} holds the merge lease")
+        now = datetime.now(timezone.utc)
+        lease = {
+            "task": task_id,
+            "branch": branch_name,
+            "owner": f"{socket.gethostname()}:{os.getpid()}",
+            "acquiredAt": now.isoformat(),
+            "expiresAt": (now + timedelta(minutes=lease_minutes)).isoformat(),
+        }
+        lock = _queue_lock(root)
+        temporary = lock.with_name(f"{lock.name}.{os.getpid()}.{time.time_ns()}.tmp")
+        try:
+            temporary.write_text(
+                json.dumps(lease, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            os.replace(temporary, lock)
+        finally:
+            try:
+                temporary.unlink()
+            except FileNotFoundError:
+                pass
+        return {"ok": True, "lease": lease}
+    finally:
+        _release_guard(guard)
+
+
+def queue_release(root: Path, task_id: str) -> dict[str, Any]:
+    """Release the merge lease if it belongs to the task."""
+    guard = _queue_guard(root)
+    try:
+        current = queue_status(root)
+        if not current["held"] or not current.get("lease"):
+            raise _error("queue-empty: no merge lease is held")
+        lease = current["lease"]
+        if lease.get("task") != task_id:
+            raise _error(f"queue-not-owner: {lease.get('task', 'unknown')} holds the merge lease")
+        try:
+            _queue_lock(root).unlink()
+        except FileNotFoundError:
+            pass
+        return {"ok": True, "released": task_id}
+    finally:
+        _release_guard(guard)
+
+
+def queue_check(root: Path, task_id: str, require_human: bool = False) -> dict[str, Any]:
+    """Check whether the task may enter the serial merge window."""
+    current = queue_status(root)
+    blockers: list[str] = []
+    if not current["held"]:
+        blockers.append("queue-empty")
+    elif current["expired"]:
+        blockers.append("queue-expired")
+    elif (current.get("lease") or {}).get("task") != task_id:
+        blockers.append("queue-not-owner")
+    data = plan(root, task_id)
+    blockers.extend(data["blockers"])
+    review = check_review(root, task_id, require_human=require_human)
+    blockers.extend(review["blockers"])
+    behind = 0
+    try:
+        behind = int(_git(root, "rev-list", "--count", f"HEAD..{data['base']}"))
+    except (HNFlowError, ValueError):
+        pass
+    if behind:
+        blockers.append(f"branch-behind-{data['base']}:{behind}")
+    return {
+        "ok": not blockers,
+        "task": task_id,
+        "branch": data["currentBranch"],
+        "queue": current,
+        "review": review,
+        "behind": behind,
+        "blockers": list(dict.fromkeys(blockers)),
+    }
 
 
 REVIEWS_DIR = ".hnflow/reviews"

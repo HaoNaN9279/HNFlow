@@ -64,11 +64,11 @@
 
 ## 本阶段范围
 
-本规范覆盖策略加载、校验、`plan`、`branch/status/commit`、`push/pr/ci` 与 `review`；`queue` 在 P1，`doctor`/`discover` 在 P2。远端动作只经项目 remote 与 `gh` 适配器。
+本规范覆盖策略加载、校验、`plan`、`branch/status/commit`、`push/pr/ci`、`review` 与 `queue`；`doctor`/`discover` 在 P2。远端动作只经项目 remote 与 `gh` 适配器。
 
 ### branch
 
-`hnflow-stack delivery branch --task T####` 按 plan 的目标分支从 `dev` 创建或恢复；已有同任务 `feat/` 分支则恢复；已在目标分支返回 `created:false`、`switched:false`。缺 dev、detached、非 git 报错；无 remote 不阻塞。
+`hnflow-stack delivery branch --task T####` 按 plan 的目标分支从 `dev` 创建或恢复；已有同任务 `feat/` 分支则恢复；已在目标分支返回 `created:false`、`switched:false`。新建分支前统计匹配 `branches.feature` 模板的本地分支，达到 `concurrency.activeBranches` 时拒绝；恢复已有分支不受限。缺 dev、detached、非 git 报错；无 remote 不阻塞。
 
 ### commit
 
@@ -97,6 +97,12 @@
 `hnflow-stack delivery review check --task T#### [--require-human]` 只读校验当前 head 的记录：当前 head 无记录但存在该 task 的旧记录时为 `stale-review`，完全没有为 `missing-review`；记录损坏为 `invalid-review`；`fail` 为 `review-failed`；`concern` 未获人工批准为 `concern-needs-human`；当前不在任务分支为 `not-on-task-branch`。人工批准按实际当前分支查 PR。加 `--require-human` 时还要求 PR `reviewDecision === APPROVED`，缺 PR/权限为 `human-review-unavailable`，未批准为 `human-review-required`。存在 blocker 退出 1。
 
 AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由人工批准放行，`pass` 不替代人工 review。
+
+### queue
+
+`hnflow-stack delivery queue acquire --task T#### [--minutes 30]` 要求 plan 无 blocker、当前在任务分支；在短锁内原子替换 `.hnflow/delivery-queue.json` 租约，忙碌时报 `queue-busy: <task>`，过期或非法租约可回收。`queue status` 只读返回 `held/expired/lease`；`queue release --task` 只允许租约持有者释放，否则 `queue-not-owner`。
+
+`hnflow-stack delivery queue check --task T#### [--require-human]` 要求当前任务持有未过期租约（`queue-empty`/`queue-expired`/`queue-not-owner`），并汇总 plan/review 的 blocker；分支落后 `base` 时追加 `branch-behind-<base>:<n>`。只读，不合并。租约文件不进 git。
 
 ## 与 flow 的边界
 

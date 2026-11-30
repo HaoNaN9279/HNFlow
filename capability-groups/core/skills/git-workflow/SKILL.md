@@ -20,7 +20,7 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 3. `delivery branch --task T####` 建/切分支；实现提交走 `hnflow-stack commit`，不裸 `git commit`。
 4. `delivery push`、`delivery pr`、`delivery ci` 按顺序执行；CI 只认 required checks。
 5. 独立复核产出 JSON 后用 `delivery review record --task T#### --file <json>` 落盘；`delivery review check --task T#### --require-human` 校验 AI 与人工结论。
-6. 合并串行；`dev` 前进后其余 PR 必须 rebase 最新 `dev` 并重跑 CI。
+6. 合并前用 `delivery queue acquire --task T####` 取租约，`delivery queue check --task T#### --require-human` 通过后合并；完成后 `queue release`。`dev` 前进后其余 PR 必须 rebase 最新 `dev` 并重跑 CI。
 
 ## Review
 
@@ -38,4 +38,5 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 
 - 不在 flow 里跑 branch/commit/push/PR/CI。
 - 不自动合并，不绕过保护，不把令牌写进策略。
-- 当前执行器覆盖 `validate/plan/branch/commit/push/pr/ci/review`；`queue`、`doctor`、`discover` 未实现，不宣称已完成。
+- 当前执行器覆盖 `validate/plan/branch/commit/push/pr/ci/review/queue`；`doctor`、`discover` 未实现，不宣称已完成。
+- `queue` 只串行化合并窗口，不自动合并；锁过期可回收，不代表合并已批准。

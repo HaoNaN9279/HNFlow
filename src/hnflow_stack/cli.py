@@ -21,6 +21,10 @@ from hnflow_stack.delivery import (
     plan as delivery_plan,
     pr as delivery_pr,
     push as delivery_push,
+    queue_acquire as delivery_queue_acquire,
+    queue_check as delivery_queue_check,
+    queue_release as delivery_queue_release,
+    queue_status as delivery_queue_status,
     record_review as delivery_record_review,
     status as delivery_status,
 )
@@ -403,6 +407,27 @@ def build_parser() -> argparse.ArgumentParser:
     review_check.add_argument("--require-human", action="store_true")
     review_check.add_argument("--root", type=Path, default=None)
     review_check.add_argument("--json", action="store_true")
+    delivery_queue = delivery_sub.add_parser(
+        "queue", help="serialize merge windows with a local lease"
+    )
+    queue_sub = delivery_queue.add_subparsers(dest="queue_command", required=True)
+    queue_acquire = queue_sub.add_parser("acquire", help="acquire the merge lease")
+    queue_acquire.add_argument("--task", required=True)
+    queue_acquire.add_argument("--minutes", type=int, default=30)
+    queue_acquire.add_argument("--root", type=Path, default=None)
+    queue_acquire.add_argument("--json", action="store_true")
+    queue_release = queue_sub.add_parser("release", help="release the merge lease")
+    queue_release.add_argument("--task", required=True)
+    queue_release.add_argument("--root", type=Path, default=None)
+    queue_release.add_argument("--json", action="store_true")
+    queue_status = queue_sub.add_parser("status", help="show the merge lease")
+    queue_status.add_argument("--root", type=Path, default=None)
+    queue_status.add_argument("--json", action="store_true")
+    queue_check = queue_sub.add_parser("check", help="check whether the task may merge")
+    queue_check.add_argument("--task", required=True)
+    queue_check.add_argument("--require-human", action="store_true")
+    queue_check.add_argument("--root", type=Path, default=None)
+    queue_check.add_argument("--json", action="store_true")
 
     return parser
 
@@ -500,6 +525,31 @@ def _delivery(args: argparse.Namespace) -> int:
             verdict = result["review"]["verdict"] if result["review"] else "missing"
             print(f"review: {verdict}; blockers: {', '.join(result['blockers']) or '-'}")
         return 0 if result["ok"] else 1
+    if args.delivery_command == "queue":
+        if args.queue_command == "acquire":
+            result = delivery_queue_acquire(root, args.task, lease_minutes=args.minutes)
+        elif args.queue_command == "release":
+            result = delivery_queue_release(root, args.task)
+        elif args.queue_command == "status":
+            result = delivery_queue_status(root)
+        else:
+            result = delivery_queue_check(root, args.task, require_human=args.require_human)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        elif args.queue_command == "status":
+            lease = result.get("lease")
+            if not result["held"] or not lease:
+                print("queue: empty" if not result["held"] else "queue: invalid lease")
+            else:
+                state = "expired" if result["expired"] else "held"
+                print(f"queue: {state} by {lease.get('task')} until {lease.get('expiresAt')}")
+        elif args.queue_command == "acquire":
+            print(f"queue: acquired by {result['lease']['task']} until {result['lease']['expiresAt']}")
+        elif args.queue_command == "release":
+            print(f"queue: released by {result['released']}")
+        else:
+            print(f"queue: {'ok' if result['ok'] else 'blocked'}; blockers: {', '.join(result['blockers']) or '-'}")
+        return 0 if result.get("ok", True) else 1
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)

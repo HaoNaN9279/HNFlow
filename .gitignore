@@ -9,6 +9,7 @@ plugins/dsh/dist/
 # Local runtime state, test harnesses and logs
 .hnflow/tmp/
 .hnflow/reviews/
+.hnflow/delivery-queue.json
 .hnflow/lock.json
 .hnflow/hooks.json
 /projects.local.json
