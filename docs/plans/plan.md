@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：102
+- revision：103
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -180,3 +180,4 @@
 | 100 | 2026-11-29 | M35 Zeus 任务创建策略设计定稿（ADR-0036，D0045）：system/project scope、默认 hnflow、创建时选 Agent、标题、终态通知 |
 | 101 | 2026-11-30 | M36 项目级 Git 工作流设计定稿（ADR-0037，D0046）：main/dev/feat、模块感知、策略 + delivery runner、AI/人工 review、多 feature 串行；Unity 用通用 workspace/CI 接入，不设专用模式 |
 | 102 | 2026-11-30 | T0051 验收归档：M34 Zeus 入口每次新建会话 |
+| 103 | 2026-11-30 | T0052 验收归档：任务范围、初始 Agent 与完成通知 |
