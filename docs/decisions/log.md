@@ -42,6 +42,7 @@
 | ADR-0034 | 2026-11-29 | Zeus worker 控制面改为 `agents.create` + 会话事件 | `agents.create` 以工作区根为 cwd 建普通会话后 attach；`followup` 发 brief；`turn/end` 结算；`approval/asked/decided` 管审批；`finish` 移出 serial |
 | ADR-0035 | 2026-11-29 | Zeus 入口每次点击新建会话 | `POST /api/resident/session` 支持 `forceNew`；入口每次新建、attach、pin、标题 Zeus；卡片“打开 Zeus”仍打开最近一条；preset id 保持 resident |
 | ADR-0036 | 2026-11-29 | Zeus 任务创建与会话策略 | system 任务固定 DSHWorkspace、project 显式；默认 hnflow、standard 仅用户明确要求；创建时选初始 Agent；标题 `RT-xxxx · 标题`；终态通知 Zeus |
+| ADR-0037 | 2026-11-30 | 项目级 Git 工作流 | `main/dev/feat` 分支；模块感知；策略 + 确定性 runner；AI review 后人工 review；多 feature 串行；flow 只做评审/门禁 |
 
 ## 台账
 
@@ -92,3 +93,4 @@
 | D0043 | 2026-11-29 | M33 控制面修正：`agents.create` + `workspace.attachSession` + `followup` + `session/event` 的 `turn/end` 结算；审批用 `approval/asked/decided` 并暂停超时；`finish` 移出 serial | T0050 证明 `sessions.prompt/wait/cancel` 不存在，且 serial 内 `await settle` 自锁；`whenIdle` 不标识单条消息 | M33；ADR-0034；`docs/designs/resident-worker-sessions.md` |
 | D0044 | 2026-11-29 | Zeus 入口每次点击新建会话；`POST /api/resident/session` 加 `forceNew`，Host 跳过复用直接建；卡片“打开 Zeus”仍打开最近一条；preset id 保持 resident | 用户要求每次点击进入 DSHWorkspace 下的新会话；旧的“单活跃会话”不再适用；新建后 attach/pin/标题 Zeus | M34；ADR-0035；`docs/designs/zeus-session-per-click.md` |
 | D0045 | 2026-11-29 | Zeus 任务增 `scope`（默认 system，project 显式）；system 固定 DSHWorkspace；默认 `hnflow`，`standard` 仅用户明确要求；创建时按任务类型选 Athena/Metis/Hephaestus；标题 `RT-xxxx · 标题`；`done/failed/blocked` 都通知 Zeus | `RT-0011` 在 `D:\workspace` 用 `standard` 建出普通会话；`RT-0006` 证明 DSHWorkspace ACL 会失败，必须硬阻断；D0018 的成功静默导致完成不通知；会话内自动换 Agent 会推翻 ADR-0012 | M35；ADR-0036；`docs/designs/zeus-task-policy.md`；D0018 由本行取代 |
+| D0046 | 2026-11-30 | 项目级 Git 工作流：`main/dev/feat` 分支、模块感知、`.hnflow/git.json` 策略 + `delivery` 确定性 runner；AI review 先、人工 review 后；多 feature 用 worktree 隔离、合并串行；单实例项目用 `activeBranches: 1`；flow 只做评审/门禁 | 全流程 flow 没有确定性 git 节点且 token 高；core 写死 GitHub 无法适配多平台；AI 不能替代人合并；Unity 用通用 workspace/CI 接入，不设专用模式 | M36；ADR-0037；`docs/designs/git-workflow.md` |

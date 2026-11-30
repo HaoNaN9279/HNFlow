@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：100
-- 更新：2026-11-29
+- revision：101
+- 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格已落地（ADR-0011 至 ADR-0035）；T0019–T0050 已验收；M30a 完成，M30b 关闭，M31、M32、M33 完成；Zeus 任务创建策略设计定稿（M35）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格已落地（ADR-0011 至 ADR-0035）；T0019–T0050 已验收；M30a 完成，M30b 关闭，M31、M32、M33 完成；Zeus 任务创建策略设计定稿（M35）；项目级 Git 工作流设计定稿（M36）。
 - 进行中：M34 Zeus 入口每次新建（T0051，review）。
-- 进行中的设计：`docs/designs/zeus-session-per-click.md`（M34，decided）；`docs/designs/zeus-task-policy.md`（M35，decided）；`zeus-persona.md` 已由 T0049 实现；`docs/designs/resident-worker-sessions.md` 已由 T0050 实现，待转 implemented。
-- 下一步：T0051 验收后把 M34 设计转 implemented；随后建 M35 L 契约（system/project scope、preset、初始 Agent、标题、终态通知）。
+- 进行中的设计：`docs/designs/zeus-session-per-click.md`（M34，decided）；`docs/designs/zeus-task-policy.md`（M35，decided）；`docs/designs/git-workflow.md`（M36，decided）；`zeus-persona.md` 已由 T0049 实现；`docs/designs/resident-worker-sessions.md` 已由 T0050 实现，待转 implemented。
+- 下一步：T0051 验收后把 M34 设计转 implemented；随后建 M35 L 契约（system/project scope、preset、初始 Agent、标题、终态通知），再建 M36 P0（分支策略、模块、delivery runner、AI/人工 review、`git-master` 同步）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
 
@@ -178,3 +178,4 @@
 | 98 | 2026-11-29 | T0050 验收归档：M33 Zeus worker 作为工作区普通会话 |
 | 99 | 2026-11-29 | M33 完成、M34 实现进入 review（T0051）：入口 `forceNew` 新建；卡片仍打开最近一条 |
 | 100 | 2026-11-29 | M35 Zeus 任务创建策略设计定稿（ADR-0036，D0045）：system/project scope、默认 hnflow、创建时选 Agent、标题、终态通知 |
+| 101 | 2026-11-30 | M36 项目级 Git 工作流设计定稿（ADR-0037，D0046）：main/dev/feat、模块感知、策略 + delivery runner、AI/人工 review、多 feature 串行；Unity 用通用 workspace/CI 接入，不设专用模式 |
