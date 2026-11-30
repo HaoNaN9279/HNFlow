@@ -1,7 +1,7 @@
 ---
 topic: resident-worker-sessions
 title: Zeus worker 作为工作区普通会话
-status: decided
+status: implemented
 updated: 2026-11-29
 related: [ADR-0015, ADR-0017, ADR-0030, ADR-0032, ADR-0034]
 ---
@@ -183,13 +183,4 @@ finish(id, outcome):
 
 ## 6. 下一步与恢复入口
 
-M33（L 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`）：
-
-- 改 `plugins/dsh/lib/resident/dispatch.js`：删除 `sessions` 控制面与 `waitForWorker`；改 `agents.create` + `workspace.attachSession` + `followup` + `session/event` + `agent.cancel`；`finish()` 移出 `serial`。
-- 改 `plugins/dsh/index.js`：给 dispatch 注入 `agentPresets`、`agentDefaultModel`、`loadUserMessage`、`session/event` 订阅适配器。
-- 改 `plugins/dsh/lib/resident/session.js`：抽 `createAgentSession` 共用工厂（可选，若不抽则 dispatch 复制同等逻辑）。
-- 改 `plugins/dsh/lib/resident/store.js`：`worker` 增加 `briefSeq`/`turn`，`finalizeTask` 继续用 CAS。
-- 改 `plugins/dsh/lib/resident/routes.js`：错误码映射；不新增 session RPC。
-- 测试：`plugins/dsh/test/resident.test.js` 覆盖创建即 attach、无 workspace 自动注册、brief 结算、审批暂停超时、超时、取消、并发、重启已结束 turn、brief 失败 1 秒内返回、serial 内不 await finish。
-- 验收：Zeus 派发后左侧对应工作区立即出现 worker；点击可进入并看到对话；任务账本状态、审批、超时、失败唤醒不回归。
-- 恢复入口：本文 §4.1 创建、§4.2 brief、§4.3 结算、§4.4 用户交互、§4.6 防死锁。
+M33 已由 T0050 实现并归档（实现 `375c7a7`、消息工厂修复 `ddbd715`、归档 `c08a109`）。`agents.create` + attach + followup + `session/event` 控制面已落地；308 tests / 307 pass。审批暂停、超时、取消、恢复由 dispatch 自身结算。

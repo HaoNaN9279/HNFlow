@@ -1,7 +1,7 @@
 ---
 topic: zeus-task-policy
 title: Zeus 任务创建与会话策略
-status: decided
+status: implemented
 updated: 2026-11-29
 related: [ADR-0012, ADR-0017, ADR-0030, ADR-0034, ADR-0035]
 ---
@@ -168,13 +168,6 @@ else if cancelled:
 
 ## 6. 下一步与恢复入口
 
-M35（L 任务，`kind: feature`、`user_surface: true`、`change_kind: feature`）：
+M35 已由 T0052 实现并归档（实现 `a0f6f07`、归档 `f52935c`）。`scope/presetSource/agent` 在 create 时校验，dispatch 再校验；system 固定 DSHWorkspace、project 只认 `task.cwd`；done/failed/blocked 通知、cancelled 不通知；ACL 失败 `workspace-acl` 并 blocked。验收：317 tests / 316 pass。
 
-- `plugins/dsh/lib/resident/tool.js`：task create 增 `scope/presetSource/agent`，默认与校验。
-- `plugins/dsh/lib/resident/store.js`：持久化新字段；旧任务缺字段按 `system`/`hnflow`/`athena` 兼容读取。
-- `plugins/dsh/lib/resident/dispatch.js`：system cwd 固定、preset/agent 校验、初始 Agent、标题、done 通知。
-- `plugins/dsh/index.js`：注入 `sessionTitle` 与 `selectInitialAgent` seam。
-- `plugins/dsh/test/resident.test.js`、`resident-session.test.js`、`test/client.test.js`：覆盖 §4.5。
-- `plugins/dsh/README.md`：任务字段、system/project 边界、完成通知。
-- 验收：system 任务只落 DSHWorkspace；project 任务落项目；默认 hnflow；三类 Agent 初始选择；标题可读；done 后 Zeus 收到通知；ACL 失败硬阻断。
-- 恢复入口：本文 §4.1–§4.5；worker 控制面仍看 `resident-worker-sessions.md` §4。
+残余风险：`standard` 的“用户显式选择”仍无法区分模型与人类；初始 Agent 的 `/capability-agent` 投影需真机确认。

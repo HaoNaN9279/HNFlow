@@ -1,7 +1,7 @@
 ---
 topic: zeus-session-per-click
 title: Zeus 入口每次点击新建会话
-status: decided
+status: implemented
 updated: 2026-11-29
 related: [ADR-0035, ADR-0030, ADR-0031]
 ---
@@ -134,8 +134,4 @@ const result = await service.bootstrapSession({ sessionId, forceNew })
 
 ## 6. 下一步与恢复入口
 
-M34，M 任务：
-
-- `kind: feature`、`user_surface: true`、`change_kind: feature`
-- scope：`plugins/dsh/client.js`、`plugins/dsh/lib/resident/session.js`、`plugins/dsh/lib/resident/routes.js`、`plugins/dsh/lib/resident/service.js`、`plugins/dsh/test/client.test.js`、`plugins/dsh/test/resident-session.test.js`、`plugins/dsh/README.md`、`docs/plans/plan.md`。
-- 验证：`cd plugins/dsh; node test/run.mjs`；手动连点两次得到两条 Zeus，卡片“打开 Zeus”不新建，旧会话仍可打开。
+M34 已由 T0051 实现并归档（实现 `707be8c`、归档 `9d05fb0`）。`forceNew` 走 `session.ensure` 独立创建路径，入口每次新建，卡片仍打开最近一条。验收：313 tests / 312 pass、连点两次两条、卡片不新建。
