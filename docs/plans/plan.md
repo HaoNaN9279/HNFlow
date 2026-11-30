@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：105
+- revision：106
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -184,3 +184,4 @@
 | 103 | 2026-11-30 | T0052 验收归档：任务范围、初始 Agent 与完成通知 |
 | 104 | 2026-11-30 | M34/M35 设计转 implemented；下一步 M36 P0 |
 | 105 | 2026-11-30 | M36 P0a 进入 review：`.hnflow/git.json`、`delivery validate/plan`、规范与技能 |
+| 106 | 2026-11-30 | T0053 验收归档：M36 P0a Git 策略与 delivery plan |

@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0053 | M36 P0a Git 策略与 delivery plan | 项目可声明 .hnflow/git.json；delivery validate 拒绝未知字段/步骤；delivery plan 输出分支、模块、步骤与阻塞；文档与技能同步；测试全绿 | 5397305 | HaoNaN 2026-11-30 |
 | T0052 | 任务范围、初始 Agent 与完成通知 | system 任务落在配置工作区，project 任务要求 cwd；standard 仅显式指定可用；worker 标题与初始 Agent 生效；完成/失败/阻塞通知常驻，取消不通知；测试全绿 | a0f6f07 | HaoNaN 2026-11-30 |
 | T0051 | M34 Zeus 入口每次新建会话 | 左侧 Zeus 入口每次点击 POST forceNew 并新建/打开一条 resident 会话；卡片“打开 Zeus”仍打开最近一条且不新建；新会话 attach/pin/标题 Zeus；普通 ensure 复用不变；测试覆盖 for… | 707be8c | HaoNaN 2026-11-30 |
 | T0050 | M33 Zeus worker 作为工作区普通会话 | dispatch 按 task.cwd 匹配/创建 workspace，用 agents.create 建普通会话并 attach；brief 经 followup 发出、按 session/event 的 turn/end 结算；审批暂… | ddbd715 | HaoNaN 2026-11-29 |
