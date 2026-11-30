@@ -321,6 +321,8 @@ P2 可注册确定性的 `delivery` flow 节点，包装 §4.4 runner；flow 只
 - **P2**：`git-policy` 技能与 `discover/validate/doctor`、可选 `delivery` flow 节点。
 - **P3**：GitLab 等 provider 适配、PR 预览环境集成。
 
+当前进度：P0 的策略与 `delivery plan/branch/commit/push/pr/ci` 已实现（T0053–T0055）；P0 的 AI review + 人工 review 闭环尚未实现。
+
 首个 L 契约建议 scope：
 
 ```text
