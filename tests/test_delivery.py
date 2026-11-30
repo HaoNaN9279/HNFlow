@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -861,6 +863,44 @@ def test_queue_cli_check_and_release_exit_codes(tmp_path: Path) -> None:
     assert main(["delivery", "queue", "acquire", "--task", "T0001", "--root", str(root)]) == 0
     assert main(["delivery", "queue", "release", "--task", "T0002", "--root", str(root)]) == 1
     assert main(["delivery", "queue", "release", "--task", "T0001", "--root", str(root)]) == 0
+
+
+def test_queue_reclaims_a_stale_guard_atomically(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    guard = root / ".hnflow" / "delivery-queue.guard"
+    guard.mkdir()
+    old = time.time() - 60
+    os.utime(guard, (old, old))
+    lease = delivery_module.queue_acquire(root, "T0001")
+    assert lease["lease"]["task"] == "T0001"
+    assert not guard.exists()
+    delivery_module.queue_release(root, "T0001")
+
+
+def test_queue_check_reports_branch_behind_base(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    branch(root, "T0001")
+    delivery_module.queue_acquire(root, "T0001")
+    _git(root, "switch", "dev")
+    (root / "src" / "dev.py").write_text("y = 2\n", encoding="utf-8")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "dev moves")
+    _git(root, "switch", "feat/api/T0001-add-api-route")
+    result = delivery_module.queue_check(root, "T0001")
+    assert result["ok"] is False
+    assert any(item.startswith("branch-behind-dev:") for item in result["blockers"])
+
+
+def test_queue_release_reports_invalid_lease(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    lock = root / ".hnflow" / "delivery-queue.json"
+    lock.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(HNFlowError, match="queue-invalid"):
+        delivery_module.queue_release(root, "T0001")
+
 
 
 

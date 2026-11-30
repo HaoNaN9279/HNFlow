@@ -349,8 +349,17 @@ def _queue_guard(root: Path) -> Path:
             except FileNotFoundError:
                 continue
             if age > 30:
+                stale = guard.with_name(
+                    f"{guard.name}.stale.{os.getpid()}.{time.time_ns()}"
+                )
                 try:
-                    os.rmdir(guard)
+                    # Rename is atomic: only one contender can steal this guard.
+                    os.rename(guard, stale)
+                except OSError:
+                    time.sleep(0.05)
+                    continue
+                try:
+                    os.rmdir(stale)
                 except OSError:
                     pass
             time.sleep(0.05)
@@ -405,6 +414,12 @@ def queue_acquire(root: Path, task_id: str, lease_minutes: int = 30) -> dict[str
         raise _error(f"cannot queue: not on a task branch for {task_id}")
     guard = _queue_guard(root)
     try:
+        lock = _queue_lock(root)
+        for leftover in lock.parent.glob(f"{lock.name}.*.tmp"):
+            try:
+                leftover.unlink()
+            except OSError:
+                pass
         existing = queue_status(root)
         if existing["held"] and not existing["expired"]:
             holder = (existing.get("lease") or {}).get("task", "unknown")
@@ -417,7 +432,6 @@ def queue_acquire(root: Path, task_id: str, lease_minutes: int = 30) -> dict[str
             "acquiredAt": now.isoformat(),
             "expiresAt": (now + timedelta(minutes=lease_minutes)).isoformat(),
         }
-        lock = _queue_lock(root)
         temporary = lock.with_name(f"{lock.name}.{os.getpid()}.{time.time_ns()}.tmp")
         try:
             temporary.write_text(
@@ -439,8 +453,10 @@ def queue_release(root: Path, task_id: str) -> dict[str, Any]:
     guard = _queue_guard(root)
     try:
         current = queue_status(root)
-        if not current["held"] or not current.get("lease"):
+        if not current["held"]:
             raise _error("queue-empty: no merge lease is held")
+        if current.get("invalid") or not current.get("lease"):
+            raise _error("queue-invalid: the merge lease is not readable")
         lease = current["lease"]
         if lease.get("task") != task_id:
             raise _error(f"queue-not-owner: {lease.get('task', 'unknown')} holds the merge lease")

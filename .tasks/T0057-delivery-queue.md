@@ -43,7 +43,7 @@ change_kind: feature
 
 ## 评审卡
 
-- 结论：实现完成，232 passed / 4 skipped；队列锁、并发上限与 CLI 用例已覆盖，待复核。
+- 结论：实现完成，235 passed / 4 skipped；复审 PASS 的 guard TOCTOU、临时文件残留与 release 文案已修，待最终复核。
 - 看三处：`delivery.py` 的 `branch` 上限与 `queue_*`、`cli.py` 的 queue 子命令、`tests/test_delivery.py` 的竞争/过期/越权用例。
 - 复现：`pytest-sandbox.py tests/test_delivery.py -q`。
 - 没碰：平台 merge queue、自动合并、worktree。

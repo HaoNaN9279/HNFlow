@@ -542,7 +542,9 @@ def _delivery(args: argparse.Namespace) -> int:
                 print("queue: empty" if not result["held"] else "queue: invalid lease")
             else:
                 state = "expired" if result["expired"] else "held"
-                print(f"queue: {state} by {lease.get('task')} until {lease.get('expiresAt')}")
+                expiry = lease.get("expiresAt")
+                until = f" until {expiry}" if expiry else ""
+                print(f"queue: {state} by {lease.get('task')}{until}")
         elif args.queue_command == "acquire":
             print(f"queue: acquired by {result['lease']['task']} until {result['lease']['expiresAt']}")
         elif args.queue_command == "release":
