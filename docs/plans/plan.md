@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：112
+- revision：113
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -191,3 +191,4 @@
 | 110 | 2026-11-30 | T0055 验收归档：M36 P0b 远端 push/pr/ci 完成 |
 | 111 | 2026-11-30 | M36 P0 review 闭环设计确认：确定性记录 + gate，AI 不写 approval |
 | 112 | 2026-11-30 | M36 P0 review 闭环进入 review：`delivery review record/check`，AI 记录按 head 失效，人工批准可强制 |
+| 113 | 2026-11-30 | T0056 验收归档：M36 P0 review 记录与 gate |
