@@ -55,7 +55,7 @@
 - `branch`：按 `branches.feature` 格式化
 - `currentBranch`
 - `base`：`branches.develop`
-- `dirtyPaths`：`git status --porcelain=v1 -z --untracked-files=all` 的路径（含重命名新路径；无 HEAD 的已暂存文件也包含）
+- `dirtyPaths`：`git status --porcelain=v1 -z --untracked-files=all` 的路径（含重命名新路径；无 HEAD 的已暂存文件也包含），排除 `.hnflow/reviews/` 与 `.hnflow/delivery-queue.*` 运行态
 - `modules`：匹配 `modules.*.paths` 的模块，包含 `dependsOn` 闭包；无命中为 `[repo]`
 - `steps`、`provider`、`concurrency`
 - `blockers`：非 git 仓库、detached HEAD、develop 名称不含 `dev/develop`、配置了 push/pr/ci 但无 remote

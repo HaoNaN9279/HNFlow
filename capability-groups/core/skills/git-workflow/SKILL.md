@@ -39,4 +39,4 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 - 不在 flow 里跑 branch/commit/push/PR/CI。
 - 不自动合并，不绕过保护，不把令牌写进策略。
 - 当前执行器覆盖 `validate/plan/branch/commit/push/pr/ci/review/queue`；`doctor`、`discover` 未实现，不宣称已完成。
-- `queue` 只串行化合并窗口，不自动合并；锁过期可回收，不代表合并已批准。
+- `queue` 只串行化合并窗口，不自动合并；租约过期可回收，OS 锁崩溃自动释放，都不代表合并已批准。
