@@ -16,6 +16,8 @@ AUTHORING_SKILLS = {
     "design-review",
     "flow-authoring",
     "git-master",
+    "git-policy",
+    "git-workflow",
     "grep-app",
     "group-authoring",
     "markitdown",

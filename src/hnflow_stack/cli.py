@@ -11,6 +11,7 @@ from hnflow_stack import __version__
 from hnflow_stack.archive import archive as archive_task
 from hnflow_stack.brief import build as build_brief, render as render_brief
 from hnflow_stack.commit import commit as commit_changes
+from hnflow_stack.delivery import find_project_root, load_strategy, plan as delivery_plan
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
     bind_layer,
@@ -340,6 +341,16 @@ def build_parser() -> argparse.ArgumentParser:
     brief_parser = sub.add_parser("brief", help="print the read-only startup brief")
     brief_parser.add_argument("--json", action="store_true", help="machine-readable output")
 
+    delivery_parser = sub.add_parser("delivery", help="project-level Git delivery policy")
+    delivery_sub = delivery_parser.add_subparsers(dest="delivery_command", required=True)
+    delivery_validate = delivery_sub.add_parser("validate", help="validate .hnflow/git.json")
+    delivery_validate.add_argument("--root", type=Path, default=None)
+    delivery_validate.add_argument("--json", action="store_true")
+    delivery_plan = delivery_sub.add_parser("plan", help="print the delivery plan, no writes")
+    delivery_plan.add_argument("--task", required=True, help="task id, e.g. T0053")
+    delivery_plan.add_argument("--root", type=Path, default=None)
+    delivery_plan.add_argument("--json", action="store_true")
+
     return parser
 
 
@@ -369,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
             return _models(args)
         if args.command == "brief":
             return _brief(args)
+        if args.command == "delivery":
+            return _delivery(args)
         if args.command in {"guard", "hooks", "doctor", "commit", "archive", "task"}:
             return _workflow(args)
         repo = find_repo(getattr(args, "resolve_repo", None) or args.repo)
@@ -378,6 +391,32 @@ def main(argv: list[str] | None = None) -> int:
     except HNFlowError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+def _delivery(args: argparse.Namespace) -> int:
+    root = find_project_root(args.root)
+    if args.delivery_command == "validate":
+        strategy = load_strategy(root)
+        if args.json:
+            print(json.dumps({"ok": True, "strategy": strategy}, ensure_ascii=False, indent=2))
+        else:
+            print(f"ok: {root / '.hnflow' / 'git.json'}")
+        return 0
+    plan = delivery_plan(root, args.task)
+    if args.json:
+        print(json.dumps(plan, ensure_ascii=False, indent=2))
+        return 0 if plan["ok"] else 1
+    print(f"task: {plan['task']['id']}")
+    print(f"branch: {plan['branch']}")
+    print(f"base: {plan['base']}")
+    print(f"modules: {', '.join(plan['modules'])}")
+    print(f"steps: {', '.join(plan['steps'])}")
+    if plan["blockers"]:
+        for blocker in plan["blockers"]:
+            print(f"blocked: {blocker}")
+        return 1
+    print("ok")
+    return 0
 
 
 def _brief(args: argparse.Namespace) -> int:

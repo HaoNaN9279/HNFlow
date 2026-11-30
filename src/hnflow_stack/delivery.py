@@ -1,0 +1,348 @@
+"""Project-level Git delivery policy and planning.
+
+P0a covers the deterministic, side-effect-free half of the M36 design: load and
+validate ``.hnflow/git.json``, name the task branch, pick affected modules and
+report blockers. Branch/commit/push/PR/CI execution is deliberately left to the
+next task, so ``plan`` never writes to the repository.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import string
+import subprocess
+from pathlib import Path
+from typing import Any, Iterable
+
+from hnflow_stack.errors import HNFlowError
+from hnflow_stack.frontmatter import parse_frontmatter
+
+STRATEGY_PATH = Path(".hnflow") / "git.json"
+DEFAULT_STEPS = [
+    "preflight",
+    "branch",
+    "commit",
+    "push",
+    "pr",
+    "ci",
+    "ai-review",
+    "human-review",
+    "merge",
+]
+KNOWN_STEPS = set(DEFAULT_STEPS)
+TOP_KEYS = {
+    "version",
+    "provider",
+    "branches",
+    "concurrency",
+    "modules",
+    "steps",
+    "stepsConfig",
+}
+BRANCH_KEYS = {"main", "develop", "feature", "release", "hotfix"}
+CONCURRENCY_KEYS = {"activeBranches", "merge"}
+MODULE_KEYS = {"paths", "tests", "reviewers", "reviewPrompt", "dependsOn"}
+
+
+def _error(message: str) -> HNFlowError:
+    return HNFlowError(message)
+
+
+def _string_map(value: object, where: str) -> dict[str, str]:
+    if not isinstance(value, dict):
+        raise _error(f"{where} must be an object")
+    result: dict[str, str] = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not isinstance(item, str) or not item:
+            raise _error(f"{where}.{key} must be a non-empty string")
+        result[key] = item
+    return result
+
+
+def _validate_modules(value: object) -> dict[str, dict[str, Any]]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise _error("modules must be an object")
+    modules: dict[str, dict[str, Any]] = {}
+    for name, module in value.items():
+        if not isinstance(name, str) or not name or not isinstance(module, dict):
+            raise _error("each module needs a name and an object")
+        unknown = set(module) - MODULE_KEYS
+        if unknown:
+            raise _error(f"modules.{name} has unknown fields: {sorted(unknown)}")
+        paths = module.get("paths")
+        if not isinstance(paths, list) or not paths or not all(
+            isinstance(path, str) and path for path in paths
+        ):
+            raise _error(f"modules.{name}.paths must be a non-empty string list")
+        tests = module.get("tests", [])
+        if not isinstance(tests, list) or not all(isinstance(test, str) for test in tests):
+            raise _error(f"modules.{name}.tests must be a string list")
+        reviewers = module.get("reviewers", [])
+        if not isinstance(reviewers, list) or not all(
+            isinstance(reviewer, str) for reviewer in reviewers
+        ):
+            raise _error(f"modules.{name}.reviewers must be a string list")
+        depends = module.get("dependsOn", [])
+        if not isinstance(depends, list) or not all(isinstance(dep, str) for dep in depends):
+            raise _error(f"modules.{name}.dependsOn must be a string list")
+        review_prompt = module.get("reviewPrompt")
+        if review_prompt is not None and not isinstance(review_prompt, str):
+            raise _error(f"modules.{name}.reviewPrompt must be a string")
+        modules[name] = {
+            "paths": list(paths),
+            "tests": list(tests),
+            "reviewers": list(reviewers),
+            "dependsOn": list(depends),
+            "reviewPrompt": review_prompt,
+        }
+    for name, module in modules.items():
+        missing = [dep for dep in module["dependsOn"] if dep not in modules]
+        if missing:
+            raise _error(f"modules.{name}.dependsOn names unknown modules: {missing}")
+    return modules
+
+
+def validate_strategy(data: object) -> dict[str, Any]:
+    """Validate one strategy object and return its normalized form."""
+    if not isinstance(data, dict):
+        raise _error(".hnflow/git.json must be an object")
+    unknown = set(data) - TOP_KEYS
+    if unknown:
+        raise _error(f".hnflow/git.json has unknown fields: {sorted(unknown)}")
+    version = data.get("version", 1)
+    if type(version) is not int or version != 1:
+        raise _error(f"unsupported git strategy version: {version}")
+    provider = data.get("provider", "git")
+    if not isinstance(provider, str) or provider not in {"github", "git", "gitlab"}:
+        raise _error("provider must be github, gitlab or git")
+    branches = _string_map(data.get("branches", {}), "branches")
+    unknown_branches = set(branches) - BRANCH_KEYS
+    if unknown_branches:
+        raise _error(f"branches has unknown fields: {sorted(unknown_branches)}")
+    for key in ("main", "develop"):
+        if not branches.get(key):
+            raise _error(f"branches.{key} is required")
+    if branches["main"] == branches["develop"]:
+        raise _error("branches.main and branches.develop must differ")
+    feature = branches.setdefault("feature", "feat/{module}/{task}-{slug}")
+    try:
+        parts = list(string.Formatter().parse(feature))
+    except ValueError as exc:
+        raise _error(f"branches.feature is not a valid template: {exc}") from exc
+    placeholders: set[str] = set()
+    for _, field, format_spec, conversion in parts:
+        if field is None:
+            continue
+        if format_spec or conversion:
+            raise _error("branches.feature only allows bare {module}, {task}, {slug}")
+        placeholders.add(field)
+    required = {"module", "task", "slug"}
+    missing = required - placeholders
+    if missing:
+        raise _error(f"branches.feature must contain {sorted(missing)}")
+    unknown_placeholders = placeholders - required
+    if unknown_placeholders:
+        raise _error(f"branches.feature has unknown placeholders: {sorted(unknown_placeholders)}")
+    try:
+        feature.format(module="dsh", task="T0001", slug="example")
+    except (KeyError, IndexError, ValueError) as exc:
+        raise _error(f"branches.feature cannot be formatted: {exc}") from exc
+    concurrency = data.get("concurrency", {})
+    if not isinstance(concurrency, dict):
+        raise _error("concurrency must be an object")
+    unknown_concurrency = set(concurrency) - CONCURRENCY_KEYS
+    if unknown_concurrency:
+        raise _error(f"concurrency has unknown fields: {sorted(unknown_concurrency)}")
+    active = concurrency.get("activeBranches", 1)
+    if type(active) is not int or active < 1:
+        raise _error("concurrency.activeBranches must be a positive integer")
+    if type(concurrency.get("merge", 1)) is not int or concurrency.get("merge", 1) != 1:
+        raise _error("concurrency.merge must stay 1 (serial)")
+    steps = data.get("steps", DEFAULT_STEPS)
+    if not isinstance(steps, list) or not all(isinstance(step, str) for step in steps):
+        raise _error("steps must be a string list")
+    unknown_steps = [step for step in steps if step not in KNOWN_STEPS]
+    if unknown_steps:
+        raise _error(f"unknown delivery steps: {unknown_steps}")
+    if not steps:
+        raise _error("steps must not be empty")
+    if len(set(steps)) != len(steps):
+        raise _error("steps must not repeat")
+    steps_config = data.get("stepsConfig", {})
+    if not isinstance(steps_config, dict):
+        raise _error("stepsConfig must be an object")
+    unknown_config = [step for step in steps_config if step not in steps]
+    if unknown_config:
+        raise _error(f"stepsConfig names steps that are not enabled: {unknown_config}")
+    return {
+        "version": 1,
+        "provider": provider,
+        "branches": branches,
+        "concurrency": {"activeBranches": active, "merge": 1},
+        "modules": _validate_modules(data.get("modules")),
+        "steps": list(steps),
+        "stepsConfig": steps_config,
+    }
+
+
+def find_project_root(start: Path | None = None) -> Path:
+    """Find the nearest project root that owns a Git delivery strategy."""
+    current = (start or Path.cwd()).resolve()
+    if not current.exists() or not current.is_dir():
+        raise _error(f"project root not found: {current}")
+    for candidate in (current, *current.parents):
+        if (candidate / STRATEGY_PATH).is_file() or (candidate / ".git").exists():
+            return candidate
+    return current
+
+
+def load_strategy(root: Path) -> dict[str, Any]:
+    """Load and validate ``<root>/.hnflow/git.json``."""
+    path = root / STRATEGY_PATH
+    if not path.is_file():
+        raise _error(f"missing git strategy: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as exc:
+        raise _error(f"invalid JSON in {path}: {exc}") from exc
+    except OSError as exc:
+        raise _error(f"cannot read {path}: {exc}") from exc
+    return validate_strategy(data)
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=20,
+            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise _error(f"cannot run git {' '.join(args)}: {exc}") from exc
+    if result.returncode != 0:
+        raise _error(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.rstrip("\r\n")
+
+
+def _task(root: Path, task_id: str) -> dict[str, Any]:
+    path = root / ".tasks" / f"{task_id}.md"
+    if not path.is_file():
+        matches = sorted((root / ".tasks").glob(f"{task_id}-*.md"))
+        if not matches:
+            raise _error(f"task not found: {task_id}")
+        path = matches[0]
+    parsed = parse_frontmatter(path.read_text(encoding="utf-8"))
+    return {
+        "id": str(parsed.data.get("id", task_id)),
+        "title": str(parsed.data.get("title", "")),
+        "status": str(parsed.data.get("status", "")),
+        "module": parsed.data.get("module"),
+        "path": path.relative_to(root).as_posix(),
+    }
+
+
+def _changed_paths(root: Path) -> list[str]:
+    try:
+        output = _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    except HNFlowError:
+        return []
+    entries = output.split("\0")
+    paths: list[str] = []
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        status = entry[:2]
+        path = entry[3:]
+        if path:
+            paths.append(path)
+        if "R" in status or "C" in status:
+            index += 1
+    return sorted(set(paths))
+
+
+def affected_modules(strategy: dict[str, Any], paths: Iterable[str]) -> list[str]:
+    """Return modules whose globs match any changed path."""
+    matched: set[str] = set()
+    for name, module in strategy["modules"].items():
+        for path in paths:
+            if any(fnmatch.fnmatch(path, pattern) for pattern in module["paths"]):
+                matched.add(name)
+                break
+    changed = True
+    while changed:
+        changed = False
+        for name in list(matched):
+            for dependency in strategy["modules"][name]["dependsOn"]:
+                if dependency not in matched:
+                    matched.add(dependency)
+                    changed = True
+    return sorted(matched)
+
+
+def _slug(title: str, task_id: str) -> str:
+    value = "".join(
+        char.lower() if char.isascii() and char.isalnum() else "-" for char in title
+    )
+    value = "-".join(part for part in value.split("-") if part)
+    return value[:40].strip("-") or task_id.lower()
+
+
+def plan(root: Path, task_id: str) -> dict[str, Any]:
+    """Compute the delivery plan without changing the repository."""
+    strategy = load_strategy(root)
+    task = _task(root, task_id)
+    blockers: list[str] = []
+    try:
+        current = _git(root, "branch", "--show-current")
+    except HNFlowError:
+        current = ""
+        blockers.append("not a git repository or detached HEAD")
+    branches = strategy["branches"]
+    if not current:
+        blockers.append("cannot determine the current branch")
+    if branches["develop"].rsplit("/", 1)[-1] not in {"dev", "develop"}:
+        blockers.append("branches.develop should name a dev/develop branch")
+    try:
+        remotes = _git(root, "remote")
+    except HNFlowError:
+        remotes = ""
+    if any(step in strategy["steps"] for step in ("push", "pr", "ci")) and not remotes:
+        blockers.append("no git remote is configured; push/pr/ci cannot run")
+    paths = _changed_paths(root)
+    modules = affected_modules(strategy, paths)
+    module = str(task["module"]) if task.get("module") else (modules[0] if modules else "repo")
+    branch = branches["feature"].format(
+        module=module,
+        task=task["id"],
+        slug=_slug(task["title"], task["id"]),
+    )
+    try:
+        _git(root, "check-ref-format", "--branch", branch)
+    except HNFlowError:
+        blockers.append(f"invalid branch name: {branch}")
+    return {
+        "ok": not blockers,
+        "strategyPath": str((root / STRATEGY_PATH).resolve()),
+        "task": task,
+        "branch": branch,
+        "currentBranch": current,
+        "base": branches["develop"],
+        "dirtyPaths": paths,
+        "modules": modules or [module],
+        "steps": strategy["steps"],
+        "provider": strategy["provider"],
+        "concurrency": strategy["concurrency"],
+        "blockers": blockers,
+    }

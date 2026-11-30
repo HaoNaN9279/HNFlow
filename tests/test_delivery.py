@@ -1,0 +1,276 @@
+"""Tests for the project-level Git delivery policy."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from hnflow_stack.delivery import (
+    affected_modules,
+    find_project_root,
+    load_strategy,
+    plan,
+    validate_strategy,
+)
+from hnflow_stack.errors import HNFlowError
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True)
+
+
+def _repo(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-b", "dev")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    _git(root, "remote", "add", "origin", "https://example.invalid/repo.git")
+    (root / ".hnflow").mkdir()
+    (root / ".tasks").mkdir()
+    (root / "src").mkdir()
+    (root / "src" / "api.py").write_text("x = 1\n", encoding="utf-8")
+    (root / ".tasks" / "T0001-demo.md").write_text(
+        "---\nid: T0001\ntitle: Add API route\nstatus: doing\n---\n\nbody\n",
+        encoding="utf-8",
+    )
+    strategy = {
+        "version": 1,
+        "provider": "git",
+        "branches": {"main": "main", "develop": "dev"},
+        "modules": {
+            "api": {"paths": ["src/api*"], "tests": ["pytest tests/api"]},
+        },
+    }
+    (root / ".hnflow" / "git.json").write_text(
+        json.dumps(strategy, indent=2), encoding="utf-8"
+    )
+    return root
+
+
+def _commit(root: Path, message: str = "baseline") -> None:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-m", message)
+
+
+def _snapshot(root: Path) -> tuple[str, str, bytes]:
+    def capture(*args: str) -> str:
+        result = subprocess.run(
+            ["git", *args], cwd=root, check=True, capture_output=True, text=True
+        )
+        return result.stdout
+
+    index = root / ".git" / "index"
+    return (
+        capture("rev-parse", "--verify", "HEAD"),
+        capture("for-each-ref"),
+        index.read_bytes() if index.is_file() else b"",
+    )
+
+
+def test_validate_rejects_unknown_fields_and_steps(tmp_path: Path) -> None:
+    with pytest.raises(HNFlowError, match="unknown fields"):
+        validate_strategy({"branches": {"main": "main", "develop": "dev"}, "extra": 1})
+    with pytest.raises(HNFlowError, match="unknown delivery steps"):
+        validate_strategy(
+            {
+                "branches": {"main": "main", "develop": "dev"},
+                "steps": ["preflight", "deploy"],
+            }
+        )
+
+
+def test_validate_rejects_config_for_disabled_step() -> None:
+    with pytest.raises(HNFlowError, match="not enabled"):
+        validate_strategy(
+            {
+                "branches": {"main": "main", "develop": "dev"},
+                "steps": ["preflight", "commit"],
+                "stepsConfig": {"push": {"provider": "github"}},
+            }
+        )
+
+
+def test_validate_rejects_template_with_extra_placeholder() -> None:
+    with pytest.raises(HNFlowError, match="unknown placeholders"):
+        validate_strategy(
+            {
+                "branches": {
+                    "main": "main",
+                    "develop": "dev",
+                    "feature": "feat/{module}/{task}-{slug}-{extra}",
+                }
+            }
+        )
+
+
+def test_validate_rejects_boolean_integer_fields() -> None:
+    with pytest.raises(HNFlowError, match="activeBranches"):
+        validate_strategy(
+            {
+                "branches": {"main": "main", "develop": "dev"},
+                "concurrency": {"activeBranches": True},
+            }
+        )
+
+
+def test_plan_names_branch_and_modules_without_writes(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    before = _snapshot(root)
+    result = plan(root, "T0001")
+    assert result["ok"] is True
+    assert result["branch"] == "feat/api/T0001-add-api-route"
+    assert result["strategyPath"] == str((root / ".hnflow" / "git.json").resolve())
+    assert result["base"] == "dev"
+    assert result["modules"] == ["api"]
+    assert result["dirtyPaths"] == ["src/api.py"]
+    assert result["steps"][:3] == ["preflight", "branch", "commit"]
+    assert _snapshot(root) == before
+
+
+def test_validate_rejects_format_spec() -> None:
+    with pytest.raises(HNFlowError, match="only allows bare"):
+        validate_strategy(
+            {
+                "branches": {
+                    "main": "main",
+                    "develop": "dev",
+                    "feature": "feat/{module:>10}/{task}-{slug}",
+                }
+            }
+        )
+
+
+def test_plan_reports_invalid_branch_name(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    (root / ".hnflow" / "git.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "provider": "git",
+                "branches": {
+                    "main": "main",
+                    "develop": "dev",
+                    "feature": "feat/{module}/{task}-{slug} bad",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = plan(root, "T0001")
+    assert result["ok"] is False
+    assert any("invalid branch name" in blocker for blocker in result["blockers"])
+
+
+def test_find_project_root_does_not_require_capability_groups(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / ".hnflow").mkdir()
+    (root / ".hnflow" / "git.json").write_text("{}", encoding="utf-8")
+    assert find_project_root(root) == root
+    assert find_project_root(root / ".hnflow") == root
+
+
+def test_plan_reports_tracked_and_untracked_changes(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    (root / "src" / "other.py").write_text("y = 1\n", encoding="utf-8")
+    _commit(root)
+    (root / "src" / "api.py").write_text("x = 3\n", encoding="utf-8")
+    (root / "src" / "other.py").write_text("y = 2\n", encoding="utf-8")
+    (root / "src" / "new.py").write_text("z = 1\n", encoding="utf-8")
+    result = plan(root, "T0001")
+    assert result["dirtyPaths"] == ["src/api.py", "src/new.py", "src/other.py"]
+    assert "api" in result["modules"]
+
+
+def test_plan_reports_rename_new_path(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _git(root, "mv", "src/api.py", "src/api2.py")
+    result = plan(root, "T0001")
+    assert result["dirtyPaths"] == ["src/api2.py"]
+
+
+def test_find_project_root_rejects_missing_explicit_root(tmp_path: Path) -> None:
+    with pytest.raises(HNFlowError, match="project root not found"):
+        find_project_root(tmp_path / "does-not-exist")
+
+
+def test_cli_rejects_missing_explicit_root(tmp_path: Path) -> None:
+    code = "import sys; from hnflow_stack.cli import main; raise SystemExit(main(sys.argv[1:]))"
+    missing = tmp_path / "does-not-exist"
+    result = subprocess.run(
+        [sys.executable, "-c", code, "delivery", "validate", "--root", str(missing)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "project root not found" in result.stderr
+
+
+def test_plan_reads_non_ascii_paths(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    target = root / "src" / "中文 文件.py"
+    target.write_text("x = 3\n", encoding="utf-8")
+    result = plan(root, "T0001")
+    assert "src/中文 文件.py" in result["dirtyPaths"]
+    assert "api" in result["modules"]
+
+
+def test_plan_sees_staged_files_without_head(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _git(root, "add", "src/api.py")
+    result = plan(root, "T0001")
+    assert "src/api.py" in result["dirtyPaths"]
+    assert "api" in result["modules"]
+
+
+def test_missing_strategy_is_a_readable_error(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    with pytest.raises(HNFlowError, match="missing git strategy"):
+        load_strategy(root)
+
+
+def test_affected_modules_follow_depends_on() -> None:
+    strategy = validate_strategy(
+        {
+            "branches": {"main": "main", "develop": "dev"},
+            "modules": {
+                "api": {"paths": ["services/api/**"]},
+                "web": {"paths": ["apps/web/**"], "dependsOn": ["api"]},
+            },
+        }
+    )
+    assert affected_modules(strategy, ["apps/web/page.ts"]) == ["api", "web"]
+
+
+def test_affected_modules_follow_transitive_depends_on() -> None:
+    strategy = validate_strategy(
+        {
+            "branches": {"main": "main", "develop": "dev"},
+            "modules": {
+                "db": {"paths": ["db/**"]},
+                "api": {"paths": ["services/api/**"], "dependsOn": ["db"]},
+                "web": {"paths": ["apps/web/**"], "dependsOn": ["api"]},
+            },
+        }
+    )
+    assert affected_modules(strategy, ["apps/web/page.ts"]) == ["api", "db", "web"]
+
+
+def test_unknown_dependency_is_rejected() -> None:
+    with pytest.raises(HNFlowError, match="unknown modules"):
+        validate_strategy(
+            {
+                "branches": {"main": "main", "develop": "dev"},
+                "modules": {"api": {"paths": ["api/**"], "dependsOn": ["db"]}},
+            }
+        )

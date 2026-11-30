@@ -1,17 +1,17 @@
 # HNFlow 开发计划
 
-- revision：104
+- revision：105
 - 更新：2026-11-30
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0052 已验收；M30a 完成，M30b 关闭，M31、M32、M33、M34、M35 完成。
-- 进行中：无。
+- 进行中：M36 P0a Git 策略与 `delivery plan`（T0053）。
 - 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
-- 下一步：建 M36 P0（分支策略、模块、delivery runner、AI/人工 review、`git-master` 同步）。
+- 下一步：M36 P0a 验收；之后 P0b 执行器（branch/commit/push/pr/ci）。
 - 待拍板：无。
-- 基线：常驻规则 7239B、技能索引 660 字（10 技能，§3）。
+- 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
 ## 1. 目标
 
@@ -60,11 +60,11 @@
 
 进行中：
 
-- 无。
+- M36 项目级 Git 工作流（P0a T0053：策略与只读 plan；P0b 执行器待建；ADR-0037）。
 
 下一步：
 
-- 建 M36 P0 L 契约：`.hnflow/git.json` 策略、`delivery plan/branch/commit/push/pr/ci`、模块表、S/M/L、AI review + 人工 review 单分支闭环；设计见 `docs/designs/git-workflow.md`。
+- M36 P0b：`delivery branch/commit/push/pr/ci/status`、模块测试与 review 闭环；P0a 只读 plan 已由 T0053 落地。
 
 未启动/阻塞：
 
@@ -75,7 +75,7 @@
 改动前后用同一方法量：
 
 - 常驻规则：`capability-groups/core/rules/` 中 `on_demand` 为假的文件字节和（`global.md` 2280 + `project-protocol.md` 4959 = 7239B）。
-- 技能索引：10 个 `SKILL.md` 的 `description` 字符和（660 字）。
+- 技能索引：12 个 `SKILL.md` 的 `description` 字符和（794 字）。
 - 启动读序：`hnflow-stack brief` 输出 + brief 指向的当前契约 + 相关设计 §5/§6，折 token（估算 `CJK/1.5 + ASCII/4`）。
 - 每轮固定开销：`▤` 预览的「规则」「技能」「MCP」三段字节数。
 
@@ -183,3 +183,4 @@
 | 102 | 2026-11-30 | T0051 验收归档：M34 Zeus 入口每次新建会话 |
 | 103 | 2026-11-30 | T0052 验收归档：任务范围、初始 Agent 与完成通知 |
 | 104 | 2026-11-30 | M34/M35 设计转 implemented；下一步 M36 P0 |
+| 105 | 2026-11-30 | M36 P0a 进入 review：`.hnflow/git.json`、`delivery validate/plan`、规范与技能 |

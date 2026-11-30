@@ -7,6 +7,14 @@ description: 需要提交或调查 git 历史时使用：原子提交、变基�
 
 **适用场景**：所有涉及提交操作、Git 历史排查的任务必须使用本技能。覆盖原子提交、暂存、提交信息规范、变基、压缩提交、fixup/autosquash、代码追溯、二分查找、引用日志、`git log -S/-G` 等能力，可解决 “谁编写了这段代码”“内容何时新增” 这类问题。普通代码编辑无需启用，仅当用户明确提出 Git 相关操作时使用。
 
+## 先读项目策略
+
+提交前读 `.hnflow/git.json`；分支创建、推送、PR、CI 在 P0b 执行器上线后交给 `delivery` / `git-workflow`，本技能负责执行器可用前的提交与历史调查。
+
+- 受保护分支：`main/master`、`dev/develop`、`release/*`。禁止直接提交、变基、force push。
+- 当前不在策略分支上时，先说明，不自行改分支模型。
+- 提交仍走 `hnflow-stack commit` 与 guard，不裸 `git commit`。
+
 ## 操作分类
 
 先判定请求所属类型：
@@ -34,8 +42,8 @@ git diff --staged --stat    # 已暂存变更统计
 git branch --show-current   # 当前分支
 git log -30 --oneline       # 最近30条提交摘要
 git rev-parse --abbrev-ref @{upstream}  # 上游分支
+git merge-base HEAD origin/dev          # 与集成分支的共同祖先
 git merge-base HEAD origin/main         # 与主干的共同祖先
-git merge-base HEAD origin/master
 ```
 
 若上游或主干分支不存在属于正常情况，可回退到可用分支或说明信息缺失，不得将查询失败当作结论依据。
@@ -56,11 +64,11 @@ PR 正文需要截图、终端图片作为证据时，遵循仓库内 `docs/refe
 
 4. 无关内容优先拆分为多个提交；仅当变更属于不可分割的同一功能，或用户明确要求单次提交时，才合并为一个提交。
 
-5. 按文件路径或代码块粒度暂存，确保每个提交仅包含对应原子组的内容。
+5. 按文件路径或代码块粒度暂存，确保每个提交仅包含对应原子组的内容；暂存后跑 `hnflow-stack guard --staged`。
 
 6. 每次提交前，通过 `git diff --staged --stat` 验证暂存内容准确。
 
-7. 按识别的风格撰写提交信息，提交后验证结果。
+7. 用 `hnflow-stack commit -m "<message>"` 提交（它先跑 guard 再提交）；不用裸 `git commit`，不手写 `--no-verify`。提交后验证结果。
 
 **分组规则**：
 

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "provider": "github",
+  "branches": {
+    "main": "main",
+    "develop": "dev",
+    "feature": "feat/{module}/{task}-{slug}",
+    "release": "release/{version}",
+    "hotfix": "hotfix/{task}"
+  },
+  "concurrency": {
+    "activeBranches": 1,
+    "merge": 1
+  },
+  "modules": {
+    "dsh": {
+      "paths": ["plugins/dsh/**"],
+      "tests": ["node test/run.mjs"],
+      "reviewers": []
+    },
+    "stack": {
+      "paths": ["src/hnflow_stack/**", "tests/**"],
+      "tests": ["python -m pytest tests -q"],
+      "reviewers": []
+    },
+    "core": {
+      "paths": ["capability-groups/core/**"],
+      "tests": ["python -m pytest tests/test_core_content.py -q"],
+      "reviewers": []
+    },
+    "docs": {
+      "paths": ["docs/**", "AGENTS.md", "ARCHITECTURE.md", "README.md"],
+      "tests": [],
+      "reviewers": []
+    },
+    "tools": {
+      "paths": ["tools/**"],
+      "tests": [],
+      "reviewers": []
+    }
+  },
+  "steps": [
+    "preflight",
+    "branch",
+    "commit",
+    "push",
+    "pr",
+    "ci",
+    "ai-review",
+    "human-review",
+    "merge"
+  ],
+  "stepsConfig": {}
+}
