@@ -19,6 +19,7 @@ from hnflow_stack.delivery import (
     find_project_root,
     load_strategy,
     plan as delivery_plan,
+    run_module_tests as delivery_run_tests,
     pr as delivery_pr,
     push as delivery_push,
     queue_acquire as delivery_queue_acquire,
@@ -369,6 +370,11 @@ def build_parser() -> argparse.ArgumentParser:
     delivery_plan.add_argument("--task", required=True, help="task id, e.g. T0053")
     delivery_plan.add_argument("--root", type=Path, default=None)
     delivery_plan.add_argument("--json", action="store_true")
+    delivery_test = delivery_sub.add_parser("test", help="run tests for affected modules and dependents")
+    delivery_test.add_argument("--task", required=True)
+    delivery_test.add_argument("--timeout", type=int, default=600)
+    delivery_test.add_argument("--root", type=Path, default=None)
+    delivery_test.add_argument("--json", action="store_true")
     delivery_branch_parser = delivery_sub.add_parser("branch", help="create or switch to the task branch")
     delivery_branch_parser.add_argument("--task", required=True)
     delivery_branch_parser.add_argument("--root", type=Path, default=None)
@@ -592,6 +598,18 @@ def _delivery(args: argparse.Namespace) -> int:
             verb = "created" if result.get("created") else "reused"
             print(f"worktree: {result['path']} ({verb if args.worktree_command == 'create' else 'removed'})")
         return 0
+    if args.delivery_command == "test":
+        result = delivery_run_tests(root, args.task, timeout=args.timeout)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(f"modules: {', '.join(result['modules']) or '-'}")
+            for entry in result["results"]:
+                print(f"{entry['module']}: {entry['command']} ({entry['code']})")
+                if entry["code"] != 0 and entry["output"]:
+                    print(entry["output"])
+            print("ok" if result["ok"] else "failed")
+        return 0 if result["ok"] else 1
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)

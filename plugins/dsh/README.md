@@ -163,6 +163,9 @@ pr 用 `gh` 创建/更新 PR，ci 只轮询 PR 的 required checks 到通过/失
 create 复用已有分支或从 base 新建，list 只读，remove 只删该任务分支且拒绝脏工作区。
 worktree 共享对象库，不复制仓库，也不管理端口/数据库隔离。
 
+`delivery test --task T####` 按改动路径运行受影响模块及其依赖方的测试命令；
+失败或超时立即停止并退出 1，不推远端、不改分支。
+
 Review 用 `delivery review record --task T#### --file <json>` 记录 AI 复核结论，再用
 `delivery review check --task T#### --require-human` 校验当前 head 的结论与 PR 人工批准；
 记录存放 `.hnflow/reviews/`，不进 git，head 变化后旧记录失效。

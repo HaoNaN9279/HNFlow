@@ -17,7 +17,7 @@ description: 任务交付阶段的 Git 工作流：feature → dev → release/m
 
 1. 读 `.hnflow/git.json`，跑 `hnflow-stack delivery plan --task T####`。
 2. 处理 plan 报的 blockers（无 remote、无 dev、detached）；dirty 范围与模块归属要自己核对。
-3. `delivery branch --task T####` 建/切分支；并行 feature 用 `delivery worktree create --task T####` 建独立工作区，完成后 `worktree remove`。实现提交走 `hnflow-stack commit`，不裸 `git commit`。
+3. `delivery branch --task T####` 建/切分支；并行 feature 用 `delivery worktree create --task T####` 建独立工作区，完成后 `worktree remove`。实现提交走 `hnflow-stack commit`，不裸 `git commit`。提交前跑 `delivery test --task T####`，执行受影响模块及其依赖方的测试。
 4. `delivery push`、`delivery pr`、`delivery ci` 按顺序执行；CI 只认 required checks。
 5. 独立复核产出 JSON 后用 `delivery review record --task T#### --file <json>` 落盘；`delivery review check --task T#### --require-human` 校验 AI 与人工结论。
 6. 合并前用 `delivery queue acquire --task T####` 取租约，`delivery queue check --task T#### --require-human` 通过后合并；完成后 `queue release`。`dev` 前进后其余 PR 必须 rebase 最新 `dev` 并重跑 CI。

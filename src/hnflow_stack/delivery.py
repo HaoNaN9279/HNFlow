@@ -16,6 +16,7 @@ import shutil
 import socket
 import string
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -1123,6 +1124,96 @@ def affected_modules(strategy: dict[str, Any], paths: Iterable[str]) -> list[str
                     matched.add(dependency)
                     changed = True
     return sorted(matched)
+
+
+def impacted_modules(strategy: dict[str, Any], paths: Iterable[str]) -> list[str]:
+    """Return changed modules, their dependencies and their dependents."""
+    matched = set(affected_modules(strategy, paths))
+    changed = True
+    while changed:
+        changed = False
+        for name, module in strategy["modules"].items():
+            if name in matched:
+                continue
+            if matched.intersection(module["dependsOn"]):
+                matched.add(name)
+                changed = True
+    return sorted(matched)
+
+
+def _project_python(root: Path) -> str:
+    candidates = [
+        root / ".venv" / "Scripts" / "python.exe",
+        root / ".venv" / "bin" / "python",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
+def run_module_tests(
+    root: Path,
+    task_id: str,
+    *,
+    timeout: int = 600,
+) -> dict[str, Any]:
+    """Run the tests of affected modules and everything that depends on them."""
+    strategy = load_strategy(root)
+    task = _task(root, task_id)
+    modules = impacted_modules(strategy, _changed_paths(root))
+    results: list[dict[str, Any]] = []
+    ok = True
+    python = _project_python(root)
+    for name in modules:
+        for command in strategy["modules"][name]["tests"]:
+            resolved = command.replace("{python}", f'"{python}"')
+            started = time.monotonic()
+            try:
+                completed = subprocess.run(
+                    resolved,
+                    cwd=root,
+                    shell=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                    timeout=timeout,
+                    env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                )
+                code = completed.returncode
+                output = (completed.stdout or "") + (completed.stderr or "")
+            except subprocess.TimeoutExpired as error:
+                code = 124
+                stdout = error.stdout or ""
+                stderr = error.stderr or ""
+                if isinstance(stdout, bytes):
+                    stdout = stdout.decode("utf-8", "replace")
+                if isinstance(stderr, bytes):
+                    stderr = stderr.decode("utf-8", "replace")
+                output = f"timed out after {timeout}s\n{stdout}{stderr}"
+            except OSError as error:
+                code = 127
+                output = str(error)
+            duration = int((time.monotonic() - started) * 1000)
+            text = output.strip()
+            if len(text) > 4000:
+                text = text[-4000:]
+            results.append(
+                {
+                    "module": name,
+                    "command": command,
+                    "code": code,
+                    "durationMs": duration,
+                    "output": text,
+                }
+            )
+            if code != 0:
+                ok = False
+                break
+        if not ok:
+            break
+    return {"ok": ok, "task": task["id"], "modules": modules, "results": results}
 
 
 def _slug(title: str, task_id: str) -> str:

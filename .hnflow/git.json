@@ -15,17 +15,17 @@
   "modules": {
     "dsh": {
       "paths": ["plugins/dsh/**"],
-      "tests": ["node test/run.mjs"],
+      "tests": ["node plugins/dsh/test/run.mjs"],
       "reviewers": []
     },
     "stack": {
       "paths": ["src/hnflow_stack/**", "tests/**"],
-      "tests": ["python -m pytest tests -q"],
+      "tests": ["{python} pytest-sandbox.py tests -q"],
       "reviewers": []
     },
     "core": {
       "paths": ["capability-groups/core/**"],
-      "tests": ["python -m pytest tests/test_core_content.py -q"],
+      "tests": ["{python} pytest-sandbox.py tests/test_core_content.py -q"],
       "reviewers": []
     },
     "docs": {

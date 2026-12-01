@@ -104,6 +104,10 @@ AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由�
 
 `hnflow-stack delivery queue check --task T#### [--require-human]` 要求当前任务持有未过期租约（`queue-empty`/`queue-expired`/`queue-not-owner`），并汇总 plan/review 的 blocker；分支落后 `base` 时追加 `branch-behind-<base>:<n>`。只读，不合并。租约文件、锁文件与 `.hnflow/reviews/` 属于运行态，不进入 `plan` 的 `dirtyPaths`，也不得提交。
 
+### test
+
+`hnflow-stack delivery test --task T#### [--timeout 600] [--json]` 按当前改动路径匹配模块，连同这些模块的 `dependsOn` 依赖与依赖它们的模块，依次执行各模块的 `tests` 命令。命令在仓库根执行；任一命令非零或超时即停止，退出 1；`--json` 输出 `modules`、`results[{module,command,code,durationMs,output}]`。命令里的 `{python}` 会替换为项目 `.venv` 的解释器；没有 `.venv` 时用运行 CLI 的解释器。不推远端、不改分支、不写账本。
+
 ### worktree
 
 `hnflow-stack delivery worktree create --task T####` 在仓库同级 `<repo>-wt/<task>` 创建任务分支的 worktree；分支不存在时从 `base` 新建，已存在则直接挂载。已存在同分支 worktree 时复用并返回 `created:false`，不复制仓库。`delivery worktree list` 解析 `git worktree list --porcelain`，返回 path/branch/head。`delivery worktree remove --task T####` 只删除该任务分支的 worktree，脏工作区由 git 拒绝，随后 `worktree prune`。命令不合并、不改任务状态，也不管理端口/数据库隔离。

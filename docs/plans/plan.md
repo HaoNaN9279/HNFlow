@@ -1,13 +1,13 @@
 # HNFlow 开发计划
 
-- revision：118
+- revision：119
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0057 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0 完成。
-- 进行中：M36 P1 worktree 隔离（T0058 实现中）；队列锁与并发上限已验收（T0057）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0058 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0 完成。
+- 进行中：M36 P1 模块依赖集成测试（T0059）；队列锁与 worktree 已验收（T0057、T0058）。
 - 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
 - 下一步：T0058 验收后做模块依赖集成测试。
 - 待拍板：无。
@@ -60,11 +60,11 @@
 
 进行中：
 
-- M36 项目级 Git 工作流（P0 T0053–T0056 已验收；P1 队列锁 T0057 已验收，worktree T0058 实现中；ADR-0037）。
+- M36 项目级 Git 工作流（P0 T0053–T0056 已验收；P1 队列锁 T0057、worktree T0058 已验收，模块测试 T0059 实现中；ADR-0037）。
 
 下一步：
 
-- T0058 验收后：模块依赖集成测试（P1 剩余）。
+- T0059 验收后：M36 P1 收尾，进入 P2 worktree 并行与 merge queue。
 
 未启动/阻塞：
 
@@ -197,3 +197,4 @@
 | 116 | 2026-12-01 | T0057 验收归档：M36 P1 合并队列锁与并发上限 |
 | 117 | 2026-12-01 | M36 P1 worktree 隔离进入 review（T0058）：`delivery worktree create/list/remove`，兄弟目录、复用分支、拒绝脏树 |
 | 118 | 2026-12-01 | T0058 验收归档：M36 P1 worktree 隔离 |
+| 119 | 2026-12-01 | M36 P1 模块依赖集成测试进入 review（T0059）：`delivery test --task` 运行受影响模块及依赖方 |

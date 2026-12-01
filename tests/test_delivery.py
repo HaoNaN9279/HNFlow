@@ -958,6 +958,141 @@ def test_worktree_create_ignores_missing_remote(tmp_path: Path) -> None:
     assert created["created"] is True
 
 
+def _python(code: str) -> str:
+    return f'"{sys.executable}" -c "{code}"'
+
+
+def _write_strategy(root: Path, modules: dict[str, dict[str, object]]) -> None:
+    strategy = json.loads((root / ".hnflow" / "git.json").read_text(encoding="utf-8"))
+    strategy["modules"] = modules
+    (root / ".hnflow" / "git.json").write_text(
+        json.dumps(strategy, indent=2), encoding="utf-8"
+    )
+
+
+def test_impacted_modules_includes_dependents() -> None:
+    strategy = {
+        "modules": {
+            "api": {"paths": ["src/api*"], "tests": [], "dependsOn": []},
+            "web": {"paths": ["src/web*"], "tests": [], "dependsOn": ["api"]},
+            "docs": {"paths": ["docs/*"], "tests": [], "dependsOn": []},
+        }
+    }
+    assert delivery_module.impacted_modules(strategy, ["src/api.py"]) == ["api", "web"]
+
+
+def test_run_module_tests_runs_dependents(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {"paths": ["src/api*"], "tests": [_python("print('api')")], "dependsOn": []},
+            "web": {"paths": ["src/web*"], "tests": [_python("print('web')")], "dependsOn": ["api"]},
+        },
+    )
+    (root / "src" / "web.py").write_text("y = 1\n", encoding="utf-8")
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    result = delivery_module.run_module_tests(root, "T0001")
+    assert result["ok"] is True
+    assert result["modules"] == ["api", "web"]
+    assert [entry["module"] for entry in result["results"]] == ["api", "web"]
+
+
+def test_run_module_tests_stops_on_failure(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": [_python("import sys; sys.exit(3)")],
+                "dependsOn": [],
+            },
+            "web": {"paths": ["src/web*"], "tests": [_python("print('web')")], "dependsOn": ["api"]},
+        },
+    )
+    (root / "src" / "web.py").write_text("y = 1\n", encoding="utf-8")
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    result = delivery_module.run_module_tests(root, "T0001")
+    assert result["ok"] is False
+    assert len(result["results"]) == 1
+    assert result["results"][0]["code"] == 3
+
+
+def test_run_module_tests_timeout(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": [_python("import time; time.sleep(2)")],
+                "dependsOn": [],
+            }
+        },
+    )
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    result = delivery_module.run_module_tests(root, "T0001", timeout=1)
+    assert result["ok"] is False
+    assert result["results"][0]["code"] == 124
+    assert "timed out" in result["results"][0]["output"]
+
+
+def test_run_module_tests_without_modules(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(root, {})
+    result = delivery_module.run_module_tests(root, "T0001")
+    assert result == {"ok": True, "task": "T0001", "modules": [], "results": []}
+
+
+def test_run_module_tests_substitutes_python_placeholder(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": ["{python} -c \"print('ok')\""],
+                "dependsOn": [],
+            }
+        },
+    )
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    result = delivery_module.run_module_tests(root, "T0001")
+    assert result["ok"] is True
+    assert result["results"][0]["code"] == 0
+
+
+def test_cli_delivery_test_reports_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": [_python("import sys; sys.exit(2)")],
+                "dependsOn": [],
+            }
+        },
+    )
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    code = main(["delivery", "test", "--task", "T0001", "--root", str(root), "--json"])
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is False
+    assert payload["results"][0]["code"] == 2
+
+
+
+
 
 
 
