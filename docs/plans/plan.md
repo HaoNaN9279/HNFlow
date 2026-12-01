@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：117
+- revision：118
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -196,3 +196,4 @@
 | 115 | 2026-12-01 | M36 P1 队列锁与并发上限进入 review（T0057）：`delivery queue acquire/release/status/check`、branch 上限 |
 | 116 | 2026-12-01 | T0057 验收归档：M36 P1 合并队列锁与并发上限 |
 | 117 | 2026-12-01 | M36 P1 worktree 隔离进入 review（T0058）：`delivery worktree create/list/remove`，兄弟目录、复用分支、拒绝脏树 |
+| 118 | 2026-12-01 | T0058 验收归档：M36 P1 worktree 隔离 |

@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0058 | M36 P1 worktree 隔离 | delivery worktree create/list/remove 可用；按任务分支创建兄弟 worktree，不复制仓库；脏 worktree 拒绝删除；测试覆盖创建、复用、列表、拒绝与清理 | 88d3934 | HaoNaN 2026-12-01 |
 | T0057 | M36 P1 合并队列锁与并发上限 | feature 分支创建受 activeBranches 限制；delivery queue acquire/status/release/check 串行化合并锁，过期锁可回收；check 汇总分支、review、落后 dev；测试覆盖… | e37ff91 | HaoNaN 2026-12-01 |
 | T0056 | M36 P0 review 记录与 gate | AI 复核可落盘并按 head 失效；review check 汇总 AI 记录与 PR 人工批准；fail 阻断、concern 需人工；测试覆盖记录、失效、阻断与人工门 | a0df991 | HaoNaN 2026-12-01 |
 | T0055 | M36 P0b 远端交付 push/pr/ci | delivery push/pr/ci 可用；push 不 force 且拒绝受保护分支；PR 正文带任务与模块；CI 按 required checks 轮询并可超时 | 7c55999 | HaoNaN 2026-11-30 |
