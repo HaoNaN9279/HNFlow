@@ -27,6 +27,9 @@ from hnflow_stack.delivery import (
     queue_status as delivery_queue_status,
     record_review as delivery_record_review,
     status as delivery_status,
+    worktree_create as delivery_worktree_create,
+    worktree_list as delivery_worktree_list,
+    worktree_remove as delivery_worktree_remove,
 )
 from hnflow_stack.bindings import (
     DEFAULT_AGENT,
@@ -428,6 +431,21 @@ def build_parser() -> argparse.ArgumentParser:
     queue_check.add_argument("--require-human", action="store_true")
     queue_check.add_argument("--root", type=Path, default=None)
     queue_check.add_argument("--json", action="store_true")
+    delivery_worktree = delivery_sub.add_parser(
+        "worktree", help="create, list or remove task worktrees"
+    )
+    worktree_sub = delivery_worktree.add_subparsers(dest="worktree_command", required=True)
+    worktree_create = worktree_sub.add_parser("create", help="create the task worktree")
+    worktree_create.add_argument("--task", required=True)
+    worktree_create.add_argument("--root", type=Path, default=None)
+    worktree_create.add_argument("--json", action="store_true")
+    worktree_list = worktree_sub.add_parser("list", help="list git worktrees")
+    worktree_list.add_argument("--root", type=Path, default=None)
+    worktree_list.add_argument("--json", action="store_true")
+    worktree_remove = worktree_sub.add_parser("remove", help="remove the task worktree")
+    worktree_remove.add_argument("--task", required=True)
+    worktree_remove.add_argument("--root", type=Path, default=None)
+    worktree_remove.add_argument("--json", action="store_true")
 
     return parser
 
@@ -552,6 +570,25 @@ def _delivery(args: argparse.Namespace) -> int:
         else:
             print(f"queue: {'ok' if result['ok'] else 'blocked'}; blockers: {', '.join(result['blockers']) or '-'}")
         return 0 if result.get("ok", True) else 1
+    if args.delivery_command == "worktree":
+        if args.worktree_command == "list":
+            entries = delivery_worktree_list(root)
+            if args.json:
+                print(json.dumps({"ok": True, "worktrees": entries}, ensure_ascii=False, indent=2))
+            else:
+                for entry in entries:
+                    print(f"{entry.get('path')}  {entry.get('branch', '(detached)')}")
+            return 0
+        if args.worktree_command == "create":
+            result = delivery_worktree_create(root, args.task)
+        else:
+            result = delivery_worktree_remove(root, args.task)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            verb = "created" if result.get("created") else "reused"
+            print(f"worktree: {result['path']} ({verb if args.worktree_command == 'create' else 'removed'})")
+        return 0
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)

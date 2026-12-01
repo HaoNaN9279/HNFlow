@@ -897,5 +897,35 @@ def test_queue_release_reports_invalid_lease(tmp_path: Path) -> None:
         delivery_module.queue_release(root, "T0001")
 
 
+def test_worktree_create_list_reuse_and_remove(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    created = delivery_module.worktree_create(root, "T0001")
+    assert created["created"] is True
+    assert Path(created["path"]).is_dir()
+    assert created["branch"] == "feat/api/T0001-add-api-route"
+    listed = delivery_module.worktree_list(root)
+    assert any(
+        Path(item["path"]).resolve() == Path(created["path"]).resolve()
+        for item in listed
+    )
+    reused = delivery_module.worktree_create(root, "T0001")
+    assert reused["created"] is False
+    assert reused["path"] == created["path"]
+    delivery_module.worktree_remove(root, "T0001")
+    assert not Path(created["path"]).exists()
+
+
+def test_worktree_remove_refuses_dirty_tree(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    created = delivery_module.worktree_create(root, "T0001")
+    dirty = Path(created["path"]) / "dirty.txt"
+    dirty.write_text("dirty\n", encoding="utf-8")
+    with pytest.raises(HNFlowError, match="contains modified or untracked files"):
+        delivery_module.worktree_remove(root, "T0001")
+
+
+
 
 

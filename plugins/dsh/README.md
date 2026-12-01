@@ -159,6 +159,10 @@ pr 用 `gh` 创建/更新 PR，ci 只轮询 PR 的 required checks 到通过/失
 `delivery queue acquire/release/status/check` 用 `.hnflow/delivery-queue.json` 的本地租约串行化合并窗口；
 `branch` 新建 feature 分支受 `concurrency.activeBranches` 限制。租约不自动合并，也不替代人工 review。
 
+`delivery worktree create/list/remove` 管理任务分支的兄弟 worktree（`<repo>-wt/<task>`）：
+create 复用已有分支或从 base 新建，list 只读，remove 只删该任务分支且拒绝脏工作区。
+worktree 共享对象库，不复制仓库，也不管理端口/数据库隔离。
+
 Review 用 `delivery review record --task T#### --file <json>` 记录 AI 复核结论，再用
 `delivery review check --task T#### --require-human` 校验当前 head 的结论与 PR 人工批准；
 记录存放 `.hnflow/reviews/`，不进 git，head 变化后旧记录失效。

@@ -703,6 +703,82 @@ def check_review(
     }
 
 
+def worktree_base(root: Path) -> Path:
+    """Return the sibling directory that holds task worktrees."""
+    return root.parent / f"{root.name}-wt"
+
+
+def worktree_path(root: Path, task_id: str) -> Path:
+    return worktree_base(root) / task_id
+
+
+def worktree_list(root: Path) -> list[dict[str, Any]]:
+    """List git worktrees without modifying the repository."""
+    output = _git(root, "worktree", "list", "--porcelain")
+    entries: list[dict[str, Any]] = []
+    current: dict[str, Any] = {}
+    for line in output.splitlines():
+        if not line:
+            if current:
+                entries.append(current)
+                current = {}
+            continue
+        key, _, value = line.partition(" ")
+        if key == "worktree":
+            current["path"] = value
+        elif key == "HEAD":
+            current["head"] = value
+        elif key == "branch":
+            current["branch"] = value.removeprefix("refs/heads/")
+        elif key in {"detached", "bare"}:
+            current[key] = True
+    if current:
+        entries.append(current)
+    return entries
+
+
+def worktree_create(root: Path, task_id: str) -> dict[str, Any]:
+    """Create (or reuse) a sibling worktree for the task branch."""
+    data = plan(root, task_id)
+    if data["blockers"]:
+        raise _error(f"cannot create worktree: {'; '.join(data['blockers'])}")
+    branch_name = data["branch"]
+    target = worktree_path(root, task_id)
+    for entry in worktree_list(root):
+        if entry.get("branch") == branch_name:
+            return {
+                "ok": True,
+                "path": str(Path(entry["path"]).resolve()),
+                "branch": branch_name,
+                "created": False,
+            }
+    if target.exists():
+        raise _error(f"worktree path already exists: {target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{branch_name}")
+    except HNFlowError:
+        _run(root, "worktree", "add", "-b", branch_name, str(target), data["base"])
+    else:
+        _run(root, "worktree", "add", str(target), branch_name)
+    return {"ok": True, "path": str(target.resolve()), "branch": branch_name, "created": True}
+
+
+def worktree_remove(root: Path, task_id: str) -> dict[str, Any]:
+    """Remove the worktree attached to the task branch; refuse dirty trees."""
+    data = plan(root, task_id)
+    branch_name = data["branch"]
+    entry = next(
+        (item for item in worktree_list(root) if item.get("branch") == branch_name),
+        None,
+    )
+    if entry is None:
+        raise _error(f"no worktree for {task_id} ({branch_name})")
+    _run(root, "worktree", "remove", entry["path"])
+    _run(root, "worktree", "prune")
+    return {"ok": True, "path": entry["path"], "branch": branch_name}
+
+
 def status(root: Path, task_id: str) -> dict[str, Any]:
     """Report branch, dirty paths, ahead/behind and GitHub PR state."""
     data = plan(root, task_id)

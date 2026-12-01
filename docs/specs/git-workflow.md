@@ -104,6 +104,10 @@ AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由�
 
 `hnflow-stack delivery queue check --task T#### [--require-human]` 要求当前任务持有未过期租约（`queue-empty`/`queue-expired`/`queue-not-owner`），并汇总 plan/review 的 blocker；分支落后 `base` 时追加 `branch-behind-<base>:<n>`。只读，不合并。租约文件、锁文件与 `.hnflow/reviews/` 属于运行态，不进入 `plan` 的 `dirtyPaths`，也不得提交。
 
+### worktree
+
+`hnflow-stack delivery worktree create --task T####` 在仓库同级 `<repo>-wt/<task>` 创建任务分支的 worktree；分支不存在时从 `base` 新建，已存在则直接挂载。已存在同分支 worktree 时复用并返回 `created:false`，不复制仓库。`delivery worktree list` 解析 `git worktree list --porcelain`，返回 path/branch/head。`delivery worktree remove --task T####` 只删除该任务分支的 worktree，脏工作区由 git 拒绝，随后 `worktree prune`。命令不合并、不改任务状态，也不管理端口/数据库隔离。
+
 ## 与 flow 的边界
 
 `branch/commit/push/PR/CI` 是确定性动作，由 `delivery` runner 执行；flow 只编排 AI review、人工 gate、合并批准。P2 才注册可选 `delivery` 节点。
