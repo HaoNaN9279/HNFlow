@@ -1194,7 +1194,16 @@ def _run_with_timeout(command: str, root: Path, timeout: int) -> tuple[int, str]
         return process.returncode, output
     except subprocess.TimeoutExpired:
         _kill_process_tree(process)
-        output, _ = process.communicate()
+        try:
+            output, _ = process.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            if process.stdout is not None:
+                process.stdout.close()
+            try:
+                process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+            output = "process tree did not exit; stdout closed"
         return 124, f"timed out after {timeout}s\n{output}"
 
 

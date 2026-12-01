@@ -45,5 +45,5 @@ change_kind: feature
 - 看三处：`delivery.py` 的 `impacted_modules`/`run_module_tests`、`cli.py` 的 `delivery test`、`tests/test_delivery.py` 的模块测试用例。
 - 复现：`pytest-sandbox.py tests/test_delivery.py -q`。
 - 没碰：远端合并队列、端口/数据库隔离。
-- 偏差：测试命令按模块顺序串行，失败即停；超时默认 600s。
+- 偏差：测试命令按模块顺序串行，失败即停；超时默认 600s，杀进程组后最多再等 2s，脱离组的子进程可能残留但命令有界返回。
 - code_review: skip；user_surface: true；change_kind: feature。
