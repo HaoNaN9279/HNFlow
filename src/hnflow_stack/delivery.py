@@ -18,6 +18,7 @@ import socket
 import string
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -1176,35 +1177,37 @@ def _run_with_timeout(command: str, root: Path, timeout: int) -> tuple[int, str]
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
-    process = subprocess.Popen(
-        command,
-        cwd=root,
-        shell=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        **kwargs,
-    )
-    try:
-        output, _ = process.communicate(timeout=timeout)
-        return process.returncode, output
-    except subprocess.TimeoutExpired:
-        _kill_process_tree(process)
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as sink:
+        process = subprocess.Popen(
+            command,
+            cwd=root,
+            shell=True,
+            stdin=subprocess.DEVNULL,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            **kwargs,
+        )
+        code = process.returncode
+        timed_out = False
         try:
-            output, _ = process.communicate(timeout=2)
+            code = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            if process.stdout is not None:
-                process.stdout.close()
+            timed_out = True
+            _kill_process_tree(process)
             try:
-                process.wait(timeout=1)
+                code = process.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                pass
-            output = "process tree did not exit; stdout closed"
+                process.kill()
+                try:
+                    code = process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    code = 124
+        sink.seek(0)
+        output = sink.read()
+    if timed_out:
         return 124, f"timed out after {timeout}s\n{output}"
+    return code, output
 
 
 def run_module_tests(

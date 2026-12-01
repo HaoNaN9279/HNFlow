@@ -1049,6 +1049,36 @@ def test_run_module_tests_timeout(tmp_path: Path) -> None:
     assert not (root / "marker.txt").exists()
 
 
+def test_run_module_tests_timeout_survives_detached_child(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": [
+                    _python(
+                        "import subprocess,sys,time;"
+                        "flags=0x00000200 if sys.platform=='win32' else 0;"
+                        "kwargs={'creationflags':flags} if sys.platform=='win32' else {'start_new_session':True};"
+                        "subprocess.Popen([sys.executable,'-c','import time; time.sleep(5)'],**kwargs);"
+                        "time.sleep(30)"
+                    )
+                ],
+                "dependsOn": [],
+            }
+        },
+    )
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    started = time.monotonic()
+    result = delivery_module.run_module_tests(root, "T0001", timeout=1)
+    elapsed = time.monotonic() - started
+    assert result["ok"] is False
+    assert result["results"][0]["code"] == 124
+    assert elapsed < 5
+
+
 def test_run_module_tests_without_modules(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _commit(root)
