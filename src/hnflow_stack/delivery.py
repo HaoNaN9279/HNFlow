@@ -740,42 +740,63 @@ def worktree_list(root: Path) -> list[dict[str, Any]]:
 def worktree_create(root: Path, task_id: str) -> dict[str, Any]:
     """Create (or reuse) a sibling worktree for the task branch."""
     data = plan(root, task_id)
-    if data["blockers"]:
-        raise _error(f"cannot create worktree: {'; '.join(data['blockers'])}")
-    branch_name = data["branch"]
+    hard = [blocker for blocker in data["blockers"] if "remote" not in blocker]
+    if hard:
+        raise _error(f"cannot create worktree: {hard[0]}")
+    task_id = data["task"]["id"]
+    branch_name = _task_branch(root, task_id, data["branch"], data["currentBranch"])
     target = worktree_path(root, task_id)
     for entry in worktree_list(root):
-        if entry.get("branch") == branch_name:
+        if entry.get("branch") != branch_name:
+            continue
+        if Path(entry["path"]).is_dir():
             return {
                 "ok": True,
                 "path": str(Path(entry["path"]).resolve()),
                 "branch": branch_name,
                 "created": False,
             }
+        _run(root, "worktree", "prune")
     if target.exists():
         raise _error(f"worktree path already exists: {target}")
-    target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        _git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{branch_name}")
-    except HNFlowError:
-        _run(root, "worktree", "add", "-b", branch_name, str(target), data["base"])
-    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise _error(f"cannot create worktree directory: {exc}") from exc
+    branch_exists = subprocess.run(
+        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch_name}"],
+        cwd=root,
+        capture_output=True,
+    ).returncode == 0
+    if branch_exists:
         _run(root, "worktree", "add", str(target), branch_name)
+    else:
+        strategy = load_strategy(root)
+        limit = strategy["concurrency"]["activeBranches"]
+        active = _active_feature_branches(root, strategy)
+        if len(active) >= limit:
+            raise _error(
+                f"active branch limit reached ({limit}): {', '.join(active)}; "
+                "merge or release one before starting another"
+            )
+        _run(root, "worktree", "add", "-b", branch_name, str(target), data["base"])
     return {"ok": True, "path": str(target.resolve()), "branch": branch_name, "created": True}
 
 
 def worktree_remove(root: Path, task_id: str) -> dict[str, Any]:
     """Remove the worktree attached to the task branch; refuse dirty trees."""
     data = plan(root, task_id)
-    branch_name = data["branch"]
+    task_id = data["task"]["id"]
+    branch_name = _task_branch(root, task_id, data["branch"], data["currentBranch"])
     entry = next(
         (item for item in worktree_list(root) if item.get("branch") == branch_name),
         None,
     )
     if entry is None:
         raise _error(f"no worktree for {task_id} ({branch_name})")
+    if Path(entry["path"]).resolve() == root.resolve():
+        raise _error("refusing to remove the main working tree")
     _run(root, "worktree", "remove", entry["path"])
-    _run(root, "worktree", "prune")
     return {"ok": True, "path": entry["path"], "branch": branch_name}
 
 
@@ -1113,6 +1134,8 @@ def _slug(title: str, task_id: str) -> str:
 
 
 def _task(root: Path, task_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"T\d{4}", task_id):
+        raise _error(f"invalid task id: {task_id}")
     path = root / ".tasks" / f"{task_id}.md"
     if not path.is_file():
         matches = sorted((root / ".tasks").glob(f"{task_id}-*.md"))

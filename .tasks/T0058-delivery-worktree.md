@@ -40,7 +40,7 @@ change_kind: feature
 
 ## 评审卡
 
-- 结论：实现完成，237 passed / 4 skipped；worktree create/list/remove 与脏树拒绝已覆盖，待复核。
+- 结论：实现完成，240 passed / 4 skipped；复用失效目录会 prune 重建，新建分支受 activeBranches 限制，已有任务分支复用，主工作区拒绝删除，待复核。
 - 看三处：`delivery.py` 的 `worktree_*`、`cli.py` 的 worktree 子命令、`tests/test_delivery.py` 的创建/复用/脏树用例。
 - 复现：`pytest-sandbox.py tests/test_delivery.py -q`。
 - 没碰：端口/数据库隔离、自动合并、平台 merge queue。

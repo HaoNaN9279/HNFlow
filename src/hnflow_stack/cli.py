@@ -577,7 +577,10 @@ def _delivery(args: argparse.Namespace) -> int:
                 print(json.dumps({"ok": True, "worktrees": entries}, ensure_ascii=False, indent=2))
             else:
                 for entry in entries:
-                    print(f"{entry.get('path')}  {entry.get('branch', '(detached)')}")
+                    label = entry.get("branch")
+                    if label is None:
+                        label = "(bare)" if entry.get("bare") else "(detached)"
+                    print(f"{entry.get('path')}  {label}")
             return 0
         if args.worktree_command == "create":
             result = delivery_worktree_create(root, args.task)

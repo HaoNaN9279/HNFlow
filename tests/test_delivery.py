@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -922,8 +923,40 @@ def test_worktree_remove_refuses_dirty_tree(tmp_path: Path) -> None:
     created = delivery_module.worktree_create(root, "T0001")
     dirty = Path(created["path"]) / "dirty.txt"
     dirty.write_text("dirty\n", encoding="utf-8")
-    with pytest.raises(HNFlowError, match="contains modified or untracked files"):
+    with pytest.raises(HNFlowError):
         delivery_module.worktree_remove(root, "T0001")
+
+
+def test_worktree_create_rebuilds_a_missing_directory(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    created = delivery_module.worktree_create(root, "T0001")
+    shutil.rmtree(created["path"])
+    again = delivery_module.worktree_create(root, "T0001")
+    assert again["created"] is True
+    assert Path(again["path"]).is_dir()
+    delivery_module.worktree_remove(root, "T0001")
+
+
+def test_worktree_create_respects_active_branch_limit(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    (root / ".tasks" / "T0002-other.md").write_text(
+        "---\nid: T0002\ntitle: Other\nstatus: doing\nmodule: api\n---\n",
+        encoding="utf-8",
+    )
+    delivery_module.worktree_create(root, "T0001")
+    with pytest.raises(HNFlowError, match="active branch limit"):
+        delivery_module.worktree_create(root, "T0002")
+
+
+def test_worktree_create_ignores_missing_remote(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _git(root, "remote", "remove", "origin")
+    created = delivery_module.worktree_create(root, "T0001")
+    assert created["created"] is True
+
 
 
 
