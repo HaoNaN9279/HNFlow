@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：127
+- revision：128
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0059 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0/P1 完成。
-- 进行中：M36 P2 `git-policy` 漂移检查（T0060）；`discover`/`doctor`/`plan --check`。
-- 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
-- 下一步：T0060 验收后，评估 P2 可选 `delivery` flow 节点；其余 Git 工作流收尾。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流（ADR-0011 至 ADR-0037）；T0019–T0060 已验收；M30a 完成，M30b 关闭，M31–M36 完成。
+- 进行中：无。
+- 进行中的设计：无；`docs/designs/git-workflow.md` 已 `implemented`。
+- 下一步：无进行中里程碑；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
@@ -60,11 +60,11 @@
 
 进行中：
 
-- M36 项目级 Git 工作流（P0 T0053–T0056、P1 T0057–T0059 已验收；P2 `discover`/`doctor` 在 T0060；ADR-0037）。
+- M36 项目级 Git 工作流（P0–P2 已验收：T0053–T0060；flow 节点不做，P3 不排期；ADR-0037）。
 
 下一步：
 
-- T0060 验收后，评估 P2 可选 `delivery` flow 节点；M36 收尾。
+- 无进行中里程碑；新工作由用户指定。
 
 未启动/阻塞：
 
@@ -206,3 +206,4 @@
 | 125 | 2026-12-01 | M36 P2 策略发现与漂移检查进入 review（T0060）：`delivery discover`、`doctor`、`plan --check` |
 | 126 | 2026-12-01 | T0060 复核 PASS；provider 读 remote、空 CI 目录不算配置、`--check --json` 仅报结果 |
 | 127 | 2026-12-01 | T0060 验收归档：M36 P2 策略发现与漂移检查 |
+| 128 | 2026-12-01 | 关闭 M36：delivery flow 节点不做（D0047），P3 不排期；`git-workflow.md` 转 implemented |

@@ -1,7 +1,7 @@
 ---
 topic: git-workflow
 title: 项目级 Git 工作流
-status: decided
+status: implemented
 updated: 2026-11-30
 related: [ADR-0019, ADR-0021, ADR-0027, ADR-0036]
 ---
@@ -292,7 +292,7 @@ Unity 插件是消费者：
 - 用 `agent` 节点代替 shell；
 - 把 task-loop 整体改写成 flow。
 
-P2 可注册确定性的 `delivery` flow 节点，包装 §4.4 runner；flow 只编排 review/gate/merge 决策。项目可覆盖 flow JSON 与 prompt，但不得绕过保护和人工 review。
+P2 原计划注册确定性的 `delivery` flow 节点包装 §4.4 runner；实现前发现插件扩展节点只允许进程内确定性函数，禁止 spawn/网络/脚本，无法调用 git/gh，故不做（D0047）。flow 仍只编排 review/gate/merge 判断，确定性动作走 CLI runner。
 
 ## 5. 未决问题
 
@@ -318,10 +318,10 @@ P2 可注册确定性的 `delivery` flow 节点，包装 §4.4 runner；flow 只
 
 - **P0**：`.hnflow/git.json` 策略、`delivery plan/branch/commit/push/pr/ci`、模块表、S/M/L、AI review + 人工 review 单分支闭环。
 - **P1**：worktree 管理、多 feature 串行合并、`delivery queue`、`activeBranches` 上限、模块依赖集成测试。
-- **P2**：`git-policy` 技能与 `discover/validate/doctor`、可选 `delivery` flow 节点。
-- **P3**：GitLab 等 provider 适配、PR 预览环境集成。
+- **P2**：`git-policy` 技能与 `discover/validate/doctor` 已实现（T0060）；可选 `delivery` flow 节点不做（D0047）。
+- **P3**：GitLab 等 provider 适配、PR 预览环境集成；不排期（D0047）。
 
-当前进度：P0 的策略与 `delivery plan/branch/commit/push/pr/ci` 已实现（T0053–T0055）；P0 的 AI review + 人工 review 闭环尚未实现。
+当前进度：P0–P2 已实现并验收（T0053–T0060）；M36 关闭。P3 不排期。
 
 首个 L 契约建议 scope：
 
