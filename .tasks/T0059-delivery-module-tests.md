@@ -41,7 +41,7 @@ change_kind: feature
 
 ## 评审卡
 
-- 结论：实现完成，251 passed / 4 skipped；超时输出改临时文件（无读线程），杀进程组后等待有界；普通超时与脱离进程组的孙进程均实测在 2s 内返回；依赖闭包、传递依赖方、失败、多命令、`.venv` 与 CLI 退出码已覆盖，待复核。
+- 结论：实现完成，251 passed / 4 skipped；超时输出改临时文件（无读线程），杀进程组后等待有界；普通超时与脱离进程组的孙进程均实测在 2s 内返回；依赖闭包、传递依赖方、失败、多命令、`.venv` 与 CLI 退出码已覆盖，独立复核 PASS。
 - 看三处：`delivery.py` 的 `impacted_modules`/`run_module_tests`、`cli.py` 的 `delivery test`、`tests/test_delivery.py` 的模块测试用例。
 - 复现：`pytest-sandbox.py tests/test_delivery.py -q`。
 - 没碰：远端合并队列、端口/数据库隔离。

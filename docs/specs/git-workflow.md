@@ -106,7 +106,7 @@ AI review 记录是本机状态，不提交；`fail` 阻断，`concern` 可由�
 
 ### test
 
-`hnflow-stack delivery test --task T#### [--timeout 600] [--json]` 按当前改动路径匹配模块，连同这些模块的 `dependsOn` 依赖与依赖它们的模块，依次执行各模块的 `tests` 命令。命令在仓库根执行；任一命令非零或超时即停止，退出 1；超时会终止进程组（Windows CTRL_BREAK、POSIX SIGKILL），再最多等 2s 收尾，脱离进程组的子进程可能残留，但命令本身有界返回。`--json` 输出 `modules`、`results[{module,command,code,durationMs,output}]`。命令里的 `{python}` 会替换为项目 `.venv` 的解释器；没有 `.venv` 时用运行 CLI 的解释器。不推远端、不改分支、不写账本。
+`hnflow-stack delivery test --task T#### [--timeout 600] [--json]` 按当前改动路径匹配模块，连同这些模块的 `dependsOn` 依赖与依赖它们的模块，依次执行各模块的 `tests` 命令。命令在仓库根执行；任一命令非零或超时即停止，退出 1；stdout/stderr 写入临时文件，超时会终止进程组（Windows CTRL_BREAK、POSIX SIGKILL），最多等 2s，必要时再 kill 并等 1s；命令有界返回，脱离进程组的子进程可能残留。`--json` 输出 `modules`、`results[{module,command,code,durationMs,output}]`；无改动路径时附 `reason: "no-changes"`。命令里的 `{python}` 会替换为项目 `.venv` 的解释器；没有 `.venv` 时用运行 CLI 的解释器。不推远端、不改分支、不写账本。
 
 ### worktree
 

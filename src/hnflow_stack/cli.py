@@ -600,12 +600,14 @@ def _delivery(args: argparse.Namespace) -> int:
         return 0
     if args.delivery_command == "test":
         result = delivery_run_tests(root, args.task, timeout=args.timeout)
+        if not result["modules"]:
+            result["reason"] = "no-changes"
         if args.json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             print(f"modules: {', '.join(result['modules']) or '-'}")
             if not result["modules"]:
-                print("nothing to test")
+                print("nothing to test (no changed paths)")
             for entry in result["results"]:
                 print(f"{entry['module']}: {entry['command']} ({entry['code']})")
                 if entry["code"] != 0 and entry["output"]:
