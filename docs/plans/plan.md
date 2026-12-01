@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：119
+- revision：120
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -9,7 +9,7 @@
 - 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0058 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0 完成。
 - 进行中：M36 P1 模块依赖集成测试（T0059）；队列锁与 worktree 已验收（T0057、T0058）。
 - 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
-- 下一步：T0058 验收后做模块依赖集成测试。
+- 下一步：T0059 验收后收尾 M36 P1；P2 做 `git-policy` 技能与 `discover/validate/doctor`。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
@@ -64,7 +64,7 @@
 
 下一步：
 
-- T0059 验收后：M36 P1 收尾，进入 P2 worktree 并行与 merge queue。
+- T0059 验收后：M36 P1 收尾；P2 做 `git-policy` 技能与 `discover/validate/doctor`。
 
 未启动/阻塞：
 
@@ -198,3 +198,4 @@
 | 117 | 2026-12-01 | M36 P1 worktree 隔离进入 review（T0058）：`delivery worktree create/list/remove`，兄弟目录、复用分支、拒绝脏树 |
 | 118 | 2026-12-01 | T0058 验收归档：M36 P1 worktree 隔离 |
 | 119 | 2026-12-01 | M36 P1 模块依赖集成测试进入 review（T0059）：`delivery test --task` 运行受影响模块及依赖方 |
+| 120 | 2026-12-01 | T0059 修复超时进程树：进程组终止，避免挂起命令永久阻塞；补传递依赖、多命令、`.venv` 用例 |

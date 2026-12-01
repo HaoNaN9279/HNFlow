@@ -604,6 +604,8 @@ def _delivery(args: argparse.Namespace) -> int:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             print(f"modules: {', '.join(result['modules']) or '-'}")
+            if not result["modules"]:
+                print("nothing to test")
             for entry in result["results"]:
                 print(f"{entry['module']}: {entry['command']} ({entry['code']})")
                 if entry["code"] != 0 and entry["output"]:

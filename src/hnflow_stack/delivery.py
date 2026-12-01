@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import string
 import subprocess
@@ -1152,6 +1153,51 @@ def _project_python(root: Path) -> str:
     return sys.executable
 
 
+def _kill_process_tree(process: subprocess.Popen[str]) -> None:
+    if os.name == "nt":
+        try:
+            os.kill(process.pid, signal.CTRL_BREAK_EVENT)
+        except OSError:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                capture_output=True,
+                text=True,
+            )
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def _run_with_timeout(command: str, root: Path, timeout: int) -> tuple[int, str]:
+    kwargs: dict[str, Any] = {}
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    process = subprocess.Popen(
+        command,
+        cwd=root,
+        shell=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        **kwargs,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+        return process.returncode, output
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(process)
+        output, _ = process.communicate()
+        return 124, f"timed out after {timeout}s\n{output}"
+
+
 def run_module_tests(
     root: Path,
     task_id: str,
@@ -1170,28 +1216,7 @@ def run_module_tests(
             resolved = command.replace("{python}", f'"{python}"')
             started = time.monotonic()
             try:
-                completed = subprocess.run(
-                    resolved,
-                    cwd=root,
-                    shell=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    capture_output=True,
-                    timeout=timeout,
-                    env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-                )
-                code = completed.returncode
-                output = (completed.stdout or "") + (completed.stderr or "")
-            except subprocess.TimeoutExpired as error:
-                code = 124
-                stdout = error.stdout or ""
-                stderr = error.stderr or ""
-                if isinstance(stdout, bytes):
-                    stdout = stdout.decode("utf-8", "replace")
-                if isinstance(stderr, bytes):
-                    stderr = stderr.decode("utf-8", "replace")
-                output = f"timed out after {timeout}s\n{stdout}{stderr}"
+                code, output = _run_with_timeout(resolved, root, timeout)
             except OSError as error:
                 code = 127
                 output = str(error)

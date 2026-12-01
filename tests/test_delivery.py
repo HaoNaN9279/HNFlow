@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -991,7 +992,6 @@ def test_run_module_tests_runs_dependents(tmp_path: Path) -> None:
             "web": {"paths": ["src/web*"], "tests": [_python("print('web')")], "dependsOn": ["api"]},
         },
     )
-    (root / "src" / "web.py").write_text("y = 1\n", encoding="utf-8")
     (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
     result = delivery_module.run_module_tests(root, "T0001")
     assert result["ok"] is True
@@ -1029,16 +1029,24 @@ def test_run_module_tests_timeout(tmp_path: Path) -> None:
         {
             "api": {
                 "paths": ["src/api*"],
-                "tests": [_python("import time; time.sleep(2)")],
+                "tests": [
+                    _python(
+                        "import time; time.sleep(5); open('marker.txt','w').write('done')"
+                    )
+                ],
                 "dependsOn": [],
             }
         },
     )
     (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    started = time.monotonic()
     result = delivery_module.run_module_tests(root, "T0001", timeout=1)
+    elapsed = time.monotonic() - started
     assert result["ok"] is False
     assert result["results"][0]["code"] == 124
     assert "timed out" in result["results"][0]["output"]
+    assert elapsed < 4
+    assert not (root / "marker.txt").exists()
 
 
 def test_run_module_tests_without_modules(tmp_path: Path) -> None:
@@ -1066,6 +1074,52 @@ def test_run_module_tests_substitutes_python_placeholder(tmp_path: Path) -> None
     result = delivery_module.run_module_tests(root, "T0001")
     assert result["ok"] is True
     assert result["results"][0]["code"] == 0
+
+
+def test_impacted_modules_includes_transitive_dependents() -> None:
+    strategy = {
+        "modules": {
+            "db": {"paths": ["db/*"], "tests": [], "dependsOn": []},
+            "api": {"paths": ["src/api*"], "tests": [], "dependsOn": ["db"]},
+            "web": {"paths": ["src/web*"], "tests": [], "dependsOn": ["api"]},
+        }
+    }
+    assert delivery_module.impacted_modules(strategy, ["db/schema.sql"]) == [
+        "api",
+        "db",
+        "web",
+    ]
+
+
+def test_project_python_prefers_venv(tmp_path: Path) -> None:
+    root = tmp_path
+    fake = root / ".venv" / "Scripts" / "python.exe"
+    fake.parent.mkdir(parents=True)
+    fake.write_text("", encoding="utf-8")
+    assert delivery_module._project_python(root) == str(fake)
+
+
+def test_run_module_tests_stops_after_first_command(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _write_strategy(
+        root,
+        {
+            "api": {
+                "paths": ["src/api*"],
+                "tests": [
+                    _python("import sys; sys.exit(4)"),
+                    _python("print('should not run')"),
+                ],
+                "dependsOn": [],
+            }
+        },
+    )
+    (root / "src" / "api.py").write_text("x = 2\n", encoding="utf-8")
+    result = delivery_module.run_module_tests(root, "T0001")
+    assert result["ok"] is False
+    assert len(result["results"]) == 1
+    assert result["results"][0]["code"] == 4
 
 
 def test_cli_delivery_test_reports_failure(
