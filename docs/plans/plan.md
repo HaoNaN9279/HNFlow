@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：115
+- revision：116
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -194,3 +194,4 @@
 | 113 | 2026-11-30 | T0056 验收归档：M36 P0 review 记录与 gate |
 | 114 | 2026-12-01 | M36 P0 完成；下一步 P1 合并队列、`activeBranches` 上限与 worktree |
 | 115 | 2026-12-01 | M36 P1 队列锁与并发上限进入 review（T0057）：`delivery queue acquire/release/status/check`、branch 上限 |
+| 116 | 2026-12-01 | T0057 验收归档：M36 P1 合并队列锁与并发上限 |
