@@ -37,7 +37,7 @@ updated: 2026-12-01
 ## 验收
 
 - 新增测试覆盖 discover 草案、doctor 分支/CI/模块、plan --check。
-- `pytest-sandbox.py tests/test_delivery.py -q` 72 passed / 1 skipped；全量 255 passed / 4 skipped；`hnflow-stack validate` ok。
+- `pytest-sandbox.py tests/test_delivery.py -q` 74 passed / 1 skipped；全量 257 passed / 4 skipped；`hnflow-stack validate` ok。
 - 手工：本仓 `delivery discover --json`、`delivery doctor`、`delivery plan --task T0060 --check`。
 - 结论：实现完成；`discover` 只读草案、`doctor` 报 dev/CI 漂移、`plan --check` 只报 blocker；待独立复核。
 - 复现：`.\.venv\Scripts\python.exe pytest-sandbox.py tests/test_delivery.py -q`。

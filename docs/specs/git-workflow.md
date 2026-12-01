@@ -1,6 +1,6 @@
 # 项目级 Git 工作流规范
 
-现状契约，对应 M36 P0（策略、plan、本地/远端交付与 review gate）。设计取舍见 `docs/designs/git-workflow.md`，决策见 ADR-0037。
+现状契约，对应 M36 P0–P2（策略、plan、本地/远端交付、review gate、discover/doctor）。设计取舍见 `docs/designs/git-workflow.md`，决策见 ADR-0037。
 
 ## 策略文件
 
@@ -70,7 +70,7 @@
 
 `hnflow-stack delivery discover [--json]` 只读扫描本地分支、CI 入口、`CODEOWNERS`、顶层目录与现有测试入口，输出 `.hnflow/git.json` 草案、证据与 `notes`；不写策略、不建分支、不改受保护设置。缺 `dev/develop` 或 `main` 时只在 `notes` 提示，不静默补分支。
 
-`hnflow-stack delivery doctor [--json]` 校验现有策略与仓库事实：`main`/`develop` 分支缺失、启用 `ci` 但找不到 CI 配置、`stepsConfig` 引用的 prompt 文件缺失均报 `error`；顶层目录未被任一模块 `paths` 覆盖报 `warning`。`ok` 为无 `error`；有 `error` 退出 1。只读。
+`hnflow-stack delivery doctor [--json]` 校验现有策略与仓库事实：`main`/`develop` 分支缺失、启用 `ci` 但找不到 CI 配置、`stepsConfig` 引用的 prompt 文件缺失均报 `error`；顶层目录未被任一模块 `paths` 覆盖报 `warning`。`stepsConfig.<step>.prompt` 与 `promptFile` 都按仓库相对路径解析。`ok` 为无 `error`；有 `error` 退出 1。只读。
 
 `delivery plan --task T#### --check` 与 `plan` 同样的静态计算，但不输出计划详情，只报 `ok` 或 blocker 并以 1 退出。
 

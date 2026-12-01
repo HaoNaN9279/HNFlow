@@ -1283,7 +1283,7 @@ def _task(root: Path, task_id: str) -> dict[str, Any]:
 
 
 def _branch_names(root: Path) -> list[str]:
-    output = _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes")
+    output = _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")
     return sorted({line.strip() for line in output.splitlines() if line.strip()})
 
 
@@ -1295,7 +1295,12 @@ def _ci_files(root: Path) -> list[str]:
         ".circleci/config.yml",
         "Jenkinsfile",
     ]
-    return [name for name in candidates if (root / name).exists()]
+    found: list[str] = []
+    for name in candidates:
+        path = root / name
+        if path.is_file() or (path.is_dir() and any(item.is_file() for item in path.rglob("*"))):
+            found.append(name)
+    return found
 
 
 def _codeowners(root: Path) -> str | None:
@@ -1364,12 +1369,17 @@ def discover(root: Path) -> dict[str, Any]:
         notes.append("main branch is missing; create it before enabling delivery")
     provider = "git"
     remotes = _git(root, "remote", "-v")
-    if _ci_files(root) and any(name.startswith(".github") for name in _ci_files(root)):
+    ci_files = _ci_files(root)
+    if any(name.startswith(".github") for name in ci_files):
         provider = "github"
-    if (root / ".gitlab-ci.yml").is_file():
+    elif any(name == ".gitlab-ci.yml" for name in ci_files) or "gitlab." in remotes:
         provider = "gitlab"
-    if not notes and not remotes.strip():
+    elif "github.com" in remotes:
+        provider = "github"
+    if not remotes.strip():
         notes.append("no remote is configured; push/pr/ci stay unavailable")
+    if (root / STRATEGY_PATH).is_file():
+        notes.append("draft is generated from defaults, not merged with the existing strategy")
     modules = _draft_modules(root, _top_level_dirs(root))
     draft = {
         "version": 1,

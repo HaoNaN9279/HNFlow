@@ -1227,6 +1227,25 @@ def test_plan_check_is_a_dry_run(
     assert code == 1
     assert payload["ok"] is False
     assert payload["blockers"]
+    assert set(payload) == {"ok", "blockers"}
+
+
+def test_discover_maps_remote_host_to_provider(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _git(root, "remote", "set-url", "origin", "https://github.com/example/repo.git")
+    _commit(root)
+    result = discover(root)
+    assert result["strategy"]["provider"] == "github"
+    assert any("not merged with the existing strategy" in note for note in result["notes"])
+
+
+def test_doctor_treats_empty_ci_directory_as_missing(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _git(root, "branch", "main")
+    (root / ".github" / "workflows").mkdir(parents=True)
+    result = doctor(root)
+    assert "missing-ci-config" in {item["code"] for item in result["findings"]}
 
 
 

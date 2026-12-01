@@ -647,7 +647,13 @@ def _delivery(args: argparse.Namespace) -> int:
     plan = delivery_plan(root, args.task)
     if args.delivery_command == "plan" and args.check:
         if args.json:
-            print(json.dumps(plan, ensure_ascii=False, indent=2))
+            print(
+                json.dumps(
+                    {"ok": plan["ok"], "blockers": plan["blockers"]},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
         else:
             print("ok" if plan["ok"] else f"blocked: {', '.join(plan['blockers'])}")
         return 0 if plan["ok"] else 1

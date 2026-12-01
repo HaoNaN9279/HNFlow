@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：125
+- revision：126
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -204,3 +204,4 @@
 | 123 | 2026-12-01 | T0059 复审 PASS；无改动路径 JSON 加 `no-changes`，超时口径与实现对齐 |
 | 124 | 2026-12-01 | T0059 验收归档：M36 P1 模块依赖集成测试 |
 | 125 | 2026-12-01 | M36 P2 策略发现与漂移检查进入 review（T0060）：`delivery discover`、`doctor`、`plan --check` |
+| 126 | 2026-12-01 | T0060 复核 PASS；provider 读 remote、空 CI 目录不算配置、`--check --json` 仅报结果 |
