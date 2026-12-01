@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0059 | M36 P1 模块依赖集成测试 | delivery test --task 运行受影响模块及其依赖方的测试命令；失败/超时返回非零且可读；测试覆盖依赖闭包、通过、失败、超时 | 3b10883 | HaoNaN 2026-12-01 |
 | T0058 | M36 P1 worktree 隔离 | delivery worktree create/list/remove 可用；按任务分支创建兄弟 worktree，不复制仓库；脏 worktree 拒绝删除；测试覆盖创建、复用、列表、拒绝与清理 | 88d3934 | HaoNaN 2026-12-01 |
 | T0057 | M36 P1 合并队列锁与并发上限 | feature 分支创建受 activeBranches 限制；delivery queue acquire/status/release/check 串行化合并锁，过期锁可回收；check 汇总分支、review、落后 dev；测试覆盖… | e37ff91 | HaoNaN 2026-12-01 |
 | T0056 | M36 P0 review 记录与 gate | AI 复核可落盘并按 head 失效；review check 汇总 AI 记录与 PR 人工批准；fail 阻断、concern 需人工；测试覆盖记录、失效、阻断与人工门 | a0df991 | HaoNaN 2026-12-01 |
