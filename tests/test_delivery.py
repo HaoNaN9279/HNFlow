@@ -19,6 +19,8 @@ from hnflow_stack.delivery import (
     affected_modules,
     branch,
     commit,
+    discover,
+    doctor,
     find_project_root,
     load_strategy,
     plan,
@@ -1173,6 +1175,58 @@ def test_cli_delivery_test_reports_failure(
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is False
     assert payload["results"][0]["code"] == 2
+
+
+def test_discover_reads_repository_facts_without_writing(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    _commit(root)
+    before = (root / ".hnflow" / "git.json").read_text(encoding="utf-8")
+    result = discover(root)
+    after = (root / ".hnflow" / "git.json").read_text(encoding="utf-8")
+    assert before == after
+    assert result["strategy"]["provider"] == "github"
+    assert result["strategy"]["branches"]["develop"] == "dev"
+    assert "dev branch is missing" not in " ".join(result["notes"])
+    assert "src" in result["strategy"]["modules"]
+
+
+def test_doctor_reports_missing_branch_and_ci(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    result = doctor(root)
+    codes = {item["code"] for item in result["findings"]}
+    assert result["ok"] is False
+    assert "missing-main-branch" in codes
+    assert "missing-ci-config" in codes
+
+
+def test_doctor_accepts_configured_branch_and_ci(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root)
+    _git(root, "branch", "main")
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    _commit(root)
+    result = doctor(root)
+    assert result["ok"] is True
+    assert result["findings"] == []
+
+
+def test_plan_check_is_a_dry_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _repo(tmp_path)
+    _git(root, "remote", "remove", "origin")
+    _commit(root)
+    code = main(
+        ["delivery", "plan", "--task", "T0001", "--root", str(root), "--check", "--json"]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert payload["ok"] is False
+    assert payload["blockers"]
 
 
 

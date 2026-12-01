@@ -1282,6 +1282,193 @@ def _task(root: Path, task_id: str) -> dict[str, Any]:
     }
 
 
+def _branch_names(root: Path) -> list[str]:
+    output = _git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes")
+    return sorted({line.strip() for line in output.splitlines() if line.strip()})
+
+
+def _ci_files(root: Path) -> list[str]:
+    candidates = [
+        ".github/workflows",
+        ".gitlab-ci.yml",
+        "azure-pipelines.yml",
+        ".circleci/config.yml",
+        "Jenkinsfile",
+    ]
+    return [name for name in candidates if (root / name).exists()]
+
+
+def _codeowners(root: Path) -> str | None:
+    for name in ("CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"):
+        if (root / name).is_file():
+            return name
+    return None
+
+
+def _top_level_dirs(root: Path) -> list[str]:
+    ignored = {".git", ".hnflow", ".venv", "node_modules", "__pycache__", "dist", "build"}
+    result: list[str] = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or child.name in ignored or child.name.startswith("."):
+            continue
+        if child.name.startswith("pytest-cache-files-"):
+            continue
+        result.append(child.name)
+    return result
+
+
+def _draft_modules(root: Path, dirs: list[str]) -> dict[str, dict[str, Any]]:
+    modules: dict[str, dict[str, Any]] = {}
+    if (root / "plugins" / "dsh" / "package.json").is_file():
+        modules["dsh"] = {
+            "paths": ["plugins/dsh/**"],
+            "tests": ["node plugins/dsh/test/run.mjs"],
+        }
+    if (root / "src" / "hnflow_stack").is_dir():
+        modules["stack"] = {
+            "paths": ["src/hnflow_stack/**"],
+            "tests": ["{python} -m pytest tests -q"],
+        }
+    if (root / "capability-groups").is_dir():
+        modules["core"] = {
+            "paths": ["capability-groups/**"],
+            "tests": ["{python} -m pytest tests/test_core_content.py -q"],
+        }
+    if (root / "docs").is_dir():
+        modules["docs"] = {"paths": ["docs/**"], "tests": []}
+    covered = [path for module in modules.values() for path in module["paths"]]
+    for name in dirs:
+        pattern = f"{name}/**"
+        if any(
+            existing == f"{name}/**"
+            or existing.startswith(f"{name}/")
+            or name.startswith(existing.rstrip("*").rstrip("/") + "/")
+            for existing in covered
+        ):
+            continue
+        modules.setdefault(name, {"paths": [pattern], "tests": []})
+    return modules
+
+
+def discover(root: Path) -> dict[str, Any]:
+    """Print a strategy draft from repository facts. Never writes."""
+    root = root.resolve()
+    branches = _branch_names(root)
+    local = [name for name in branches if not name.startswith("origin/")]
+    main = "main" if "main" in local else ("master" if "master" in local else "main")
+    develop = "dev" if "dev" in local else ("develop" if "develop" in local else "dev")
+    notes: list[str] = []
+    if develop not in local:
+        notes.append("dev branch is missing; create it before enabling delivery")
+    if main not in local:
+        notes.append("main branch is missing; create it before enabling delivery")
+    provider = "git"
+    remotes = _git(root, "remote", "-v")
+    if _ci_files(root) and any(name.startswith(".github") for name in _ci_files(root)):
+        provider = "github"
+    if (root / ".gitlab-ci.yml").is_file():
+        provider = "gitlab"
+    if not notes and not remotes.strip():
+        notes.append("no remote is configured; push/pr/ci stay unavailable")
+    modules = _draft_modules(root, _top_level_dirs(root))
+    draft = {
+        "version": 1,
+        "provider": provider,
+        "branches": {
+            "main": main,
+            "develop": develop,
+            "feature": "feat/{module}/{task}-{slug}",
+        },
+        "concurrency": {"activeBranches": 1, "merge": 1},
+        "modules": modules,
+        "steps": list(DEFAULT_STEPS),
+        "stepsConfig": {},
+    }
+    return {
+        "ok": True,
+        "strategy": draft,
+        "evidence": {
+            "branches": local,
+            "ciFiles": _ci_files(root),
+            "codeowners": _codeowners(root),
+            "topLevelDirs": _top_level_dirs(root),
+            "remote": bool(remotes.strip()),
+        },
+        "notes": notes,
+    }
+
+
+def doctor(root: Path) -> dict[str, Any]:
+    """Report drift between .hnflow/git.json and repository facts."""
+    root = root.resolve()
+    findings: list[dict[str, str]] = []
+    try:
+        strategy = load_strategy(root)
+    except HNFlowError as exc:
+        return {
+            "ok": False,
+            "findings": [{"code": "strategy-invalid", "severity": "error", "message": str(exc)}],
+        }
+    local = [name for name in _branch_names(root) if not name.startswith("origin/")]
+    for key in ("main", "develop"):
+        branch = strategy["branches"][key]
+        if branch not in local:
+            findings.append(
+                {
+                    "code": f"missing-{key}-branch",
+                    "severity": "error",
+                    "message": f"branches.{key}={branch!r} does not exist locally",
+                }
+            )
+    if "ci" in strategy["steps"] and not _ci_files(root):
+        findings.append(
+            {
+                "code": "missing-ci-config",
+                "severity": "error",
+                "message": "ci is enabled but no CI configuration was found",
+            }
+        )
+    for step in strategy["steps"]:
+        config = strategy.get("stepsConfig", {}).get(step)
+        if isinstance(config, dict):
+            prompt = config.get("promptFile") or config.get("prompt")
+            if isinstance(prompt, str) and prompt and not (root / prompt).is_file():
+                findings.append(
+                    {
+                        "code": "missing-prompt-file",
+                        "severity": "error",
+                        "message": f"{step} references missing prompt file {prompt}",
+                    }
+                )
+    for name in _top_level_dirs(root):
+        pattern = f"{name}/**"
+        covered = False
+        for module in strategy["modules"].values():
+            for existing in module["paths"]:
+                if (
+                    fnmatch.fnmatch(pattern, existing)
+                    or existing == name
+                    or existing.startswith(f"{name}/")
+                    or name.startswith(existing.rstrip("*").rstrip("/") + "/")
+                ):
+                    covered = True
+        if not covered:
+            findings.append(
+                {
+                    "code": "uncovered-module",
+                    "severity": "warning",
+                    "message": f"top-level path {name!r} is not covered by any module",
+                }
+            )
+    return {
+        "ok": not any(item["severity"] == "error" for item in findings),
+        "findings": findings,
+        "branches": local,
+        "ciFiles": _ci_files(root),
+        "modules": sorted(strategy["modules"]),
+    }
+
+
 def plan(root: Path, task_id: str) -> dict[str, Any]:
     """Compute the delivery plan without changing the repository."""
     strategy = load_strategy(root)

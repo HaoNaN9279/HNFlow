@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：124
+- revision：125
 - 更新：2026-12-01
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0058 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0 完成。
-- 进行中：M36 P1 模块依赖集成测试（T0059）；队列锁与 worktree 已验收（T0057、T0058）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略（ADR-0011 至 ADR-0036）；T0019–T0059 已验收；M30a 完成，M30b 关闭，M31–M35 完成，M36 P0/P1 完成。
+- 进行中：M36 P2 `git-policy` 漂移检查（T0060）；`discover`/`doctor`/`plan --check`。
 - 进行中的设计：`docs/designs/git-workflow.md`（M36，decided）。
-- 下一步：T0059 验收后收尾 M36 P1；P2 做 `git-policy` 技能与 `discover/validate/doctor`。
+- 下一步：T0060 验收后，评估 P2 可选 `delivery` flow 节点；其余 Git 工作流收尾。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
@@ -60,11 +60,11 @@
 
 进行中：
 
-- M36 项目级 Git 工作流（P0 T0053–T0056 已验收；P1 队列锁 T0057、worktree T0058 已验收，模块测试 T0059 实现中；ADR-0037）。
+- M36 项目级 Git 工作流（P0 T0053–T0056、P1 T0057–T0059 已验收；P2 `discover`/`doctor` 在 T0060；ADR-0037）。
 
 下一步：
 
-- T0059 验收后：M36 P1 收尾；P2 做 `git-policy` 技能与 `discover/validate/doctor`。
+- T0060 验收后，评估 P2 可选 `delivery` flow 节点；M36 收尾。
 
 未启动/阻塞：
 
@@ -203,3 +203,4 @@
 | 122 | 2026-12-01 | T0059 超时输出改临时文件，去掉阻塞读线程；脱离组的孙进程场景补回归 |
 | 123 | 2026-12-01 | T0059 复审 PASS；无改动路径 JSON 加 `no-changes`，超时口径与实现对齐 |
 | 124 | 2026-12-01 | T0059 验收归档：M36 P1 模块依赖集成测试 |
+| 125 | 2026-12-01 | M36 P2 策略发现与漂移检查进入 review（T0060）：`delivery discover`、`doctor`、`plan --check` |

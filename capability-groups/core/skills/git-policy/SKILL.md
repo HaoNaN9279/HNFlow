@@ -9,9 +9,8 @@ description: 为项目发现并维护 .hnflow/git.json；分支模型、模块�
 
 ## 何时用
 
-- 项目首次接入 `delivery`。
+- 项目首次接入 `delivery`、漂移检查。
 - 增删模块、修改测试/CI、调整 review 提示词。
-- P2 的 `delivery doctor` 上线后用于报策略漂移（当前未实现）。
 
 ## 采集
 
@@ -29,8 +28,10 @@ description: 为项目发现并维护 .hnflow/git.json；分支模型、模块�
 ## 落盘与校验
 
 ```sh
+hnflow-stack delivery discover --json
 hnflow-stack delivery validate
-hnflow-stack delivery plan --task T#### --json
+hnflow-stack delivery doctor --json
+hnflow-stack delivery plan --task T#### --check
 ```
 
 `validate` 失败先修策略，不用 `--force`。`plan` 的 blockers 逐条处理；没有 `.hnflow/git.json` 时先建最小策略。

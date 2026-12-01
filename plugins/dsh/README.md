@@ -146,9 +146,10 @@ hook 是防误改，不是安全边界，不要手写 `--no-verify` 绕过。提
 `hnflow-stack commit`（`--amend` 复用 HEAD 信息），它先在 Python 里跑 guard，再执行
 `git commit --no-verify`；这样不会触发 DSH 沙箱下会失败的 sh hook，但 guard 仍被执行。
 
-Git 交付策略在项目根 `.hnflow/git.json`，规范见 `docs/specs/git-workflow.md`。P0a 提供只读的
-`hnflow-stack delivery validate` 与 `delivery plan --task T####`：校验分支/模块/步骤配置，
-计算 feature 分支名、受影响模块与阻塞，不建分支、不推送、不调用 provider。
+Git 交付策略在项目根 `.hnflow/git.json`，规范见 `docs/specs/git-workflow.md`。`delivery validate`
+校验策略，`delivery plan --task T####` 计算分支/模块/blocker，`plan --check` 只报结果；
+`delivery discover` 扫描分支、CI、CODEOWNERS 与目录生成策略草案，`delivery doctor` 报分支/CI/
+模块覆盖漂移。三者都只读，不建分支、不推送、不改受保护设置。
 
 P0b 本地执行器再加 `delivery branch`、`delivery status` 与 `delivery commit`：branch 按 plan
 创建/恢复 feature 分支，status 只读报告 ahead/behind/dirty/PR，commit 复用 guard。

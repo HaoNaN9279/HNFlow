@@ -16,6 +16,8 @@ from hnflow_stack.delivery import (
     check_review as delivery_check_review,
     ci as delivery_ci,
     commit as delivery_commit,
+    discover as delivery_discover,
+    doctor as delivery_doctor,
     find_project_root,
     load_strategy,
     plan as delivery_plan,
@@ -370,6 +372,13 @@ def build_parser() -> argparse.ArgumentParser:
     delivery_plan.add_argument("--task", required=True, help="task id, e.g. T0053")
     delivery_plan.add_argument("--root", type=Path, default=None)
     delivery_plan.add_argument("--json", action="store_true")
+    delivery_plan.add_argument("--check", action="store_true", help="dry-run and fail on blockers")
+    delivery_discover = delivery_sub.add_parser("discover", help="print a strategy draft, no writes")
+    delivery_discover.add_argument("--root", type=Path, default=None)
+    delivery_discover.add_argument("--json", action="store_true")
+    delivery_doctor = delivery_sub.add_parser("doctor", help="report strategy drift")
+    delivery_doctor.add_argument("--root", type=Path, default=None)
+    delivery_doctor.add_argument("--json", action="store_true")
     delivery_test = delivery_sub.add_parser("test", help="run tests for affected modules and dependents")
     delivery_test.add_argument("--task", required=True)
     delivery_test.add_argument("--timeout", type=int, default=600)
@@ -614,7 +623,34 @@ def _delivery(args: argparse.Namespace) -> int:
                     print(entry["output"])
             print("ok" if result["ok"] else "failed")
         return 0 if result["ok"] else 1
+    if args.delivery_command == "discover":
+        result = delivery_discover(root)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            draft = result["strategy"]
+            print(f"provider: {draft['provider']}")
+            print(f"branches: {draft['branches']['main']} <- {draft['branches']['develop']}")
+            print(f"modules: {', '.join(draft['modules'])}")
+            for note in result["notes"]:
+                print(f"note: {note}")
+        return 0
+    if args.delivery_command == "doctor":
+        result = delivery_doctor(root)
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            for finding in result["findings"]:
+                print(f"{finding['severity']}: {finding['code']}: {finding['message']}")
+            print("ok" if result["ok"] else "failed")
+        return 0 if result["ok"] else 1
     plan = delivery_plan(root, args.task)
+    if args.delivery_command == "plan" and args.check:
+        if args.json:
+            print(json.dumps(plan, ensure_ascii=False, indent=2))
+        else:
+            print("ok" if plan["ok"] else f"blocked: {', '.join(plan['blockers'])}")
+        return 0 if plan["ok"] else 1
     if args.delivery_command == "branch":
         result = delivery_branch(root, args.task)
         if args.json:
