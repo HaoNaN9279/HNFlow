@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0071 | tmpdir 链接处理修复（CI 红） | Linux 上 clean 对越界 scratch 根报错、scan 对链接不跟随；CI 的 pytest 全绿 | 8a24bc3 | 人 |
 | T0070 | check 节点缓存（P0b-3b） | 开启 cache 后重复调用命中且 receipt 标 cached；HEAD/工作区/未跟踪/inputs/cacheVersion/toolchainDigest 变化均 miss；执行中树变化报 check-inputs-chang… | 37edb94 | 人 |
 | T0069 | check 节点批量执行与并发（P0b-3a） | check 节点用 checks 数组跑多项；concurrency/group/failFast 生效；输出按数组顺序；超时与 failFast 杀进程组；校验覆盖新字段；测试与文档同步。 | f870540 | 人 |
 | T0068 | check 节点文档与 Argus 证据（P0b-2） | check 节点与 .hnflow/checks.json 有现状规范与作者说明；Flow 技能不再说 check 由宿主注册；Argus 可引用 check receipt；dsh 测试全绿。 | 7dfc5f0 | 人 |
