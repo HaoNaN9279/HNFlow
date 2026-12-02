@@ -24,3 +24,12 @@ test('the resident prompt starts with the Zeus identity, then rules, then memory
   assert.doesNotMatch(rules, /1–3 句/u)
   assert.match(rules, /按 SOUL 的身份与说话方式工作/u)
 })
+
+test('the resident rules hand design discussion and feedback to Metis', () => {
+  assert.match(rules, /## 设计讨论/u)
+  assert.match(rules, /## 设计回馈/u)
+  assert.match(rules, /`resident_session`/u)
+  assert.match(rules, /不逐轮转述/u)
+  assert.match(rules, /blocked_on: design/u)
+  assert.match(rules, /FAIL\(design\)/u)
+})
