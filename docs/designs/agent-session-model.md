@@ -3,7 +3,7 @@ topic: agent-session-model
 title: 主 Agent 会话、Zeus 调度与会话账本
 status: decided
 updated: 2026-12-02
-related: [ADR-0038, ADR-0022, ADR-0031, ADR-0036, ADR-0039]
+related: [ADR-0038, ADR-0022, ADR-0031, ADR-0036, ADR-0039, ADR-0040]
 ---
 
 # 主 Agent 会话、Zeus 调度与会话账本
@@ -190,7 +190,7 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 ### 4.10 flow
 
 - P0a（本仓，M37e）：作者 schema/技能明确“未注册的确定性节点不能写进 flow”；复核/验收证据只引用 `.tasks/T####.review.json` 路径；不把 `agent`/`judge` 伪装成确定性检查。
-- P0b（宿主能力核，另立）：注册 `check`/命令检查节点、`verify` 的 command 检查、artifact/receipt 引用；需要宿主版本与新 ADR，不在 M37e。
+- P0b（HNFlow 插件自有，M37e 后续）：注册 `check` 额外 kind，读项目根 `.hnflow/checks.json` 执行登记命令；不改 DSH 宿主。`verify` 保持 schema/judge，不增加 command 检查；`check` 输出 receipt 作为 flow artifact。细节见 §4.13 与 ADR-0040。
 - P1：Argus review 节点、证据门、token/模型预算、task/PR/CI 触发。
 - P2：子 flow、有界重试、fanout、eval/incident。
 - flow 不跑 git/CI，不放 Builder，不替代 delivery。
@@ -215,6 +215,21 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 
 实现见 T0066；`docs/specs/commit-guard.md` 在代码落地后更新现状契约。
 
+### 4.13 插件自有 check 节点（M37e P0b）
+
+`check` 不改 DSH 宿主，由 HNFlow 插件通过现有 `service.registerNodeKind` 注册为额外 kind：
+
+- 命令登记在项目根 `.hnflow/checks.json`；flow 只引用 check id，不内联 shell/argv。
+- `spawn` 直接收 argv、不经 shell；`cwd` 必须 realpath 在项目根内；每命令超时；环境变量白名单。
+- 输出 `accepted`、逐项 `results` 与 receipt（check/argv/cwd/exitCode/时间/stdoutHash/stderrHash），作为 flow artifact 传给下游和 Argus。
+- 失败返回 `check-failed`/`check-timeout` 并阻断；没有自动重试。
+- `validate.js` 校验 id 存在、`checks` 非空、禁止节点内覆盖 argv/cwd/timeout；未知 id、cwd 逃逸、空 argv 报稳定错误。
+- `verify` 继续只做 schema/judge；需要命令检查时在 Builder 与 `request` 之间插 `check`。
+- 只有插件内置的 `check` kind 可按登记表执行命令；其他额外 kind 继续禁止 spawn/网络/脚本。
+- 执行边界不是沙箱：命令来自仓库配置，信任级别同 CI；能改 `.hnflow/checks.json` 的人本来就能改构建脚本。
+
+实现拆 P0b-1（登记表、`check` kind、执行器、校验/测试）、P0b-2（receipt/artifact、Argus 引用、flow-authoring 文档）、P0b-3（并行/缓存，可后置）；均不改 DSH 宿主。
+
 ## 5. 未决问题
 
 无阻塞项。实现时确认：
@@ -222,16 +237,16 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 - 当前 capability agent 是否已支持 `mode: subagent`；若不支持，Argus 以该文件正文作为 SubAgent prompt，不新增 DSH 机制。
 - `sessions.list` 的投影是否稳定暴露 persona；不稳定时账本标 `unknown`，不推断。
 - 14 天活跃阈值是否合适；实现后可按实际使用调整，不影响结构。
-- M37e 的 P0 已拆：本仓不能注册执行器节点，确定性检查不可由 `agent`/`judge` 伪造；本仓按 P0a 收尾，宿主 P0b 另立（D0049）。
+- M37e 的 P0 已拆：P0a 本仓作者侧约束；P0b 改为 HNFlow 插件自有 `check` 节点（ADR-0040），不改宿主；P1 review 节点另开。
 
 ## 6. 下一步与恢复入口
 
-- 决策：ADR-0038；台账 D0048。
-- 计划：`plan.md` revision 129，M37。
+- 决策：ADR-0038、ADR-0040；台账 D0048、D0051。
+- 计划：`plan.md` revision 136，M37。
 - M37a：会话账本 + 事件观察（只读）。
 - M37b：Zeus 创建/复用主 Agent 会话（规则 + 入口）。
 - M37c：Argus 人设 + 复核分流 + `review.json`。
 - M37d：设计讨论交接 + 设计回馈。
-- M37e：只做 P0a 作者侧约束；P0b 确定性检查交宿主能力核另立；P1 review 节点另开。
+- M37e：P0a 作者侧约束；P0b 插件自有 `check` 节点（`.hnflow/checks.json`、注册 kind、校验/receipt），不改宿主；P1 review 节点另开。
 
 恢复顺序：读本文件 §4、ADR-0038、`docs/designs/agent-workflow.md`、`docs/designs/resident-worker-sessions.md`、`docs/designs/zeus-task-policy.md`，再读 `plan.md` 的 M37。

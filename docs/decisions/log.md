@@ -45,6 +45,7 @@
 | ADR-0037 | 2026-11-30 | 项目级 Git 工作流 | `main/dev/feat` 分支；模块感知；策略 + 确定性 runner；AI review 后人工 review；多 feature 串行；flow 只做评审/门禁 |
 | ADR-0038 | 2026-12-02 | 主 Agent 会话与 Zeus 调度模型 | Athena 默认；Zeus 常驻调度与跨工作区建会话；Metis/Hephaestus 独立主会话；Argus 复核 SubAgent；会话账本与设计交接 |
 | ADR-0039 | 2026-12-02 | 设计阻塞契约的窄通道提交 | `blocked` + `blocked_on: design` + 仅本契约 + `T####: 设计变更请求` 才放行；代码与其他路径继续拒绝 |
+| ADR-0040 | 2026-12-02 | 插件自有 `check` 节点 | 不改 DSH 宿主；HNFlow 插件注册 `check` kind，读 `.hnflow/checks.json` 执行登记命令；`verify` 不增加 command |
 
 ## 台账
 
@@ -100,3 +101,4 @@
 | D0048 | 2026-12-02 | 默认 Agent 保持 Athena；Zeus 只做常驻调度和跨工作区会话创建；Athena/Metis/Hephaestus 用独立主会话；Argus 做无会话 SubAgent；新增 resident 会话账本与规则化复用；深度设计交 Metis 会话，不逐轮转述；设计回馈走 task 的 `## 设计变更请求` | 单会话切人设混写权与缓存；Zeus 做默认入口会让短任务过常驻层；完整 transcript 账本贵且易过期；每轮模型扫会话不稳定；SubAgent 更适合一次性复核 | M37；ADR-0038；取代 ADR-0031 单入口目标 |
 | D0049 | 2026-12-02 | M37e P0 拆为作者侧约束（本仓）与宿主确定性节点（另立）：本仓只声明未注册节点不可写进 flow、证据引用 review.json；不把 `agent`/`judge` 伪装成 check；宿主 `check`/命令检查需新 ADR 与能力核 | 本仓只注册六种节点，`author.js` 从宿主 `nodeKinds()` 取类型；`verify` 只有 schema/judge；强行用 agent 模拟会失去确定性且耗 token；T0065 按 B 收尾 | M37e；T0065；`docs/designs/agent-session-model.md` §4.10 |
 | D0050 | 2026-12-02 | 提交门增加 blocked 设计请求窄通道：`blocked` + `blocked_on: design` + 仅本契约 + 消息 `T####: 设计变更请求`；代码/其他路径仍拒绝 | 现有 guard 只认 doing/review，blocked 契约无法进入仓库；放宽所有 blocked 会允许未审代码，docs 通道又不接受 `.tasks/` | T0066；ADR-0039；`docs/designs/agent-session-model.md` §4.12 |
+| D0051 | 2026-12-02 | M37e P0b 改为 HNFlow 插件自有 `check` 额外 kind：`.hnflow/checks.json` 登记命令，插件内 `spawn` argv、不经 shell、cwd 限定项目根、超时/白名单、receipt 作 flow artifact；`verify` 仍只做 schema/judge；其他额外 kind 仍禁止 spawn | 等 DSH 宿主注册节点会继续缺确定性检查；让 agent/judge 跑命令不可证伪；插件已有 `registerNodeKind` 缝，可在不改宿主的前提下补最小执行边界；命令信任级别同 CI | M37e P0b；ADR-0040；取代 D0049 中 P0b 的宿主方案 |
