@@ -521,22 +521,44 @@ function checkCheckNode(node, at, fail, options) {
       fail('check-command-inline', `check ${node.id} cannot carry ${field}; register the command in .hnflow/checks.json`, at)
     }
   }
-  if (typeof node.check !== 'string' || !CHECK_ID.test(node.check)) {
-    fail('check-id-missing', `check ${node.id} needs the check id from .hnflow/checks.json`, at)
+  /** @type {string[]} */
+  const ids = []
+  if (node.checks !== undefined && node.check !== undefined) {
+    fail('check-id-invalid', `check ${node.id} must name checks or check, not both`, at)
+    return
+  }
+  if (node.checks !== undefined) {
+    if (!Array.isArray(node.checks) || node.checks.length === 0) {
+      fail('check-id-invalid', `check ${node.id}.checks must be a non-empty array of ids`, at)
+      return
+    }
+    for (const id of node.checks) {
+      if (typeof id !== 'string' || !CHECK_ID.test(id)) {
+        fail('check-id-invalid', `check ${node.id}.checks contains ${JSON.stringify(id)}, which is not a check id`, at)
+        return
+      }
+      ids.push(id)
+    }
+  } else if (typeof node.check === 'string' && CHECK_ID.test(node.check)) {
+    ids.push(node.check)
+  } else {
+    fail('check-id-missing', `check ${node.id} needs the check ids from .hnflow/checks.json`, at)
     return
   }
   const registry = options.checks
   if (registry === undefined || registry === null) return
   if (registry.status === 'missing') {
-    fail('check-registry-missing', `check ${node.id} references ${node.check} but .hnflow/checks.json is missing`, at)
+    fail('check-registry-missing', `check ${node.id} references ${ids.join(', ')} but .hnflow/checks.json is missing`, at)
     return
   }
   if (registry.status === 'invalid' || registry.status === 'empty') {
     fail('check-registry-invalid', `check ${node.id} cannot read .hnflow/checks.json: ${String(registry.message ?? 'invalid registry')}`, at)
     return
   }
-  if (!(registry.ids instanceof Set) || !registry.ids.has(node.check)) {
-    fail('check-unknown', `check ${node.id} references unregistered check ${JSON.stringify(node.check)}`, at)
+  for (const id of ids) {
+    if (!(registry.ids instanceof Set) || !registry.ids.has(id)) {
+      fail('check-unknown', `check ${node.id} references unregistered check ${JSON.stringify(id)}`, at)
+    }
   }
 }
 

@@ -32,9 +32,9 @@ schema 的权威来源是宿主：先跑 `hnflow_author schema`，与 `reference
 | `gate` | 人批准/拒绝/修改 | `title`、`detail`、`options` |
 | `request` | 要 AI 生成不了的东西 | `deliverable`、`whyHuman`、`deadline` |
 | `verify` | 对抗性检查 | `against`、`checks`、`onReject` |
-| `check` | 跑登记表里的确定性命令 | `check`（`.hnflow/checks.json` 的 id） |
+| `check` | 跑登记表里的确定性命令 | `checks`（`.hnflow/checks.json` 的 id 数组） |
 
-`check` 命令、cwd、超时、env 只写在项目根 `.hnflow/checks.json`，节点内联会被 `hnflow_author validate` 拒绝；失败即阻断。格式见 `docs/specs/flow-check-node.md`。
+`check` 命令、cwd、超时、env、并发与分组只写在项目根 `.hnflow/checks.json`，节点内联会被 `hnflow_author validate` 拒绝；同名组串行、异组并行，`failFast: true` 时首个失败中止同批剩余命令。失败即阻断。格式与错误码见 `docs/specs/flow-check-node.md`。
 
 节点信封三态：`{status:"done",output,evidence}`、`{status:"needs_human",needsHuman:{...}}`（只在该节点 `allowHuman: true` 时接受）、`{status:"failed",error}`。
 

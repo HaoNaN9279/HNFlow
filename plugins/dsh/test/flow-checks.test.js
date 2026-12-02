@@ -8,26 +8,27 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
 import { makeService, seedWorkspace } from './helpers.js'
 import { CHECK_OUTPUT_SCHEMA, declaredOutput } from '../lib/flow/definition.js'
-import { loadChecks, runCheck, validateRegistry } from '../lib/flow/checks.js'
+import { loadChecks, runCheck, runCheckBatch, validateRegistry } from '../lib/flow/checks.js'
 import { validateFlow } from '../lib/flow/validate.js'
 
 /**
- * A flow whose only node runs the named registered check.
- * @param {string} checkId - registry id.
+ * A flow whose only node runs the named registered checks.
+ * @param {string|string[]} checkIds - registry id or ids.
  * @returns {Record<string, any>} definition.
  */
-function checkFlow(checkId) {
+function checkFlow(checkIds) {
   return {
     schemaVersion: 2,
     flow: { id: 'fl-check', name: '检查流程' },
     input: { type: 'object', properties: {}, additionalProperties: true },
-    nodes: [{ id: 'lint', type: 'check', check: checkId }],
+    nodes: [{ id: 'lint', type: 'check', checks: Array.isArray(checkIds) ? [...checkIds] : [checkIds] }],
     edges: [],
   }
 }
@@ -64,7 +65,9 @@ test('a valid registry normalises entries and applies defaults', async () => {
     const lint = loaded.checks.get('lint')
     assert.equal(lint.timeoutMs, 120000)
     assert.equal(lint.cwd, await realpath(root))
+    assert.equal(lint.group, 'default')
     assert.deepEqual(lint.env, {})
+    assert.deepEqual(loaded.config, { concurrency: 1, failFast: false })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -91,6 +94,10 @@ test('bad registries are rejected with stable codes', async () => {
       [{ version: 1, checks: { lint: { argv: [] } } }, 'check-registry-invalid'],
       [{ version: 1, checks: { lint: { argv: [process.execPath], env: { SECRET: '1' } } } }, 'check-registry-invalid'],
       [{ version: 1, checks: { lint: { argv: [process.execPath], timeoutMs: 0 } } }, 'check-registry-invalid'],
+      [{ version: 1, concurrency: 0, checks: { lint: passEntry() } }, 'check-registry-invalid'],
+      [{ version: 1, concurrency: 9, checks: { lint: passEntry() } }, 'check-registry-invalid'],
+      [{ version: 1, failFast: 'yes', checks: { lint: passEntry() } }, 'check-registry-invalid'],
+      [{ version: 1, checks: { lint: { ...passEntry(), group: 'Bad Group' } } }, 'check-registry-invalid'],
     ]) {
       const result = await validateRegistry(registry, root)
       assert.equal(result.ok, false, JSON.stringify(registry))
@@ -147,20 +154,31 @@ test('a hanging check is killed and returns check-timeout', async () => {
   const outcome = await runCheck(loaded.checks.get('lint'))
   assert.equal(outcome.ok, false)
   assert.equal(outcome.code, 'check-timeout')
-  assert.equal(outcome.receipt.signal !== null, true)
+  assert.equal(outcome.receipt.exitCode !== 0 || outcome.receipt.signal !== null, true)
 })
 
-test('a check node may only name a registered id', async () => {
-  const flow = checkFlow('lint')
-  const known = await validateFlow(flow, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
+test('a check node may only name registered ids', async () => {
+  const flow = checkFlow(['lint', 'typecheck'])
+  const known = await validateFlow(flow, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint', 'typecheck']) } })
   assert.equal(known.ok, true, JSON.stringify(known.errors))
-  const unknown = await validateFlow(checkFlow('nope'), { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
+  const unknown = await validateFlow(checkFlow(['lint', 'nope']), { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
   assert.equal(unknown.ok, false)
   assert.equal(unknown.errors[0].code, 'check-unknown')
   const missing = await validateFlow(flow, { extraNodeKinds: new Set(['check']), checks: { status: 'missing', ids: new Set() } })
   assert.equal(missing.errors[0].code, 'check-registry-missing')
   const empty = await validateFlow(flow, { extraNodeKinds: new Set(['check']), checks: { status: 'empty', ids: new Set() } })
   assert.equal(empty.errors[0].code, 'check-registry-invalid')
+  const blank = checkFlow('lint')
+  blank.nodes[0].checks = []
+  const emptyNode = await validateFlow(blank, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
+  assert.equal(emptyNode.errors[0].code, 'check-id-invalid')
+  const both = checkFlow('lint')
+  both.nodes[0].check = 'lint'
+  const mixed = await validateFlow(both, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
+  assert.equal(mixed.errors[0].code, 'check-id-invalid')
+  const legacy = { schemaVersion: 2, flow: { id: 'fl-check', name: '检查流程' }, input: { type: 'object', additionalProperties: true }, nodes: [{ id: 'lint', type: 'check', check: 'lint' }], edges: [] }
+  const readable = await validateFlow(legacy, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
+  assert.equal(readable.ok, true, JSON.stringify(readable.errors))
 })
 
 test('inline command fields are rejected and the output shape is fixed', async () => {
@@ -172,10 +190,102 @@ test('inline command fields are rejected and the output shape is fixed', async (
   assert.equal(rejected.ok, false)
   assert.deepEqual(rejected.errors.map((error) => error.code).sort(), ['check-command-inline', 'check-command-inline', 'check-command-inline'])
   const nameless = checkFlow('lint')
-  delete nameless.nodes[0].check
+  delete nameless.nodes[0].checks
   const missing = await validateFlow(nameless, { extraNodeKinds: new Set(['check']), checks: { status: 'ok', ids: new Set(['lint']) } })
   assert.equal(missing.errors[0].code, 'check-id-missing')
   assert.equal(declaredOutput({ type: 'check' }), CHECK_OUTPUT_SCHEMA)
+})
+
+/** A check that only occupies its slot for `ms`. */
+const slowEntry = (ms, group = 'default') => ({ argv: [process.execPath, '-e', `setTimeout(() => {}, ${ms})`], group })
+
+test('checks of different groups run in parallel and keep the declared order', async () => {
+  const root = await tempRoot()
+  try {
+    const loaded = await validateRegistry({ version: 1, concurrency: 2, checks: { a: slowEntry(250, 'one'), b: slowEntry(250, 'two'), c: slowEntry(250, 'three') } }, root)
+    const started = Date.now()
+    const batch = await runCheckBatch([loaded.checks.get('a'), loaded.checks.get('b'), loaded.checks.get('c')], { root, concurrency: 2 })
+    const elapsed = Date.now() - started
+    assert.deepEqual(batch.results.map((result) => result.check), ['a', 'b', 'c'])
+    assert.equal(batch.firstFailure, null)
+    assert.equal(batch.results.every((result) => result.accepted), true)
+    assert.ok(elapsed < 700, `elapsed ${elapsed}ms`)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('checks of the same group stay serial even with free slots', async () => {
+  const root = await tempRoot()
+  try {
+    const loaded = await validateRegistry({ version: 1, concurrency: 2, checks: { a: slowEntry(200, 'same'), b: slowEntry(200, 'same') } }, root)
+    const started = Date.now()
+    const batch = await runCheckBatch([loaded.checks.get('a'), loaded.checks.get('b')], { root, concurrency: 2 })
+    const elapsed = Date.now() - started
+    assert.equal(batch.results.every((result) => result.accepted), true)
+    assert.ok(elapsed >= 380, `elapsed ${elapsed}ms`)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the concurrency limit caps parallel checks', async () => {
+  const root = await tempRoot()
+  try {
+    const entries = []
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const loaded = await validateRegistry({ version: 1, checks: { [id]: slowEntry(200, id) } }, root)
+      entries.push(loaded.checks.get(id))
+    }
+    const started = Date.now()
+    const batch = await runCheckBatch(entries, { root, concurrency: 2 })
+    const elapsed = Date.now() - started
+    assert.equal(batch.results.every((result) => result.accepted), true)
+    assert.ok(elapsed >= 380 && elapsed < 750, `elapsed ${elapsed}ms`)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('failFast stops the rest of the batch and marks it skipped', async () => {
+  const root = await tempRoot()
+  try {
+    const loaded = await validateRegistry({
+      version: 1,
+      concurrency: 2,
+      failFast: true,
+      checks: {
+        bad: { argv: [process.execPath, '-e', 'process.exit(2)'] },
+        slow: slowEntry(3000, 'slow'),
+        later: slowEntry(3000, 'later'),
+      },
+    }, root)
+    const started = Date.now()
+    const batch = await runCheckBatch([loaded.checks.get('bad'), loaded.checks.get('slow'), loaded.checks.get('later')], { root, concurrency: 2, failFast: true })
+    const elapsed = Date.now() - started
+    assert.equal(batch.firstFailure.code, 'check-failed')
+    assert.equal(batch.results[0].accepted, false)
+    assert.equal(batch.results[1].skipped, true)
+    assert.equal(batch.results[2].skipped, true)
+    assert.ok(elapsed < 2000, `elapsed ${elapsed}ms`)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a timeout kills the launcher, not just detaches it', async () => {
+  const root = await tempRoot()
+  try {
+    const marker = path.join(root, 'launcher-marker.txt')
+    const script = `setTimeout(() => { require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'late') }, 1500)`
+    const loaded = await validateRegistry({ version: 1, checks: { slow: { argv: [process.execPath, '-e', script], timeoutMs: 300 } } }, root)
+    const outcome = await runCheck(loaded.checks.get('slow'))
+    assert.equal(outcome.code, 'check-timeout')
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    assert.equal(existsSync(marker), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('the check kind runs end to end and records an artifact', async () => {
@@ -186,7 +296,12 @@ test('the check kind runs end to end and records an artifact', async () => {
   try {
     const run = await (await service.run({ cwd: seeded.workspace, key: 'demo', input: {} })).settled
     assert.equal(run.status, 'succeeded', JSON.stringify(run.nodes.lint))
-    assert.deepEqual(run.nodes.lint.output.results, [{ check: 'lint', accepted: true, exitCode: 0 }])
+    assert.equal(run.nodes.lint.output.results.length, 1)
+    assert.equal(run.nodes.lint.output.results[0].check, 'lint')
+    assert.equal(run.nodes.lint.output.results[0].accepted, true)
+    assert.equal(run.nodes.lint.output.results[0].exitCode, 0)
+    assert.match(run.nodes.lint.output.results[0].startedAt, /^\d{4}-/u)
+    assert.equal(run.nodes.lint.output.receipts.length, 1)
     assert.equal(run.nodes.lint.output.accepted, true)
     const artifact = await service.getArtifact(run.nodes.lint.artifactId)
     assert.equal(artifact.kind, 'check')

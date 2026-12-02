@@ -19,12 +19,12 @@ HNFlow 把流程定义为**约束**而不是步骤：节点声明角色与产物
 | `gate` | 人 | 批准 / 拒绝 / 修改后批准 | `title`、`detail`、`options` |
 | `request` | 人 + 验收 | 要 AI 生成不了的东西 | `deliverable`、`whyHuman`、`deadline` |
 | `verify` | 插件（+ 可选 judge） | 验收人的交付物 | `against`、`checks`、`onReject` |
-| `check` | 插件（项目登记表命令） | 确定性的命令检查 | `check`（`.hnflow/checks.json` 里的 id） |
+| `check` | 插件（项目登记表命令） | 确定性的命令检查 | `checks`（`.hnflow/checks.json` 里的 id 数组） |
 
 
 `model` 只写 **HNFlow 平台层 id**（`fast` / `standard` / `strong` / `vision`，默认 `standard`），不是 provider/model。层名写错报 `model-layer-unknown`，层存在但本机未绑定报 `model-layer-unbound`；都不回落。
 
-`check` 节点只引用项目根 `.hnflow/checks.json` 里的 id：命令、cwd、超时与 env 都写在登记表，节点里内联这些字段会被 `hnflow_author validate` 拒绝（`check-command-inline`）；命令非零退出或超时即阻断流程。登记表格式与 receipt 见 `docs/specs/flow-check-node.md`。复核与验收证据只引用 `.tasks/T####.review.json` 的路径，不把命令或 diff 内联进 flow。
+`check` 节点用 `checks` 数组引用项目根 `.hnflow/checks.json` 里的 id（旧单数 `check` 仍可读）：命令、cwd、超时与 env 都写在登记表，节点里内联这些字段会被 `hnflow_author validate` 拒绝（`check-command-inline`）；命令非零退出或超时即阻断流程。登记表可用 `concurrency`（1–8，默认 1）、`failFast`、条目 `group`：同 group 串行、异 group 并行，`failFast: true` 时首个失败中止同批剩余命令并标 `skipped`。登记表格式、receipt 与错误码见 `docs/specs/flow-check-node.md`。复核与验收证据只引用 `.tasks/T####.review.json` 的路径，不把命令或 diff 内联进 flow。
 
 ## 节点信封
 

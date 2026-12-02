@@ -23,6 +23,8 @@ export const CHECK_FILE = '.hnflow/checks.json'
 export const DEFAULT_TIMEOUT_MS = 120_000
 /** Upper bound a running node cannot raise. */
 export const MAX_TIMEOUT_MS = 600_000
+/** How many checks one project may run at once; the registry cannot raise this. */
+export const MAX_CONCURRENCY = 8
 /** Environment keys a check may read; everything else stays in the plugin. */
 export const ENV_ALLOWLIST = Object.freeze([
   'PATH',
@@ -70,7 +72,7 @@ export async function loadChecks(root) {
  * Validate one parsed registry object.
  * @param {unknown} registry - parsed JSON.
  * @param {string} root - project root.
- * @returns {Promise<{ok: true, checks: Map<string, Record<string, any>>} | {ok: false, code: string, message: string}>} registry.
+ * @returns {Promise<{ok: true, checks: Map<string, Record<string, any>>, config: {concurrency: number, failFast: boolean}} | {ok: false, code: string, message: string}>} registry.
  */
 export async function validateRegistry(registry, root) {
   if (registry === null || typeof registry !== 'object' || Array.isArray(registry)) {
@@ -85,6 +87,17 @@ export async function validateRegistry(registry, root) {
   }
   const entries = Object.entries(record.checks)
   if (entries.length === 0) return { ok: false, code: 'check-registry-empty', message: `${CHECK_FILE}.checks is empty` }
+  let concurrency = 1
+  if (record.concurrency !== undefined) {
+    if (!Number.isInteger(record.concurrency) || record.concurrency < 1 || record.concurrency > MAX_CONCURRENCY) {
+      return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.concurrency must be an integer between 1 and ${MAX_CONCURRENCY}` }
+    }
+    concurrency = record.concurrency
+  }
+  if (record.failFast !== undefined && typeof record.failFast !== 'boolean') {
+    return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.failFast must be a boolean` }
+  }
+  const failFast = record.failFast === true
   const rootReal = await realpathOrSelf(root)
   /** @type {Map<string, Record<string, any>>} */
   const checks = new Map()
@@ -94,7 +107,7 @@ export async function validateRegistry(registry, root) {
     if (entry.ok === false) return { ok: false, code: 'check-registry-invalid', message: entry.message }
     checks.set(id, entry.value)
   }
-  return { ok: true, checks }
+  return { ok: true, checks, config: { concurrency, failFast } }
 }
 
 /**
@@ -107,7 +120,7 @@ export async function validateRegistry(registry, root) {
 async function normalizeEntry(id, raw, rootReal) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, message: `check ${id} must be an object` }
   const entry = /** @type {Record<string, any>} */ (raw)
-  const known = new Set(['argv', 'cwd', 'timeoutMs', 'env'])
+  const known = new Set(['argv', 'cwd', 'timeoutMs', 'env', 'group'])
   for (const key of Object.keys(entry)) {
     if (!known.has(key)) return { ok: false, message: `check ${id} has unknown field ${key}` }
   }
@@ -146,7 +159,14 @@ async function normalizeEntry(id, raw, rootReal) {
       env[key] = value
     }
   }
-  return { ok: true, value: Object.freeze({ id, argv: Object.freeze([...entry.argv]), cwd, timeoutMs, env: Object.freeze(env) }) }
+  let group = 'default'
+  if (entry.group !== undefined) {
+    if (typeof entry.group !== 'string' || !CHECK_ID.test(entry.group)) {
+      return { ok: false, message: `check ${id}.group must match ${CHECK_ID.source}` }
+    }
+    group = entry.group
+  }
+  return { ok: true, value: Object.freeze({ id, group, argv: Object.freeze([...entry.argv]), cwd, timeoutMs, env: Object.freeze(env) }) }
 }
 
 /**
@@ -156,8 +176,8 @@ async function normalizeEntry(id, raw, rootReal) {
  * piped stdio, and file capture keeps the executor usable inside that sandbox
  * while still hashing exactly what the command wrote.
  * @param {Record<string, any>} entry - normalised entry.
- * @param {{timeoutMs?: number}} [options] - the node cannot extend the bound.
- * @returns {Promise<{ok: true, receipt: Record<string, any>} | {ok: false, code: 'check-failed'|'check-timeout', message: string, receipt: Record<string, any>}}>} outcome.
+ * @param {{timeoutMs?: number, controller?: {aborted: boolean, track: (kill: () => void) => () => void}}} [options] - the node cannot extend the bound; the controller may abort the process group.
+ * @returns {Promise<{ok: true, receipt: Record<string, any>} | {ok: false, code: 'check-failed'|'check-timeout'|'check-aborted', message: string, receipt: Record<string, any>}}>} outcome.
  */
 export async function runCheck(entry, options = {}) {
   const timeoutMs = Math.max(1, Math.min(Number.isInteger(options.timeoutMs) ? options.timeoutMs : entry.timeoutMs, MAX_TIMEOUT_MS))
@@ -181,12 +201,16 @@ export async function runCheck(entry, options = {}) {
       cwd: entry.cwd,
       env: environment,
       shell: false,
+      // A POSIX child gets its own process group so a timeout kills the tree,
+      // not just the launcher that a script usually spawns.
+      detached: process.platform !== 'win32',
       stdio: ['ignore', stdoutHandle.fd, stderrHandle.fd],
       windowsHide: true,
     })
+    const untrack = options.controller?.track === undefined ? () => undefined : options.controller.track(() => killTree(child))
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill('SIGKILL')
+      killTree(child)
     }, timeoutMs)
     await new Promise((resolve) => {
       child.once('error', (error) => {
@@ -199,6 +223,7 @@ export async function runCheck(entry, options = {}) {
       })
     })
     clearTimeout(timer)
+    untrack()
     await stdoutHandle.close()
     stdoutHandle = null
     await stderrHandle.close()
@@ -223,6 +248,9 @@ export async function runCheck(entry, options = {}) {
       stdoutTruncated: stdout.truncated,
       stderrTruncated: stderr.truncated,
     })
+    if (options.controller?.aborted === true) {
+      return { ok: false, code: 'check-aborted', message: `check ${entry.id} was aborted after an earlier failure`, receipt }
+    }
     if (timedOut) {
       return { ok: false, code: 'check-timeout', message: `check ${entry.id} exceeded ${timeoutMs}ms`, receipt }
     }
@@ -239,6 +267,194 @@ export async function runCheck(entry, options = {}) {
     if (stderrHandle !== null) await stderrHandle.close().catch(() => undefined)
     await rm(scratch, { recursive: true, force: true }).catch(() => undefined)
   }
+}
+
+/** Executors keyed by real project root: one semaphore and one group queue per project. */
+const EXECUTORS = new Map()
+
+/**
+ * Run the checks of one node in the node's declared order.
+ *
+ * Checks in different groups run in parallel up to the project concurrency;
+ * checks in one group stay serial. With `failFast` the first failure aborts the
+ * rest of this batch: running process groups are killed and queued entries are
+ * reported as skipped.
+ * @param {Record<string, any>[]} entries - normalised entries in node order.
+ * @param {{root?: string, concurrency?: number, failFast?: boolean}} [options] - registry policy.
+ * @returns {Promise<{results: object[], receipts: (object|null)[], aborted: boolean, firstFailure: {code: string, message: string}|null}>} batch outcome.
+ */
+export async function runCheckBatch(entries, options = {}) {
+  const list = Array.isArray(entries) ? entries.filter((entry) => entry !== null && typeof entry === 'object') : []
+  const concurrency = Math.max(1, Math.min(Number.isInteger(options.concurrency) ? options.concurrency : 1, MAX_CONCURRENCY))
+  const failFast = options.failFast === true
+  const rootReal = await realpathOrSelf(String(options.root ?? list[0]?.cwd ?? process.cwd()))
+  const executor = executorFor(rootReal, concurrency)
+  const controller = createBatchController()
+  const results = new Array(list.length).fill(null)
+  const receipts = new Array(list.length).fill(null)
+  let firstFailure = null
+  await Promise.all(list.map((entry, index) => withGroup(executor, String(entry.group ?? 'default'), () => withSlot(executor, async () => {
+    if (controller.aborted) {
+      results[index] = skippedResult(entry)
+      return
+    }
+    const outcome = await runCheck(entry, { controller })
+    receipts[index] = outcome.receipt
+    if (outcome.ok === true) {
+      results[index] = resultOf(entry, outcome.receipt, true)
+      return
+    }
+    if (outcome.code === 'check-aborted') {
+      results[index] = skippedResult(entry)
+      return
+    }
+    results[index] = resultOf(entry, outcome.receipt, false)
+    if (firstFailure === null) firstFailure = { code: outcome.code, message: outcome.message }
+    if (failFast) controller.abort()
+  }))))
+  return { results, receipts, aborted: firstFailure !== null, firstFailure }
+}
+
+/**
+ * The per-project executor: a semaphore shared by every check node of the
+ * project in this process, and one serial queue per group.
+ * @param {string} root - real project root.
+ * @param {number} concurrency - registry concurrency.
+ * @returns {{concurrency: number, active: number, waiters: Function[], groups: Map<string, Promise<unknown>>}} executor.
+ */
+function executorFor(root, concurrency) {
+  let executor = EXECUTORS.get(root)
+  if (executor === undefined) {
+    executor = { concurrency, active: 0, waiters: [], groups: new Map() }
+    EXECUTORS.set(root, executor)
+  }
+  executor.concurrency = concurrency
+  return executor
+}
+
+/**
+ * Take one of the executor's slots, waiting when the budget is spent.
+ * @param {{concurrency: number, active: number, waiters: Function[]}} executor - executor.
+ * @param {() => Promise<any>} fn - work.
+ * @returns {Promise<any>} work result.
+ */
+async function withSlot(executor, fn) {
+  while (executor.active >= executor.concurrency) await new Promise((resolve) => executor.waiters.push(resolve))
+  executor.active += 1
+  try {
+    return await fn()
+  } finally {
+    executor.active -= 1
+    const next = executor.waiters.shift()
+    if (next !== undefined) next()
+  }
+}
+
+/**
+ * Serialise checks that share a group, leaving other groups free to run.
+ * @param {{groups: Map<string, Promise<unknown>>}} executor - executor.
+ * @param {string} group - group name.
+ * @param {() => Promise<any>} fn - work.
+ * @returns {Promise<any>} work result.
+ */
+async function withGroup(executor, group, fn) {
+  const previous = executor.groups.get(group) ?? Promise.resolve()
+  let release = () => undefined
+  const gate = new Promise((resolve) => { release = resolve })
+  const tail = previous.then(() => gate)
+  executor.groups.set(group, tail)
+  await previous
+  try {
+    return await fn()
+  } finally {
+    release()
+    tail.then(() => { if (executor.groups.get(group) === tail) executor.groups.delete(group) })
+  }
+}
+
+/**
+ * A batch abort handle: tracks running kill functions so one failure can stop
+ * every process group of the same batch.
+ * @returns {{aborted: boolean, abort: () => void, track: (kill: () => void) => () => void}} controller.
+ */
+function createBatchController() {
+  /** @type {Set<() => void>} */
+  const kills = new Set()
+  return {
+    aborted: false,
+    abort() {
+      this.aborted = true
+      for (const kill of kills) kill()
+    },
+    track(kill) {
+      if (this.aborted) kill()
+      kills.add(kill)
+      return () => kills.delete(kill)
+    },
+  }
+}
+
+/**
+ * Kill a check and everything it spawned.
+ * @param {{pid?: number, kill: (signal: string) => boolean}} child - spawned process.
+ * @returns {void}
+ */
+function killTree(child) {
+  const pid = child?.pid
+  if (!Number.isInteger(pid)) {
+    try { child.kill('SIGKILL') } catch { /* already gone */ }
+    return
+  }
+  if (process.platform === 'win32') {
+    // taskkill /T is the only tree kill on Windows, but a restricted host may
+    // deny it (access denied); then the direct child handle is the fallback.
+    const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+    const fallback = setTimeout(() => {
+      try { child.kill('SIGKILL') } catch { /* already gone */ }
+    }, 2000)
+    const direct = () => {
+      clearTimeout(fallback)
+      try { child.kill('SIGKILL') } catch { /* already gone */ }
+    }
+    killer.on('error', direct)
+    killer.on('close', (code) => { if (code !== 0) direct() })
+  } else {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      try { child.kill('SIGKILL') } catch { /* already gone */ }
+    }
+  }
+}
+
+/**
+ * The per-check result entry of the node output.
+ * @param {Record<string, any>} entry - entry.
+ * @param {Record<string, any>} receipt - execution receipt.
+ * @param {boolean} accepted - whether the check passed.
+ * @returns {object} result.
+ */
+function resultOf(entry, receipt, accepted) {
+  /** @type {Record<string, any>} */
+  const result = {
+    check: entry.id,
+    accepted,
+    startedAt: receipt.startedAt,
+    finishedAt: receipt.finishedAt,
+    durationMs: receipt.durationMs,
+  }
+  if (Number.isInteger(receipt.exitCode)) result.exitCode = receipt.exitCode
+  return result
+}
+
+/**
+ * A check that never started because an earlier failure aborted the batch.
+ * @param {Record<string, any>} entry - entry.
+ * @returns {object} result.
+ */
+function skippedResult(entry) {
+  const now = new Date().toISOString()
+  return { check: entry.id, accepted: false, skipped: true, startedAt: now, finishedAt: now, durationMs: 0 }
 }
 
 /**

@@ -36,7 +36,7 @@ import { checkDeliverablePaths } from './deliverable.js'
 import { addUsage, usageFromSession } from './usage.js'
 import { createChannels } from './channels.js'
 import { createKindRegistry, normalizeKindResult } from './kinds.js'
-import { loadChecks, runCheck } from './flow/checks.js'
+import { loadChecks, runCheckBatch } from './flow/checks.js'
 import { createOutbox } from './outbox.js'
 import { evaluateTriggers, readTriggers, runCompletedTriggers } from './triggers.js'
 import { runHealth } from './health.js'
@@ -119,20 +119,30 @@ function buildService(options) {
   kinds.register({
     id: 'check',
     title: 'Check',
-    description: 'Runs a command registered in the project .hnflow/checks.json; the node only names its id',
+    description: 'Runs the checks named by the project .hnflow/checks.json; the node only names their ids',
     async run(context) {
       const node = context?.node ?? {}
-      const loaded = await loadChecks(String(context?.run?.workspace ?? ''))
+      const root = String(context?.run?.workspace ?? '')
+      const loaded = await loadChecks(root)
       if (loaded.ok === false) return { status: 'failed', diagnostic: { code: loaded.code, message: loaded.message } }
-      const entry = loaded.checks.get(String(node.check ?? ''))
-      if (entry === undefined) {
-        return { status: 'failed', diagnostic: { code: 'check-unknown', message: `check ${JSON.stringify(String(node.check ?? ''))} is not registered in .hnflow/checks.json` } }
+      // `checks` is the declared array; a single `check` stays readable for
+      // definitions written before the batch form existed.
+      const ids = Array.isArray(node.checks) ? node.checks.map(String) : (typeof node.check === 'string' ? [node.check] : [])
+      const entries = []
+      for (const id of ids) {
+        const entry = loaded.checks.get(id)
+        if (entry === undefined) {
+          return { status: 'failed', diagnostic: { code: 'check-unknown', message: `check ${JSON.stringify(id)} is not registered in .hnflow/checks.json` } }
+        }
+        entries.push(entry)
       }
-      const outcome = await runCheck(entry)
-      if (outcome.ok === false) return { status: 'failed', diagnostic: { code: outcome.code, message: outcome.message } }
+      const batch = await runCheckBatch(entries, { root, concurrency: loaded.config.concurrency, failFast: loaded.config.failFast })
+      if (batch.firstFailure !== null) {
+        return { status: 'failed', diagnostic: { code: batch.firstFailure.code, message: batch.firstFailure.message } }
+      }
       return {
         status: 'done',
-        output: { accepted: true, results: [{ check: entry.id, accepted: true, exitCode: 0 }], receipt: outcome.receipt },
+        output: { accepted: true, results: batch.results, receipts: batch.receipts, receipt: batch.receipts[0] ?? null },
       }
     },
   })
