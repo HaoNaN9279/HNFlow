@@ -25,7 +25,8 @@ const MAX_SUMMARY = 500
 export function canonicalWorkspace(value) {
   if (typeof value !== 'string' || value.trim().length === 0) return ''
   const absolute = /^[A-Za-z]:[\\/]/u.test(value) ? path.win32.resolve(value) : path.resolve(value)
-  return absolute.replace(/\\/gu, '/')
+  const normalized = absolute.replace(/\\/gu, '/')
+  return /^[A-Za-z]:\//u.test(normalized) ? normalized.toLowerCase() : normalized
 }
 
 /**
@@ -144,12 +145,12 @@ export function createResidentSessionLedger(options) {
   let timer = null
   let queue = Promise.resolve()
   let unsubscribe = null
-  let opened = false
+  let loaded = false
+  let disposed = false
 
   /** Load or initialize the ledger file. */
   async function open() {
-    if (opened) return
-    opened = true
+    if (loaded) return
     await mkdir(root, { recursive: true })
     try {
       ledger = parseSessionLedger(await readJsonOrNull(file))
@@ -157,6 +158,7 @@ export function createResidentSessionLedger(options) {
       logger.warn?.('resident: cannot read session ledger: %s', error?.message ?? String(error))
       ledger = { version: SESSIONS_VERSION, workspaces: {} }
     }
+    loaded = true
   }
 
   /**
@@ -164,7 +166,7 @@ export function createResidentSessionLedger(options) {
    * @returns {Promise<void>} resolves once written.
    */
   async function flush() {
-    if (!opened) return
+    if (!loaded) return
     if (timer !== null) {
       clearTimeout(timer)
       timer = null
@@ -187,8 +189,11 @@ export function createResidentSessionLedger(options) {
    */
   function titleOf(session) {
     try {
-      const title = sessionTitle()?.get?.(session)
-      if (typeof title === 'string') return title
+      const snapshot = sessionTitle()?.get?.(session)
+      if (typeof snapshot === 'string') return snapshot
+      if (snapshot !== null && typeof snapshot === 'object' && typeof snapshot.title === 'string') {
+        return snapshot.title
+      }
     } catch (error) {
       logger.warn?.('resident: cannot read session title: %s', error?.message ?? String(error))
     }
@@ -234,6 +239,7 @@ export function createResidentSessionLedger(options) {
    * @returns {boolean} whether the event was used.
    */
   function recordEvent(session, event) {
+    if (disposed) return false
     if (typeof session?.id !== 'string' || session.id.length === 0) return false
     const workspace = canonicalWorkspace(session?.header?.cwd ?? session?.cwd)
     if (workspace.length === 0) return false
@@ -289,7 +295,9 @@ export function createResidentSessionLedger(options) {
    * @returns {void}
    */
   async function start(ctx) {
+    disposed = false
     await open()
+    if (disposed) return
     if (typeof ctx?.on === 'function') {
       const dispose = ctx.on('session/event', (session, event) => { recordEvent(session, event) })
       unsubscribe = typeof dispose === 'function' ? dispose : null
@@ -299,11 +307,12 @@ export function createResidentSessionLedger(options) {
 
   /** Stop listening and flush pending changes. */
   function stop() {
+    disposed = true
     if (timer !== null) clearTimeout(timer)
     timer = null
     if (unsubscribe !== null) unsubscribe()
     unsubscribe = null
-    void flush()
+    if (loaded) void flush()
   }
 
   return {

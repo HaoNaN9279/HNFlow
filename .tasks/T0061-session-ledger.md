@@ -41,9 +41,10 @@ updated: 2026-12-02
 
 ## 评审卡
 
-- 结论：可 review。322/323 plugin tests 通过；账本只读、无入口。
-- 看三处：`session-ledger.js` 的 `recordEvent`/`register`/`flush`；`index.js` 的 start/stop 接线；`resident-session-ledger.test.js` 的损坏与去抖用例。
+- 结论：可 review。325/326 plugin tests 通过；账本只读、无入口。
+- 看三处：`session-ledger.js` 的 `recordEvent`/`register`/`flush`；`index.js` 的 start/stop 接线；`resident-session-ledger.test.js` 的损坏、去抖与截断用例。
 - 复现：`cd plugins/dsh; node test/run.mjs`。
 - 没碰：`sessions.json` 之外的 resident 存储；创建/复用；客户端；docs。
 - 建议：M37b 接入口时再暴露 ledger service，当前只内部持有。
+- 复核修复：标题读取兼容 `SessionTitleSnapshot.title`；win32 工作区键小写；`stop` 在 open 完成前不写；补去抖、空列表、500 字断言；去抖测试改为先断言未写盘、再断言只写最新；stop 测试在 `open()` 进行中调用 `stop()`，并用 sentinel 账本验证不覆盖。
 
