@@ -260,7 +260,7 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 并行规则：
 
 - `concurrency` 取 1–8；同一 `group` 串行，不同 `group` 并行；缺省 group 为 `default`。
-- 并行上限由进程内全局执行器控制，多个 `check` 节点共享同一信号量；同一 check id 同时出现时按 cache key single-flight。
+- 并行上限由进程内全局执行器控制，多个 `check` 节点共享同一信号量；**不按 check id 复用结果**，每次调用按当前 `preKey` 查缓存；只有同一 `preKey` 的并发调用才 single-flight。
 - 输出按 `checks` 数组顺序，不按完成顺序；结果带 `startedAt/finishedAt`。
 - `failFast: true` 时中止同批未完成命令，标记 `skipped`，不写缓存；默认 false，先跑完再汇总。
 - 超时/中止杀整个进程组；check 失败仍返回 `check-failed`/`check-timeout`。
@@ -268,19 +268,35 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 缓存规则：
 
 - `cache.enabled` 默认 false；`cacheable` 默认 false；`cacheable: true` 必须给非空 `inputs`，否则校验失败。
-- key 由 check id、argv、cwd、env 白名单、inputs 路径/内容摘要、`cacheVersion`、schema 版本生成；不含时间、run id。
-- `inputs` 按路径排序并逐文件哈希；路径必须在项目根内，不跟随逃逸 symlink。
-- 只缓存成功结果；失败、超时、skipped 不缓存。
-- 命中生成新 receipt，标 `cached: true`、`sourceRunId`、`sourceFinishedAt`、`inputsDigest`；不伪装成本次执行。
+- `repoFingerprint` 在每次调用前计算：`git rev-parse HEAD` + `git diff --binary --no-ext-diff HEAD --` + 按路径排序的未跟踪非忽略文件内容哈希 + `.hnflow/checks.json` 内容哈希。暂存/未暂存/删除/模式变化/子模块 gitlink 都在 diff 里；未跟踪文件逐个哈希，不跟随逃逸 symlink。
+- `inputsDigest` 只覆盖声明的 `inputs`，用于覆盖 git 忽略但检查会读的文件（如生成物、本地依赖）；路径必须在项目根内。
+- key 公式：`sha256("check-cache-v1" | check id | argv | cwd | env 白名单 | timeoutMs | cacheVersion | inputsDigest | repoFingerprint)`；不含时间、run id、branch 名。
+- 缓存条目记录 `repoFingerprint`、`inputsDigest`、`preKey`、`postKey`、结果与 receipt；读取时重新计算 key，任何一项不匹配就是 miss。
+- 执行前后各算一次 fingerprint：`postKey !== preKey` 时不写缓存；`cacheable: true` 的检查直接返回 `check-inputs-changed` 失败（结果已不对应当前树），非缓存检查只记 `inputsChanged:true` 警告。
+- 同一 `preKey` 的并发调用只跑一份；第一个完成后若 `postKey` 变了，等待者必须重算 key，不能复用第一份结果；重算后仍不同则各自重跑，最多重试一次，再变化报 `check-inputs-changed`。
+- 只缓存成功结果；失败、超时、skipped、`check-inputs-changed` 不缓存。
+- 命中生成新 receipt，标 `cached: true`、`sourceRunId`、`sourceFinishedAt`、`inputsDigest`、`repoFingerprint`；不伪装成本次执行。
 - `check` 输出加 `cache: { hit, key, sourceRunId? }`；Argus 可区分“刚跑过”和“命中缓存”。
 - 缓存目录只放本地，`.gitignore` 忽略 `.hnflow/cache/`；写入用临时文件 + rename，损坏 JSON 丢弃，超条数/字节按 LRU 清理；不可写时降级为 miss，不让 check 失败。
-- 工具链升级不自动探测；需要时改 `cacheVersion` 或清缓存。
+- 不是 git 仓库、或 `repoFingerprint` 计算失败时，缓存不可用；不退回“只看 inputs”的弱 key。
+- 工具链升级不自动探测；配置 `toolchainDigest` 或手动改 `cacheVersion`/清缓存。外部网络依赖、时间、随机数不在 key 里，`cacheable` 只用于可重复的检查。
+
+失效条件（任一变化即 miss）：
+
+1. HEAD OID 变化；
+2. `git diff HEAD` 变化（暂存/未暂存/删除/模式/子模块）；
+3. 未跟踪非忽略文件增删或内容变化；
+4. 声明的 `inputs` 内容变化；
+5. `argv`、`cwd`、env 白名单、`timeoutMs` 变化；
+6. `cacheVersion`、check schema 版本、`.hnflow/checks.json` 内容变化；
+7. 配置了 `toolchainDigest` 时其值变化；
+8. 执行前后 `repoFingerprint` 不一致（不写缓存）。
 
 校验与完成定义：
 
 - 校验 `concurrency` 范围、cache dir 在项目根内、`inputs` 非空、glob 不逃逸、`maxEntries/maxBytes` 非负。
-- P0b-3a 覆盖并行组/上限/稳定输出/failFast/进程组中止；P0b-3b 覆盖缓存命中与失效、inputs 变更、cacheVersion、损坏缓存、LRU、single-flight、失败不缓存、receipt `cached`。
-- 不做：跨机器共享缓存、失败缓存、整仓自动 digest、同组并行、宿主侧缓存。
+- P0b-3a 覆盖并行组/上限/稳定输出/failFast/进程组中止；P0b-3b 覆盖缓存命中与失效、`repoFingerprint`/`inputsDigest`、HEAD/暂存/未跟踪变化、`cacheVersion`、损坏缓存、LRU、同 key single-flight、等待者重算、pre/post 不一致、失败不缓存、receipt `cached`。
+- 不做：跨机器共享缓存、失败缓存、无 `inputs` 的检查缓存、同组并行、宿主侧缓存。
 - 缓存命中能否作为 L 验收证据由 check 的 `cacheable` 决定；安全/合规类检查设 false。
 
 ## 5. 未决问题
