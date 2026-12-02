@@ -1,5 +1,7 @@
 # ADR-0031 Zeus Work Thread 单入口与 Active Agent 路由
 
+> Superseded by ADR-0038：单入口 Work Thread 目标由“默认 Athena + Zeus 常驻调度/会话账本”取代；本文件保留为历史决策。
+
 - 状态：已接受 ｜ 日期：2026-11-28 ｜ 决策者：HaoNaN ｜ 影响：`plugins/dsh/client.js`、`plugins/dsh/lib/work-thread/**`、`plugins/dsh/index.js`、`capability-groups/core/agents/**`、`plugins/dsh/README.md`、M30
 - 落点：并入 `docs/designs/zeus-operations.md` §4.2–§4.6，不单独维护 work-thread 设计
 - 取代：旧 `zeus-operations.md` 草案中“用户手动在两个会话间转交”的交互模型（知识/能力/计划部分保留）

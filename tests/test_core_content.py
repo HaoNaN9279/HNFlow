@@ -41,7 +41,7 @@ def test_core_ships_the_authoring_content() -> None:
     assert (group.root / "agents/metis.md").is_file()
     assert not (group.root / "agents/daedalus.md").exists()
     assert (group.root / "agents/athena.md").is_file()
-    assert not (group.root / "agents/argus.md").exists()
+    assert (group.root / "agents/argus.md").is_file()
     assert not (group.root / "agents/hermes.md").exists()
     assert (group.root / "rules/project-protocol.md").is_file()
     assert (group.root / "references/project-truth.md").is_file()
@@ -68,7 +68,7 @@ def test_core_loads_the_authoring_content_without_a_group(tmp_path: Path) -> Non
     assert plan.active is True
     assert plan.core is not None and plan.core.name == "core"
     assert plan.groups == []
-    assert set(plan.agents) == {"Athena", "Metis", "Hephaestus"}
+    assert set(plan.agents) == {"Athena", "Metis", "Hephaestus", "Argus"}
     assert set(plan.commands) == {"group-new", "flow-new"}
     assert {skill.name for skill in plan.skills} == AUTHORING_SKILLS
     rules = {rule.name: rule for rule in plan.rules}
@@ -94,6 +94,22 @@ def test_foreground_agents_declare_their_interaction() -> None:
     for name in ("athena", "metis", "hephaestus"):
         text = (agents / f"{name}.md").read_text(encoding="utf-8")
         assert "interaction: foreground" in text
+
+
+def test_argus_is_a_review_subagent() -> None:
+    root = REPO / "capability-groups" / "core"
+    argus = (root / "agents" / "argus.md").read_text(encoding="utf-8")
+    assert "mode: subagent" in argus
+    assert ".tasks/T####.review.json" in argus
+    for verdict in ("PASS", "FAIL(code)", "FAIL(design)", "CONCERN(design)"):
+        assert verdict in argus
+
+    hephaestus = (root / "agents" / "hephaestus.md").read_text(encoding="utf-8")
+    assert "agents/argus.md" in hephaestus
+    assert ".tasks/T####.review.json" in hephaestus
+    skill = (root / "skills" / "task-loop" / "SKILL.md").read_text(encoding="utf-8")
+    assert "agents/argus.md" in skill
+    assert ".tasks/T####.review.json" in skill
 
 
 def test_task_loop_keeps_the_default_path_short() -> None:

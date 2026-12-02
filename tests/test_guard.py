@@ -321,3 +321,84 @@ def test_docs_commit_reads_staged_design_not_worktree(tmp_path: Path) -> None:
 
     result = check_staged(root, message="docs: demo 设计定稿")
     assert result.ok, result.issues
+
+
+BLOCKED_TITLE = """---
+id: T0002
+title: blocked work
+status: blocked
+kind: feature
+blocked_on: design
+scope:
+  - src/**
+updated: 2026-01-01
+verify: "true"
+done_means: done
+---
+
+## 做什么
+
+x
+
+## 设计变更请求
+
+blocked_on: design
+设计: demo
+"""
+
+
+def test_blocked_design_request_may_commit_its_contract(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE)
+
+    pre_commit = check_staged(root)
+    assert pre_commit.ok, pre_commit.issues
+
+    result = check_staged(root, message="T0002: 设计变更请求")
+    assert result.ok, result.issues
+
+
+def test_blocked_request_cannot_stage_code(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE)
+    stage(root, "src/a.py", "print(1)\n")
+
+    result = check_staged(root, message="T0002: 设计变更请求")
+    assert not result.ok
+    assert any("may only commit its contract" in issue.message for issue in result.issues)
+
+
+def test_blocked_without_design_on_is_rejected(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE.replace("blocked_on: design\n", "", 1))
+
+    result = check_staged(root, message="T0002: 设计变更请求")
+    assert not result.ok
+    assert any("not a design request" in issue.message for issue in result.issues)
+
+
+def test_blocked_request_needs_section(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE.replace("## 设计变更请求", "## 阻塞"))
+
+    result = check_staged(root, message="T0002: 设计变更请求")
+    assert not result.ok
+    assert any("section is missing" in issue.message for issue in result.issues)
+
+
+def test_blocked_request_needs_its_message(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE)
+
+    result = check_staged(root, message="T0002: 实现（待验收）")
+    assert not result.ok
+    assert any("设计变更请求" in issue.message for issue in result.issues)
+
+
+def test_blocked_on_only_accepts_design(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    stage(root, ".tasks/T0002-blocked.md", BLOCKED_TITLE.replace("blocked_on: design\n", "blocked_on: code\n", 1))
+
+    result = check_staged(root, message="T0002: 设计变更请求")
+    assert not result.ok
+    assert any("blocked_on only accepts design" in issue.message for issue in result.issues)

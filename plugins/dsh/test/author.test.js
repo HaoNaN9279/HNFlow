@@ -53,6 +53,8 @@ test('the schema action documents the six primitives and no publish', async () =
   assert.deepEqual(reference.notes.nodeTypes, ['agent', 'judge', 'merge', 'gate', 'request', 'verify'])
   assert.equal(reference.notes.publish, undefined)
   assert.match(reference.notes.workflow, /依赖组/u)
+  assert.match(reference.notes.deterministic, /\.hnflow\/checks\.json/u)
+  assert.match(reference.notes.check, /check-failed/u)
   assert.equal(FLOW_SCHEMA_REFERENCE.schemaVersion, 2)
 })
 

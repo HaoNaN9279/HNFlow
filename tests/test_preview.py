@@ -105,7 +105,7 @@ def game(tmp_path: Path) -> tuple[Path, Path]:
     )
     _write(
         game / "agents/enemy.md",
-        "---\nname: EnemyAI\ndescription: enemy agent\nmode: subagent\n---\n\nEnemy body.\n",
+        "---\nname: EnemyAI\ndescription: enemy agent\nmode: primary\n---\n\nEnemy body.\n",
     )
 
     project = tmp_path / "project"
@@ -205,10 +205,18 @@ def test_group_agent_joins_the_roster(game: tuple[Path, Path]) -> None:
     view = build_session(repo, project)
     roster = next(section for section in view.sections if section.kind == "agents")
     assert roster.collapsed is True
-    assert [item.name for item in roster.items] == ["Main", "Sub", "EnemyAI"]
+    assert [item.name for item in roster.items] == ["Main", "EnemyAI"]
     enemy = next(item for item in roster.items if item.name == "EnemyAI")
     assert enemy.id == "game/EnemyAI"
     assert enemy.group == "game"
+
+
+def test_subagents_are_not_roster_candidates(game: tuple[Path, Path]) -> None:
+    repo, project = game
+    view = build_session(repo, project)
+    roster = next(section for section in view.sections if section.kind == "agents")
+    assert "Sub" not in [item.name for item in roster.items]
+    assert build_session(repo, project, agent_name="Sub").agent["name"] == "Sub"
 
 
 def test_with_text_embeds_content(game: tuple[Path, Path]) -> None:

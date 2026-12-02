@@ -26,7 +26,7 @@ SKIP_BUSY = "busy"
 
 def scratch_root(project: Path) -> Path:
     """Return the scratch root for a workspace."""
-    return Path(project).expanduser().resolve() / SCRATCH_DIR / SCRATCH_NAME
+    return (Path(project).expanduser() / SCRATCH_DIR / SCRATCH_NAME).resolve()
 
 
 def _is_link(path: Path) -> bool:
@@ -48,6 +48,8 @@ def _within(root: Path, candidate: Path) -> bool:
 
 def _measure(path: Path) -> tuple[int, int, float]:
     """Count files, bytes and the newest mtime under *path*."""
+    if _is_link(path):
+        return 0, 0, 0.0
     if not path.is_dir():
         try:
             stat = path.stat()
@@ -122,10 +124,10 @@ def clean(project: Path, *, apply: bool = False) -> dict:
         "files": 0,
         "bytes": 0,
     }
+    if not _within(project_root, root) or root != project_root / SCRATCH_DIR / SCRATCH_NAME:
+        raise HNFlowError(f"scratch directory escapes the workspace: {root}")
     if not root.is_dir():
         return document
-    if not _within(project_root, root):
-        raise HNFlowError(f"scratch directory escapes the workspace: {root}")
     for entry in sorted(root.iterdir(), key=lambda item: item.name):
         if _is_link(entry) or not _within(root, entry):
             document["skipped"].append({"name": entry.name, "reason": SKIP_LINK})

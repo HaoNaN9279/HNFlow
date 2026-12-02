@@ -4,6 +4,16 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0070 | check 节点缓存（P0b-3b） | 开启 cache 后重复调用命中且 receipt 标 cached；HEAD/工作区/未跟踪/inputs/cacheVersion/toolchainDigest 变化均 miss；执行中树变化报 check-inputs-chang… | 37edb94 | 人 |
+| T0069 | check 节点批量执行与并发（P0b-3a） | check 节点用 checks 数组跑多项；concurrency/group/failFast 生效；输出按数组顺序；超时与 failFast 杀进程组；校验覆盖新字段；测试与文档同步。 | f870540 | 人 |
+| T0068 | check 节点文档与 Argus 证据（P0b-2） | check 节点与 .hnflow/checks.json 有现状规范与作者说明；Flow 技能不再说 check 由宿主注册；Argus 可引用 check receipt；dsh 测试全绿。 | 7dfc5f0 | 人 |
+| T0067 | 插件自有 check 节点（P0b-1） | check kind 可注册、可校验、可执行；登记表坏数据与节点内联覆盖被拒绝；新增测试覆盖成功/失败/超时/校验反例；dsh 测试全绿。 | e0ee8ca | 人 |
+| T0066 | 提交门支持 blocked 设计请求的契约提交 | blocked + blocked_on: design 仅允许提交本契约；代码/其他路径仍拒绝；测试覆盖窄通道与反例；ADR 与协议同步 | ce0ce2d | 人 |
+| T0065 | M37e flow P0 缺口与本仓作者侧说明 | 作者 schema 与技能写明确定性检查未注册、证据只引用路径；测试断言；缺口按设计变更请求交 Metis | 9e104e1 | 人 |
+| T0064 | M37d 设计讨论交接与回馈 | Zeus 规则写清设计讨论交接与设计回馈的分工、入口与账本动作；prompt 测试断言两节存在；提交后转 review | 0900da8 | 人 |
+| T0063 | M37c Argus 人设与复核分流 | argus.md 就位且 preview 不再列出 subagent 人设；Python 与 dsh 测试全绿；提交后转 review | d17a8cd | 人 |
+| T0062 | M37b Zeus 创建与复用主 Agent 会话 | resident_session 工具可按规则找候选、创建/打开主 Agent 会话并登记；会话用 hnflow preset 与初始 persona；账本按工作区记录；测试全绿 | c7cefec | 人 |
+| T0061 | M37a 会话账本与事件观察 | 会话账本按工作区记录 live 会话的摘要/指针；事件去抖更新；损坏账本降级为空；插件测试全绿 | 4c71d35 | HaoNaN 2026-12-02 |
 | T0060 | M36 P2 策略发现与漂移检查 | delivery discover 只读输出策略草案；doctor 检测分支/CI/模块/配置漂移；plan --check 干跑；测试与技能同步 | 452f285 | HaoNaN 2026-12-01 |
 | T0059 | M36 P1 模块依赖集成测试 | delivery test --task 运行受影响模块及其依赖方的测试命令；失败/超时返回非零且可读；测试覆盖依赖闭包、通过、失败、超时 | 3b10883 | HaoNaN 2026-12-01 |
 | T0058 | M36 P1 worktree 隔离 | delivery worktree create/list/remove 可用；按任务分支创建兄弟 worktree，不复制仓库；脏 worktree 拒绝删除；测试覆盖创建、复用、列表、拒绝与清理 | 88d3934 | HaoNaN 2026-12-01 |

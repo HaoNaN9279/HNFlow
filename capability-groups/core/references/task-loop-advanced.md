@@ -34,12 +34,11 @@ L 档（改架构或公共契约）另加 `adr`、`depends_on` 与可选 `## 阻
 
 ## 设计变更请求
 
-开发或复核发现设计前提不成立时，frontmatter 改 `status: blocked`，在正文追加：
+开发或复核发现设计前提不成立时，frontmatter 改 `status: blocked` 并加 `blocked_on: design`，在正文追加：
 
 ```markdown
 ## 设计变更请求
 
-blocked_on: design
 设计: <topic 或 ->
 失败假设: <哪条设计假设>
 证据: <path:line / verify 输出 / 失败测试>
@@ -49,12 +48,20 @@ blocked_on: design
 冻结点: commit <hash>；未提交: <files>
 ```
 
-- 先停手，不继续按错误前提写；已写改动原样保留，不提交 `T####: 实现`。
+- 先停手，不继续按错误前提写；已写改动原样保留，用 `hnflow-stack commit -m "T####: 设计变更请求"` 只提交契约本身（ADR-0039），不提交 `T####: 实现`，不带代码。
 - 证据必须可定位；无证据的“感觉不对”先记 `CONCERN`，不进 `blocked`。
-- 不新增 frontmatter 字段；`blocked_on: design` 是正文固定行，供 `brief`/grep 识别。
+- `blocked_on: design` 是 frontmatter 可选字段，只接受 `design`；正文的 `## 设计变更请求` 段仍是必需。提交门只放行该契约，其他路径继续拒绝。
 - 只有 Metis 改设计；Hephaestus 不改 `docs/designs/`。恢复时在契约记 `依据: design@<hash>; plan rev N`，再改回 `doing`。
 
 复核结论用 `PASS`/`FAIL(code)`/`FAIL(design)`/`CONCERN(design)`：`FAIL(design)` 退 `blocked` 并写上面的固定段，`CONCERN(design)` 留 `review` 补证据。
+
+复核人设见 `capability-groups/core/agents/argus.md`。每个 task 的结论落 `.tasks/T####.review.json`（Argus 唯一写入，不看会话是否存活）：
+
+```json
+{"task":"T0063","verdict":"PASS","commit":"<HEAD>","reviewed_at":"2026-12-02T22:40:00+08:00","evidence":["node test/run.mjs: 338 pass","guard --all: ok"]}
+```
+
+`verdict` 四选一；`evidence` 1–3 条；失败时加 `findings`（`{path, line, message}`，按严重度排）。Hephaestus 只按该文件改状态：`PASS`→`review`，`FAIL(code)`→`doing`，`FAIL(design)`→`blocked` + `blocked_on: design` 并写请求，`CONCERN(design)`→`review`。
 
 ## 评审卡
 

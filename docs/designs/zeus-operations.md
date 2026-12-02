@@ -9,6 +9,8 @@ related: [ADR-0012, ADR-0017, ADR-0022, ADR-0023, ADR-0028, ADR-0030, ADR-0031, 
 # Zeus 工作知识与编排机制
 
 > 交互模型按 ADR-0031 改为 Work Thread：用户只面对一个入口，前台回答者可以是当前 active Agent；Zeus 不再逐轮转发。
+>
+> 后续修正（ADR-0038）：单入口 Work Thread 目标由“Athena 默认 + Zeus 常驻调度/会话账本”取代；Zeus 仍是常驻入口，默认主入口回到 Athena。本文件其余已实现的账本、任务同步、人设与 DSHWorkspace 机制继续有效。
 
 ## 1. 目标与非目标
 

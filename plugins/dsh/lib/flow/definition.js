@@ -110,6 +110,8 @@ export function declaredOutput(node) {
       return node.deliverable ?? { type: 'object' }
     case 'verify':
       return VERIFY_OUTPUT_SCHEMA
+    case 'check':
+      return CHECK_OUTPUT_SCHEMA
     default:
       return { type: 'object' }
   }
@@ -156,6 +158,46 @@ export const VERIFY_OUTPUT_SCHEMA = Object.freeze({
     accepted: { type: 'boolean' },
     violations: { type: 'array', items: { type: 'object' } },
     judged: { type: 'boolean' },
+  },
+  additionalProperties: false,
+})
+
+/** What a plugin-executed check node produces. */
+export const CHECK_OUTPUT_SCHEMA = Object.freeze({
+  type: 'object',
+  required: ['accepted', 'results', 'receipt'],
+  properties: {
+    accepted: { type: 'boolean' },
+    results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['check', 'accepted'],
+        properties: {
+          check: { type: 'string' },
+          accepted: { type: 'boolean' },
+          exitCode: { type: 'integer' },
+          skipped: { type: 'boolean' },
+          startedAt: { type: 'string' },
+          finishedAt: { type: 'string' },
+          durationMs: { type: 'integer' },
+          cache: {
+            type: 'object',
+            required: ['hit'],
+            properties: {
+              hit: { type: 'boolean' },
+              key: { type: 'string' },
+              sourceRunId: { type: ['string', 'null'] },
+            },
+            additionalProperties: false,
+          },
+          inputsChanged: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+    },
+    receipts: { type: 'array', items: { type: 'object' } },
+    receipt: { type: ['object', 'null'] },
   },
   additionalProperties: false,
 })

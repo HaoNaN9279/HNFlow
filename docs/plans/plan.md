@@ -1,22 +1,22 @@
 # HNFlow 开发计划
 
-- revision：128
-- 更新：2026-12-01
+- revision：141
+- 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流（ADR-0011 至 ADR-0037）；T0019–T0060 已验收；M30a 完成，M30b 关闭，M31–M36 完成。
-- 进行中：无。
-- 进行中的设计：无；`docs/designs/git-workflow.md` 已 `implemented`。
-- 下一步：无进行中里程碑；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0040）；T0019–T0065 已验收；M30a 完成，M30b 关闭，M31–M36 完成；M37a–d 完成，M37e P0a 完成。
+- 进行中：无；M37e P0b 插件自有 `check` 节点待建任务（ADR-0040）。
+- 进行中的设计：`docs/designs/agent-session-model.md`（M37，decided）；`docs/designs/git-workflow.md` 已 `implemented`。
+- 下一步：M37e P0b 插件 `check` 节点（`.hnflow/checks.json`、注册 kind、校验/receipt，不改宿主）；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
 ## 1. 目标
 
 1. 设计 → 落盘 → 开发 → 复核在一个模式内闭环，跨会话可恢复。
-2. core 只留任何项目都要用的内容：一个通用执行（Athena）、一个设计顾问（Metis）、一个开发执行（Hephaestus），以及按需加载的制作技能。
+2. core 只留任何项目都要用的内容：一个通用执行（Athena）、一个设计顾问（Metis）、一个开发执行（Hephaestus）、一个常驻调度（Zeus）、一个复核 SubAgent（Argus），以及按需加载的制作技能。
 3. 删掉跑不起来、无人使用、重复的内容；按项目需要的内容移进领域组。
 
 ## 2. 里程碑
@@ -57,18 +57,20 @@
 - M33 Zeus worker 普通会话（T0050；`agents.create` + attach + followup；ADR-0034）
 - M34 Zeus 入口每次新建（T0051；`forceNew` 独立创建，卡片仍打开最近一条）
 - M35 任务范围、初始 Agent 与完成通知（T0052；system/project、preset 校验、标题、done 通知）
+- M36 项目级 Git 工作流（T0053–T0060；P0–P2 验收，flow 节点不做，P3 不排期；ADR-0037）
 
 进行中：
 
-- M36 项目级 Git 工作流（P0–P2 已验收：T0053–T0060；flow 节点不做，P3 不排期；ADR-0037）。
+- 无。
 
 下一步：
 
-- 无进行中里程碑；新工作由用户指定。
+- M37 Agent/会话模型：M37a 会话账本与事件观察（T0061）、M37b Zeus 主 Agent 会话（T0062）、M37c Argus 复核（T0063）、M37d 设计交接（T0064）、M37e 本仓作者侧约束（T0065）完成；P0b 插件自有 `check` 节点待建（ADR-0040）。
 
 未启动/阻塞：
 
 - M30b 多会话 hub 已关闭（D0040），不再排期。
+- M37e P0b 插件自有 `check` 节点：未启动；读 `.hnflow/checks.json` 执行登记命令，不改宿主；待建任务（ADR-0040）。
 
 ## 3. 测量基线
 
@@ -207,3 +209,16 @@
 | 126 | 2026-12-01 | T0060 复核 PASS；provider 读 remote、空 CI 目录不算配置、`--check --json` 仅报结果 |
 | 127 | 2026-12-01 | T0060 验收归档：M36 P2 策略发现与漂移检查 |
 | 128 | 2026-12-01 | 关闭 M36：delivery flow 节点不做（D0047），P3 不排期；`git-workflow.md` 转 implemented |
+| 129 | 2026-12-02 | Agent/会话模型设计定稿（ADR-0038）：Athena 默认、Zeus 常驻调度、Metis/Hephaestus 独立主会话、Argus SubAgent；会话账本与设计回馈；M37 待开发 |
+| 130 | 2026-12-02 | T0061 验收归档：M37a 会话账本与事件观察 |
+| 131 | 2026-12-02 | T0065 blocked_on design：M37e P0 拆为本仓作者侧约束与宿主确定性节点；本仓按 B 收尾，宿主节点另立（D0049） |
+| 132 | 2026-12-02 | T0062 验收归档：M37b Zeus 创建与复用主 Agent 会话 |
+| 133 | 2026-12-02 | T0063 验收归档：M37c Argus 人设与复核分流 |
+| 134 | 2026-12-02 | T0064 验收归档：M37d 设计讨论交接与回馈 |
+| 135 | 2026-12-02 | T0065 验收归档：M37e flow P0 缺口与本仓作者侧说明 |
+| 136 | 2026-12-02 | M37e P0b 改插件自有 `check` 节点（ADR-0040，D0051）：`.hnflow/checks.json` + `registerNodeKind`，不改 DSH 宿主；`verify` 不加 command |
+| 137 | 2026-12-02 | T0066 验收归档：提交门支持 blocked 设计请求的契约提交 |
+| 138 | 2026-12-02 | T0067 验收归档：插件自有 check 节点（P0b-1） |
+| 139 | 2026-12-02 | T0068 验收归档：check 节点文档与 Argus 证据（P0b-2） |
+| 140 | 2026-12-02 | T0069 验收归档：check 节点批量执行与并发（P0b-3a） |
+| 141 | 2026-12-02 | T0070 验收归档：check 节点缓存（P0b-3b） |
