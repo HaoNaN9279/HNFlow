@@ -1,15 +1,15 @@
 # HNFlow 开发计划
 
-- revision：129
+- revision：130
 - 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0038）；T0019–T0060 已验收；M30a 完成，M30b 关闭，M31–M36 完成。
-- 进行中：无。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0038）；T0019–T0061 已验收；M30a 完成，M30b 关闭，M31–M36 完成；M37a 完成。
+- 进行中：M37b Zeus 创建/复用主 Agent 会话（待建契约）。
 - 进行中的设计：`docs/designs/agent-session-model.md`（M37，decided）；`docs/designs/git-workflow.md` 已 `implemented`。
-- 下一步：M37 Agent/会话模型待开发；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
+- 下一步：M37b；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
@@ -65,7 +65,7 @@
 
 下一步：
 
-- M37 Agent/会话模型：主 Agent 独立会话 + Zeus 会话账本 + Argus 复核 SubAgent；设计 `decided`，待建契约。
+- M37 Agent/会话模型：M37a 会话账本与事件观察（T0061）完成；M37b 待建契约。
 
 未启动/阻塞：
 
@@ -209,3 +209,4 @@
 | 127 | 2026-12-01 | T0060 验收归档：M36 P2 策略发现与漂移检查 |
 | 128 | 2026-12-01 | 关闭 M36：delivery flow 节点不做（D0047），P3 不排期；`git-workflow.md` 转 implemented |
 | 129 | 2026-12-02 | Agent/会话模型设计定稿（ADR-0038）：Athena 默认、Zeus 常驻调度、Metis/Hephaestus 独立主会话、Argus SubAgent；会话账本与设计回馈；M37 待开发 |
+| 130 | 2026-12-02 | T0061 验收归档：M37a 会话账本与事件观察 |
