@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0066 | 提交门支持 blocked 设计请求的契约提交 | blocked + blocked_on: design 仅允许提交本契约；代码/其他路径仍拒绝；测试覆盖窄通道与反例；ADR 与协议同步 | ce0ce2d | 人 |
 | T0065 | M37e flow P0 缺口与本仓作者侧说明 | 作者 schema 与技能写明确定性检查未注册、证据只引用路径；测试断言；缺口按设计变更请求交 Metis | 9e104e1 | 人 |
 | T0064 | M37d 设计讨论交接与回馈 | Zeus 规则写清设计讨论交接与设计回馈的分工、入口与账本动作；prompt 测试断言两节存在；提交后转 review | 0900da8 | 人 |
 | T0063 | M37c Argus 人设与复核分流 | argus.md 就位且 preview 不再列出 subagent 人设；Python 与 dsh 测试全绿；提交后转 review | d17a8cd | 人 |

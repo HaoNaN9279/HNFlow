@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：136
+- revision：137
 - 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -217,3 +217,4 @@
 | 134 | 2026-12-02 | T0064 验收归档：M37d 设计讨论交接与回馈 |
 | 135 | 2026-12-02 | T0065 验收归档：M37e flow P0 缺口与本仓作者侧说明 |
 | 136 | 2026-12-02 | M37e P0b 改插件自有 `check` 节点（ADR-0040，D0051）：`.hnflow/checks.json` + `registerNodeKind`，不改 DSH 宿主；`verify` 不加 command |
+| 137 | 2026-12-02 | T0066 验收归档：提交门支持 blocked 设计请求的契约提交 |
