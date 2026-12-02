@@ -1,13 +1,13 @@
 # HNFlow 开发计划
 
-- revision：134
+- revision：135
 - 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0038）；T0019–T0064 已验收；M30a 完成，M30b 关闭，M31–M36 完成；M37a–d 完成。
-- 进行中：M37e 本仓作者侧已按 B 收尾（T0065 待验收）；M37e P0b 宿主 `check`/命令检查节点另立（D0049）。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0038）；T0019–T0065 已验收；M30a 完成，M30b 关闭，M31–M36 完成；M37a–e 完成。
+- 进行中：M37e P0b 宿主 `check`/命令检查节点（另立，D0049）。
 - 进行中的设计：`docs/designs/agent-session-model.md`（M37，decided）；`docs/designs/git-workflow.md` 已 `implemented`。
 - 下一步：M37e P0b（宿主能力核，需新 ADR）；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
 - 待拍板：无。
@@ -65,7 +65,7 @@
 
 下一步：
 
-- M37 Agent/会话模型：M37a 会话账本与事件观察（T0061）、M37b Zeus 主 Agent 会话（T0062）、M37c Argus 复核（T0063）、M37d 设计交接（T0064）完成；M37e 本仓作者侧约束（T0065 待验收）与宿主确定性节点（另立，D0049）。
+- M37 Agent/会话模型：M37a 会话账本与事件观察（T0061）、M37b Zeus 主 Agent 会话（T0062）、M37c Argus 复核（T0063）、M37d 设计交接（T0064）、M37e 本仓作者侧约束（T0065）完成；宿主确定性节点另立（D0049）。
 
 未启动/阻塞：
 
@@ -215,3 +215,4 @@
 | 132 | 2026-12-02 | T0062 验收归档：M37b Zeus 创建与复用主 Agent 会话 |
 | 133 | 2026-12-02 | T0063 验收归档：M37c Argus 人设与复核分流 |
 | 134 | 2026-12-02 | T0064 验收归档：M37d 设计讨论交接与回馈 |
+| 135 | 2026-12-02 | T0065 验收归档：M37e flow P0 缺口与本仓作者侧说明 |

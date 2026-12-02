@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0065 | M37e flow P0 缺口与本仓作者侧说明 | 作者 schema 与技能写明确定性检查未注册、证据只引用路径；测试断言；缺口按设计变更请求交 Metis | 9e104e1 | 人 |
 | T0064 | M37d 设计讨论交接与回馈 | Zeus 规则写清设计讨论交接与设计回馈的分工、入口与账本动作；prompt 测试断言两节存在；提交后转 review | 0900da8 | 人 |
 | T0063 | M37c Argus 人设与复核分流 | argus.md 就位且 preview 不再列出 subagent 人设；Python 与 dsh 测试全绿；提交后转 review | d17a8cd | 人 |
 | T0062 | M37b Zeus 创建与复用主 Agent 会话 | resident_session 工具可按规则找候选、创建/打开主 Agent 会话并登记；会话用 hnflow preset 与初始 persona；账本按工作区记录；测试全绿 | c7cefec | 人 |
