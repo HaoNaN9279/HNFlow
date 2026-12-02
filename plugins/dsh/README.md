@@ -58,7 +58,7 @@ dsh plugin --profile desktop add "<repo>/plugins/dsh"
 
 回复先写账本，再对 `sessionId` 对应、且 preset 为 `resident` 的 Agent 调 `followup`：空闲时开新一轮，忙时排队到下一轮。宿主缺 `agents`/`agentPresets` 服务、会话不在、preset 不符或消息工厂不可用时不唤醒（响应 `woke:false` + `wakeReason`），回复仍留在卡片并标未读。禁用该行不影响 HNFlow 其余功能。
 
-`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`resident_thread` 线程工具、`resident_capability` 能力地图、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。右侧“Zeus”页 4 秒轮询账本，在所有会话显示：卡片列出状态、进度、brief、worker、最近用户/助手消息与未读/待批；回复带当前主视图会话 id，`打开 worker` 调 `uiWorkspace.openSession`（宿主没这个服务时按钮禁用）。非 resident 会话只读，resident 会话才显示回复框。
+`preset-resident` 行注册 `resident` preset：只装人设、`resident_task` 账本工具、`resident_thread` 线程工具、`resident_session` 主会话工具、`resident_capability` 能力地图、`memory_search`/`memory_read` 与基础工具，不装能力组规则、HNFlow 技能或 delegation。`resident_session` 只按规则找候选、创建/打开主 Agent 会话并登记，不自动发消息。右侧“Zeus”页 4 秒轮询账本，在所有会话显示：卡片列出状态、进度、brief、worker、最近用户/助手消息与未读/待批；回复带当前主视图会话 id，`打开 worker` 调 `uiWorkspace.openSession`（宿主没这个服务时按钮禁用）。非 resident 会话只读，resident 会话才显示回复框。
 
 常驻层订阅 `session/event`，只把账本任务关联的 `worker.sessionId` 与 `residentSessionId` 会话的最后一条用户/助手文本、turn 状态写入任务；其他会话不记录，也不保存完整 transcript。
 

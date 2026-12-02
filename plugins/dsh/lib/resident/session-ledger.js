@@ -315,6 +315,53 @@ export function createResidentSessionLedger(options) {
     if (loaded) void flush()
   }
 
+  /**
+   * Insert or update one entry by session id.
+   * @param {Record<string, any>} input - workspace and entry fields.
+   * @returns {Promise<Record<string, any>>} stored copy.
+   */
+  async function upsert(input) {
+    if (!loaded) await open()
+    const workspace = canonicalWorkspace(input?.workspace)
+    if (workspace.length === 0) throw failure('sessions-ledger-invalid', 'workspace is required')
+    const id = typeof input?.id === 'string' ? input.id : ''
+    if (id.length === 0) throw failure('sessions-ledger-invalid', 'session id is required')
+    const bucket = ledger.workspaces[workspace] ?? { sessions: [] }
+    let item = bucket.sessions.find((sessionEntry) => sessionEntry.id === id)
+    if (item === undefined) {
+      item = entry(id, 'unknown', '', now())
+      bucket.sessions.push(item)
+    }
+    for (const field of ['agent', 'title', 'taskId', 'designRef', 'state', 'lastSummary', 'lastActive']) {
+      if (input[field] !== undefined) item[field] = input[field]
+    }
+    item.lastSummary = clampSummary(item.lastSummary)
+    ledger.workspaces[workspace] = bucket
+    await flush()
+    return { ...item }
+  }
+
+  /**
+   * Query entries across workspaces.
+   * @param {{workspace?: string, agent?: string, taskId?: string, designRef?: string, state?: string}} [filter] - filter.
+   * @returns {Array<Record<string, any>>} copies.
+   */
+  function query(filter = {}) {
+    const workspace = filter.workspace === undefined ? null : canonicalWorkspace(filter.workspace)
+    const out = []
+    for (const [key, bucket] of Object.entries(ledger.workspaces)) {
+      if (workspace !== null && key !== workspace) continue
+      for (const item of bucket.sessions) {
+        if (filter.agent !== undefined && item.agent !== filter.agent) continue
+        if (filter.taskId !== undefined && item.taskId !== filter.taskId) continue
+        if (filter.designRef !== undefined && item.designRef !== filter.designRef) continue
+        if (filter.state !== undefined && item.state !== filter.state) continue
+        out.push({ ...item, workspace: key })
+      }
+    }
+    return out
+  }
+
   return {
     open,
     flush,
@@ -322,6 +369,8 @@ export function createResidentSessionLedger(options) {
     recordEvent,
     start,
     stop,
+    upsert,
+    query,
     list: () => ledger,
     file,
   }

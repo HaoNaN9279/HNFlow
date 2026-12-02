@@ -39,6 +39,8 @@ import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
 import { createResidentObserver } from './lib/resident/observer.js'
 import { createResidentSessionLedger } from './lib/resident/session-ledger.js'
+import { createMainAgentSessions } from './lib/resident/main-sessions.js'
+import { createResidentSessionTool } from './lib/resident/session-tool.js'
 import { createResidentSettings } from './lib/resident/settings.js'
 import { createResidentStore } from './lib/resident/store.js'
 import { createResidentTool } from './lib/resident/tool.js'
@@ -222,6 +224,23 @@ export function applyPass(ctx, config) {
 }
 
 /**
+ * Record the initial main-agent choice on a fresh hnflow session.
+ * The capability projection folds this command event into the persona.
+ * @param {Record<string, any>} agent - host agent.
+ * @param {string} name - agent name.
+ * @returns {Promise<void>} completion.
+ */
+export async function appendInitialAgent(agent, name) {
+  const session = agent?.session
+  if (session === undefined || typeof session.append !== 'function') {
+    throw new Error('the worker session cannot record its initial agent')
+  }
+  const commandId = `resident-agent-${agent.id}`
+  session.append('command/run', { commandId, name: '/capability-agent', args: name })
+  session.append('command/done', { commandId, kind: 'success' })
+}
+
+/**
  * Resident row: the task ledger and the card routes.
  *
  * It is deliberately independent of `hnflow-core`: disabling this row removes
@@ -274,15 +293,7 @@ export function applyResident(ctx, config) {
     settings,
     logger,
   })
-  const selectInitialAgent = async (agent, name) => {
-    const session = agent?.session
-    if (session === undefined || typeof session.append !== 'function') {
-      throw new Error('the worker session cannot record its initial agent')
-    }
-    const commandId = `resident-agent-${agent.id}`
-    session.append('command/run', { commandId, name: '/capability-agent', args: name })
-    session.append('command/done', { commandId, kind: 'success' })
-  }
+  const selectInitialAgent = appendInitialAgent
   const dispatch = createResidentDispatch({
     agents: () => ctx.get?.('agents'),
     agentPresets: () => ctx.get?.('agentPresets'),
@@ -317,6 +328,17 @@ export function applyResident(ctx, config) {
     sessionTitle: () => ctx.get?.('sessionTitle'),
     logger,
   })
+  const mainSessions = createMainAgentSessions({
+    agents: () => ctx.get?.('agents'),
+    agentPresets: () => ctx.get?.('agentPresets'),
+    agentDefaultModel: () => ctx.get?.('agentDefaultModel'),
+    workspaceRegistry: () => ctx.get?.('workspaceRegistry'),
+    sessionTitle: () => ctx.get?.('sessionTitle'),
+    ledger: sessionLedger,
+    selectInitialAgent,
+    logger,
+  })
+  service.mainSessions = mainSessions
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')
@@ -388,6 +410,9 @@ export function applyResidentPreset(ctx, config) {
     }
     if (scope.resident?.memory !== undefined && scope.resident?.memory !== null) {
       tools.push(...createResidentMemoryTools({ memory: scope.resident.memory }))
+    }
+    if (scope.resident?.mainSessions !== undefined && scope.resident?.mainSessions !== null) {
+      tools.push(createResidentSessionTool({ sessions: scope.resident.mainSessions, cwdOf }))
     }
     tools.push(createResidentCapabilityTool({
       capability: () => {
