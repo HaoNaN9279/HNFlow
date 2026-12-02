@@ -8,8 +8,9 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -67,7 +68,11 @@ test('a valid registry normalises entries and applies defaults', async () => {
     assert.equal(lint.cwd, await realpath(root))
     assert.equal(lint.group, 'default')
     assert.deepEqual(lint.env, {})
-    assert.deepEqual(loaded.config, { concurrency: 1, failFast: false })
+    assert.deepEqual(loaded.config, {
+      concurrency: 1,
+      failFast: false,
+      cache: { enabled: false, dir: '.hnflow/cache/checks', maxEntries: 500, maxBytes: 209715200, toolchainDigest: '' },
+    })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -324,5 +329,169 @@ test('a failing check blocks the run with check-failed', async () => {
   } finally {
     await service.close()
     await rm(seeded.root, { recursive: true, force: true })
+  }
+})
+
+/**
+ * A temp project root initialised as a git repository with one commit.
+ * @returns {Promise<string>} root.
+ */
+async function gitRoot() {
+  const root = await tempRoot()
+  const git = (...args) => {
+    const result = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, stdio: 'ignore' })
+    assert.equal(result.status, 0, `git ${args.join(' ')} failed`)
+  }
+  git('init', '-q')
+  await writeFile(path.join(root, 'README.md'), 'readme\n', 'utf8')
+  git('add', '-A')
+  git('commit', '-qm', 'init')
+  return root
+}
+
+/**
+ * A counter path outside the project root, so writes never move the fingerprint.
+ * @returns {string} path.
+ */
+function counterFor() {
+  return path.join(os.tmpdir(), `hnflow-check-counter-${process.pid}-${Math.random().toString(16).slice(2)}.txt`)
+}
+
+/**
+ * Load the registry and run the named checks with its cache policy.
+ * @param {string} root - project root.
+ * @param {string[]} ids - check ids.
+ * @returns {Promise<Record<string, any>>} batch outcome.
+ */
+async function runRegistered(root, ids) {
+  const loaded = await loadChecks(root)
+  assert.equal(loaded.ok, true, loaded.ok === false ? loaded.message : 'registry')
+  return runCheckBatch(ids.map((id) => loaded.checks.get(id)), {
+    root,
+    concurrency: loaded.config.concurrency,
+    failFast: loaded.config.failFast,
+    cache: loaded.config.cache,
+  })
+}
+
+test('a cacheable check hits its stored result', async () => {
+  const root = await gitRoot()
+  const counter = counterFor()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    const script = `require('node:fs').appendFileSync(${JSON.stringify(counter)}, 'x')`
+    await writeRegistry(root, { version: 1, cache: { enabled: true }, checks: { lint: { argv: [process.execPath, '-e', script], cacheable: true, inputs: ['src/**'] } } })
+    const first = await runRegistered(root, ['lint'])
+    assert.equal(first.results[0].cache.hit, false)
+    assert.equal(readFileSync(counter, 'utf8').length, 1)
+    const second = await runRegistered(root, ['lint'])
+    assert.equal(second.results[0].cache.hit, true)
+    assert.equal(second.receipts[0].cached, true)
+    assert.equal(second.receipts[0].durationMs, 0)
+    assert.match(second.receipts[0].sourceRunId, /^check-/u)
+    assert.equal(readFileSync(counter, 'utf8').length, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(counter, { force: true })
+  }
+})
+
+test('declared inputs and untracked files move the cache key', async () => {
+  const root = await gitRoot()
+  const counter = counterFor()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    const script = `require('node:fs').appendFileSync(${JSON.stringify(counter)}, 'x')`
+    await writeRegistry(root, { version: 1, cache: { enabled: true }, checks: { lint: { argv: [process.execPath, '-e', script], cacheable: true, inputs: ['src/**'] } } })
+    await runRegistered(root, ['lint'])
+    await writeFile(path.join(root, 'src', 'a.txt'), 'changed', 'utf8')
+    const afterInputs = await runRegistered(root, ['lint'])
+    assert.equal(afterInputs.results[0].cache.hit, false)
+    await writeFile(path.join(root, 'extra.txt'), 'new', 'utf8')
+    const afterUntracked = await runRegistered(root, ['lint'])
+    assert.equal(afterUntracked.results[0].cache.hit, false)
+    assert.equal(readFileSync(counter, 'utf8').length, 3)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(counter, { force: true })
+  }
+})
+
+test('a non-git project never caches', async () => {
+  const root = await tempRoot()
+  const counter = counterFor()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    const script = `require('node:fs').appendFileSync(${JSON.stringify(counter)}, 'x')`
+    await writeRegistry(root, { version: 1, cache: { enabled: true }, checks: { lint: { argv: [process.execPath, '-e', script], cacheable: true, inputs: ['src/**'] } } })
+    await runRegistered(root, ['lint'])
+    const second = await runRegistered(root, ['lint'])
+    assert.equal(second.results[0].cache.hit, false)
+    assert.equal(readFileSync(counter, 'utf8').length, 2)
+    assert.equal(existsSync(path.join(root, '.hnflow', 'cache')), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(counter, { force: true })
+  }
+})
+
+test('a damaged cache entry is dropped and the check runs again', async () => {
+  const root = await gitRoot()
+  const counter = counterFor()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    const script = `require('node:fs').appendFileSync(${JSON.stringify(counter)}, 'x')`
+    await writeRegistry(root, { version: 1, cache: { enabled: true }, checks: { lint: { argv: [process.execPath, '-e', script], cacheable: true, inputs: ['src/**'] } } })
+    await runRegistered(root, ['lint'])
+    const dir = path.join(root, '.hnflow', 'cache', 'checks')
+    const [file] = (await readdir(dir)).filter((name) => name.endsWith('.json'))
+    await writeFile(path.join(dir, file), '{not json', 'utf8')
+    const second = await runRegistered(root, ['lint'])
+    assert.equal(second.results[0].cache.hit, false)
+    assert.equal(readFileSync(counter, 'utf8').length, 2)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+    await rm(counter, { force: true })
+  }
+})
+
+test('the cache prunes itself to maxEntries', async () => {
+  const root = await gitRoot()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    await writeRegistry(root, {
+      version: 1,
+      cache: { enabled: true, maxEntries: 1 },
+      checks: {
+        lint: { argv: [process.execPath, '-e', 'process.exit(0)'], cacheable: true, inputs: ['src/**'] },
+        unit: { argv: [process.execPath, '-e', 'process.exit(0)'], cacheable: true, inputs: ['src/**'] },
+      },
+    })
+    await runRegistered(root, ['lint'])
+    await runRegistered(root, ['unit'])
+    const files = (await readdir(path.join(root, '.hnflow', 'cache', 'checks'))).filter((name) => name.endsWith('.json'))
+    assert.equal(files.length, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a check that moves the tree fails with check-inputs-changed', async () => {
+  const root = await gitRoot()
+  try {
+    await mkdir(path.join(root, 'src'))
+    await writeFile(path.join(root, 'src', 'a.txt'), 'a', 'utf8')
+    const script = `require('node:fs').writeFileSync(${JSON.stringify(path.join(root, 'src', 'a.txt'))}, 'moved')`
+    await writeRegistry(root, { version: 1, cache: { enabled: true }, checks: { lint: { argv: [process.execPath, '-e', script], cacheable: true, inputs: ['src/**'] } } })
+    const outcome = await runRegistered(root, ['lint'])
+    assert.equal(outcome.firstFailure.code, 'check-inputs-changed')
+    assert.equal(existsSync(path.join(root, '.hnflow', 'cache', 'checks')), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

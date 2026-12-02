@@ -64,7 +64,7 @@ export const FLOW_SCHEMA_REFERENCE = Object.freeze({
     humanGap: 'agent 节点声明 allowHuman:true 时，子 Agent 可用 needs_human 上抛缺口，插件创建交付请求并继续同一节点',
     policies: 'gate/request 可用 deadline.hours + onExpire(remind|fail)；verify 的 onInconclusive(gate|fail) 决定 judge 不确定时是否转人工门禁；request 的 onReject 支持 return|fallback|arbitrate|fail',
     deterministic: 'check 节点由插件注册（nodeTypes 含 check），用 checks 数组引用项目根 .hnflow/checks.json 里的 id；命令/cwd/超时/env 与并发/分组写在登记表，节点内联会被 validate 拒绝。未注册类型不能写进 flow。复核与验收证据落 .tasks/T####.review.json，flow 只引用路径，不内联命令或 diff',
-    check: 'check 节点按 checks 数组执行，输出 {accepted, results, receipts, receipt}；同名组串行、异组并行，concurrency 1–8，failFast 时失败中止同批并标 skipped；非零退出或超时报 check-failed / check-timeout 并阻断。登记表与错误码见 docs/specs/flow-check-node.md',
+    check: 'check 节点按 checks 数组执行，输出 {accepted, results, receipts, receipt}；同名组串行、异组并行，concurrency 1–8，failFast 时失败中止同批并标 skipped；非零退出或超时报 check-failed / check-timeout 并阻断。登记表可选 cache.enabled（默认 false）与条目 cacheable+inputs；命中返回 receipt.cached 与 results[].cache.hit，执行中树变化报 check-inputs-changed。登记表与错误码见 docs/specs/flow-check-node.md',
     mergeSet: 'merge 可用 set 声明常量（from 可为空）；data:assign 旧节点导入后就是这种 merge',
     scope: '流程属于能力组：create 写入项目本地组 .hnflow/groups/<group>/flows/ 并激活该组；group 省略时用 local',
     createIdentity: 'create 会生成或采用 flow.id；definition.flow.id 可省略，名称可由 create 的 name 参数提供',

@@ -136,7 +136,7 @@ function buildService(options) {
         }
         entries.push(entry)
       }
-      const batch = await runCheckBatch(entries, { root, concurrency: loaded.config.concurrency, failFast: loaded.config.failFast })
+      const batch = await runCheckBatch(entries, { root, concurrency: loaded.config.concurrency, failFast: loaded.config.failFast, cache: loaded.config.cache })
       if (batch.firstFailure !== null) {
         return { status: 'failed', diagnostic: { code: batch.firstFailure.code, message: batch.firstFailure.message } }
       }

@@ -38,3 +38,6 @@ Thumbs.db
 # Python bytecode
 __pycache__/
 *.pyc
+
+# check cache (T0070)
+.hnflow/cache/

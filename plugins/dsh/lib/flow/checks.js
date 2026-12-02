@@ -9,11 +9,22 @@
  */
 
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { access, mkdtemp, open, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  DEFAULT_CACHE_DIR,
+  DEFAULT_MAX_BYTES,
+  DEFAULT_MAX_ENTRIES,
+  computeCacheKey,
+  computeInputsDigest,
+  computeRepoFingerprint,
+  readCacheEntry,
+  validInputPattern,
+  writeCacheEntry,
+} from './cache.js'
 
 /** Check ids use the same grammar as extra node kinds. */
 export const CHECK_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+){0,4}$/u
@@ -99,6 +110,42 @@ export async function validateRegistry(registry, root) {
   }
   const failFast = record.failFast === true
   const rootReal = await realpathOrSelf(root)
+  const cache = { enabled: false, dir: DEFAULT_CACHE_DIR, maxEntries: DEFAULT_MAX_ENTRIES, maxBytes: DEFAULT_MAX_BYTES, toolchainDigest: '' }
+  if (record.cache !== undefined) {
+    if (record.cache === null || typeof record.cache !== 'object' || Array.isArray(record.cache)) {
+      return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache must be an object` }
+    }
+    const raw = /** @type {Record<string, any>} */ (record.cache)
+    const known = new Set(['enabled', 'dir', 'maxEntries', 'maxBytes', 'toolchainDigest'])
+    for (const key of Object.keys(raw)) {
+      if (!known.has(key)) return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache has unknown field ${key}` }
+    }
+    if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') {
+      return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache.enabled must be a boolean` }
+    }
+    cache.enabled = raw.enabled === true
+    if (raw.dir !== undefined) {
+      if (typeof raw.dir !== 'string' || raw.dir.length === 0) return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache.dir must be a non-empty string` }
+      const dirReal = await realpathOrSelf(path.resolve(rootReal, raw.dir))
+      if (!inside(dirReal, rootReal) || dirReal === rootReal) {
+        return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache.dir must be inside the project root` }
+      }
+      cache.dir = raw.dir
+    }
+    for (const [key, minimum] of [['maxEntries', 0], ['maxBytes', 0]]) {
+      const value = raw[key]
+      if (value !== undefined) {
+        if (!Number.isInteger(value) || value < minimum) return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache.${key} must be an integer >= ${minimum}` }
+        cache[key] = value
+      }
+    }
+    if (raw.toolchainDigest !== undefined) {
+      if (typeof raw.toolchainDigest !== 'string' || raw.toolchainDigest.length === 0) {
+        return { ok: false, code: 'check-registry-invalid', message: `${CHECK_FILE}.cache.toolchainDigest must be a non-empty string` }
+      }
+      cache.toolchainDigest = raw.toolchainDigest
+    }
+  }
   /** @type {Map<string, Record<string, any>>} */
   const checks = new Map()
   for (const [id, raw] of entries) {
@@ -107,7 +154,7 @@ export async function validateRegistry(registry, root) {
     if (entry.ok === false) return { ok: false, code: 'check-registry-invalid', message: entry.message }
     checks.set(id, entry.value)
   }
-  return { ok: true, checks, config: { concurrency, failFast } }
+  return { ok: true, checks, config: { concurrency, failFast, cache } }
 }
 
 /**
@@ -120,7 +167,7 @@ export async function validateRegistry(registry, root) {
 async function normalizeEntry(id, raw, rootReal) {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, message: `check ${id} must be an object` }
   const entry = /** @type {Record<string, any>} */ (raw)
-  const known = new Set(['argv', 'cwd', 'timeoutMs', 'env', 'group'])
+  const known = new Set(['argv', 'cwd', 'timeoutMs', 'env', 'group', 'cacheable', 'inputs', 'cacheVersion'])
   for (const key of Object.keys(entry)) {
     if (!known.has(key)) return { ok: false, message: `check ${id} has unknown field ${key}` }
   }
@@ -166,7 +213,27 @@ async function normalizeEntry(id, raw, rootReal) {
     }
     group = entry.group
   }
-  return { ok: true, value: Object.freeze({ id, group, argv: Object.freeze([...entry.argv]), cwd, timeoutMs, env: Object.freeze(env) }) }
+  let cacheable = false
+  if (entry.cacheable !== undefined) {
+    if (typeof entry.cacheable !== 'boolean') return { ok: false, message: `check ${id}.cacheable must be a boolean` }
+    cacheable = entry.cacheable
+  }
+  /** @type {string[]} */
+  const inputs = []
+  if (entry.inputs !== undefined) {
+    if (!Array.isArray(entry.inputs) || entry.inputs.length === 0) return { ok: false, message: `check ${id}.inputs must be a non-empty array` }
+    for (const pattern of entry.inputs) {
+      if (!validInputPattern(pattern)) return { ok: false, message: `check ${id}.inputs must be relative globs inside the project root` }
+      inputs.push(pattern)
+    }
+  }
+  if (cacheable && inputs.length === 0) return { ok: false, message: `check ${id} is cacheable and must declare inputs` }
+  let cacheVersion = 1
+  if (entry.cacheVersion !== undefined) {
+    if (!Number.isInteger(entry.cacheVersion) || entry.cacheVersion < 1) return { ok: false, message: `check ${id}.cacheVersion must be an integer >= 1` }
+    cacheVersion = entry.cacheVersion
+  }
+  return { ok: true, value: Object.freeze({ id, group, argv: Object.freeze([...entry.argv]), cwd, timeoutMs, env: Object.freeze(env), cacheable, inputs: Object.freeze(inputs), cacheVersion }) }
 }
 
 /**
@@ -290,18 +357,141 @@ export async function runCheckBatch(entries, options = {}) {
   const rootReal = await realpathOrSelf(String(options.root ?? list[0]?.cwd ?? process.cwd()))
   const executor = executorFor(rootReal, concurrency)
   const controller = createBatchController()
+  const cacheConfig = options.cache ?? null
+  const caching = cacheConfig?.enabled === true
+  const cacheDir = caching ? path.resolve(rootReal, String(cacheConfig.dir ?? DEFAULT_CACHE_DIR)) : ''
+  const limits = { maxEntries: cacheConfig?.maxEntries, maxBytes: cacheConfig?.maxBytes }
+  /** @type {Map<string, Promise<any>>} */
+  const inflight = new Map()
   const results = new Array(list.length).fill(null)
   const receipts = new Array(list.length).fill(null)
   let firstFailure = null
+
+  /**
+   * The pre/post key of one cacheable entry, or null when caching is unusable.
+   * @param {Record<string, any>} entry - normalised entry.
+   * @returns {Promise<{key: string, inputsDigest: string, repoFingerprint: string} | null>} key info.
+   */
+  const keyInfo = async (entry) => {
+    const inputs = await computeInputsDigest(rootReal, entry.inputs ?? [])
+    if (inputs.ok === false) return null
+    const fingerprint = await computeRepoFingerprint(rootReal)
+    if (fingerprint.ok === false) return null
+    return {
+      key: computeCacheKey({
+        check: entry.id,
+        argv: entry.argv,
+        cwd: entry.cwd,
+        env: entry.env,
+        timeoutMs: entry.timeoutMs,
+        cacheVersion: entry.cacheVersion ?? 1,
+        inputsDigest: inputs.digest,
+        repoFingerprint: fingerprint.fingerprint,
+        toolchainDigest: cacheConfig?.toolchainDigest ?? '',
+      }),
+      inputsDigest: inputs.digest,
+      repoFingerprint: fingerprint.fingerprint,
+    }
+  }
+
+  /**
+   * Turn a stored cache entry into this call's result and receipt.
+   * @param {Record<string, any>} entry - entry.
+   * @param {Record<string, any>} stored - cache entry.
+   * @param {{key: string, inputsDigest: string, repoFingerprint: string}} info - current key info.
+   * @returns {{receipt: Record<string, any>, result: object}} hit.
+   */
+  const hitOf = (entry, stored, info) => {
+    const now = new Date().toISOString()
+    const receipt = Object.freeze({
+      ...stored.receipt,
+      cached: true,
+      sourceRunId: stored.sourceRunId,
+      sourceFinishedAt: stored.sourceFinishedAt,
+      inputsDigest: info.inputsDigest,
+      repoFingerprint: info.repoFingerprint,
+      startedAt: now,
+      finishedAt: now,
+      durationMs: 0,
+    })
+    return { receipt, result: resultOf(entry, receipt, true, { cache: { hit: true, key: info.key, sourceRunId: stored.sourceRunId } }) }
+  }
+
   await Promise.all(list.map((entry, index) => withGroup(executor, String(entry.group ?? 'default'), () => withSlot(executor, async () => {
     if (controller.aborted) {
       results[index] = skippedResult(entry)
       return
     }
-    const outcome = await runCheck(entry, { controller })
+    const cacheable = caching && entry.cacheable === true
+    let before = null
+    if (cacheable) {
+      before = await keyInfo(entry)
+      if (before !== null) {
+        const stored = await readCacheEntry(cacheDir, before.key)
+        if (stored !== null) {
+          const hit = hitOf(entry, stored, before)
+          results[index] = hit.result
+          receipts[index] = hit.receipt
+          return
+        }
+        const shared = inflight.get(before.key)
+        if (shared !== undefined) {
+          await shared.catch(() => undefined)
+          const again = await keyInfo(entry)
+          if (again !== null) {
+            const second = await readCacheEntry(cacheDir, again.key)
+            if (second !== null) {
+              before = again
+              const hit = hitOf(entry, second, again)
+              results[index] = hit.result
+              receipts[index] = hit.receipt
+              return
+            }
+          }
+        }
+      }
+    }
+    const running = runCheck(entry, { controller })
+    if (before !== null) inflight.set(before.key, running)
+    let outcome
+    try {
+      outcome = await running
+    } finally {
+      if (before !== null) inflight.delete(before.key)
+    }
+    if (outcome.ok === true && cacheable && before !== null) {
+      const after = await keyInfo(entry)
+      if (after === null || after.key !== before.key) {
+        outcome = {
+          ok: false,
+          code: 'check-inputs-changed',
+          message: `check ${entry.id} changed the working tree while running; its result does not match the current tree`,
+          receipt: outcome.receipt,
+        }
+      } else {
+        await writeCacheEntry(cacheDir, before.key, {
+          version: 1,
+          key: before.key,
+          check: entry.id,
+          sourceRunId: `check-${randomUUID()}`,
+          sourceFinishedAt: outcome.receipt.finishedAt,
+          inputsDigest: before.inputsDigest,
+          repoFingerprint: before.repoFingerprint,
+          preKey: before.key,
+          postKey: after.key,
+          receipt: outcome.receipt,
+        }, limits)
+        outcome = { ...outcome, cache: { hit: false, key: before.key } }
+      }
+    }
+    if (outcome.ok === true && cacheable && outcome.cache === undefined) {
+      // Cache is enabled but unusable here (non-git root, unreadable tree):
+      // the check ran, and callers still see that it was not a cache hit.
+      outcome = { ...outcome, cache: { hit: false } }
+    }
     receipts[index] = outcome.receipt
     if (outcome.ok === true) {
-      results[index] = resultOf(entry, outcome.receipt, true)
+      results[index] = resultOf(entry, outcome.receipt, true, outcome.cache === undefined ? {} : { cache: outcome.cache })
       return
     }
     if (outcome.code === 'check-aborted') {
@@ -434,7 +624,7 @@ function killTree(child) {
  * @param {boolean} accepted - whether the check passed.
  * @returns {object} result.
  */
-function resultOf(entry, receipt, accepted) {
+function resultOf(entry, receipt, accepted, extra = {}) {
   /** @type {Record<string, any>} */
   const result = {
     check: entry.id,
@@ -444,6 +634,8 @@ function resultOf(entry, receipt, accepted) {
     durationMs: receipt.durationMs,
   }
   if (Number.isInteger(receipt.exitCode)) result.exitCode = receipt.exitCode
+  if (extra.cache !== undefined) result.cache = extra.cache
+  if (extra.inputsChanged !== undefined) result.inputsChanged = extra.inputsChanged
   return result
 }
 

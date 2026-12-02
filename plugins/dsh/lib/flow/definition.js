@@ -181,6 +181,17 @@ export const CHECK_OUTPUT_SCHEMA = Object.freeze({
           startedAt: { type: 'string' },
           finishedAt: { type: 'string' },
           durationMs: { type: 'integer' },
+          cache: {
+            type: 'object',
+            required: ['hit'],
+            properties: {
+              hit: { type: 'boolean' },
+              key: { type: 'string' },
+              sourceRunId: { type: ['string', 'null'] },
+            },
+            additionalProperties: false,
+          },
+          inputsChanged: { type: 'boolean' },
         },
         additionalProperties: false,
       },
