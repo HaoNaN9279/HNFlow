@@ -189,7 +189,8 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 
 ### 4.10 flow
 
-- P0：`check` 节点、`verify` 的 command 检查、artifact/receipt 引用、作者 schema。
+- P0a（本仓，M37e）：作者 schema/技能明确“未注册的确定性节点不能写进 flow”；复核/验收证据只引用 `.tasks/T####.review.json` 路径；不把 `agent`/`judge` 伪装成确定性检查。
+- P0b（宿主能力核，另立）：注册 `check`/命令检查节点、`verify` 的 command 检查、artifact/receipt 引用；需要宿主版本与新 ADR，不在 M37e。
 - P1：Argus review 节点、证据门、token/模型预算、task/PR/CI 触发。
 - P2：子 flow、有界重试、fanout、eval/incident。
 - flow 不跑 git/CI，不放 Builder，不替代 delivery。
@@ -208,6 +209,7 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 - 当前 capability agent 是否已支持 `mode: subagent`；若不支持，Argus 以该文件正文作为 SubAgent prompt，不新增 DSH 机制。
 - `sessions.list` 的投影是否稳定暴露 persona；不稳定时账本标 `unknown`，不推断。
 - 14 天活跃阈值是否合适；实现后可按实际使用调整，不影响结构。
+- M37e 的 P0 已拆：本仓不能注册执行器节点，确定性检查不可由 `agent`/`judge` 伪造；本仓按 P0a 收尾，宿主 P0b 另立（D0049）。
 
 ## 6. 下一步与恢复入口
 
@@ -217,6 +219,6 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 - M37b：Zeus 创建/复用主 Agent 会话（规则 + 入口）。
 - M37c：Argus 人设 + 复核分流 + `review.json`。
 - M37d：设计讨论交接 + 设计回馈。
-- M37e：flow P0 `check`/receipt；P1 review 节点另开。
+- M37e：只做 P0a 作者侧约束；P0b 确定性检查交宿主能力核另立；P1 review 节点另开。
 
 恢复顺序：读本文件 §4、ADR-0038、`docs/designs/agent-workflow.md`、`docs/designs/resident-worker-sessions.md`、`docs/designs/zeus-task-policy.md`，再读 `plan.md` 的 M37。
