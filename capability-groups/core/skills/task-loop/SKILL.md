@@ -11,7 +11,7 @@ license: MIT
 `grep -l '^status: doing' .tasks/*.md` 有就接手；没有就取 `todo` 里依赖已满足的第一条，改 `doing`、`updated` 改今天。一次只认领一条，除非两条改的文件互不相交。认领时读 `AGENTS.md` 的 `code_review` 与契约的 `kind`/`scope`/`also`/`user_surface`/`change_kind`；项目没有策略字段先问一次（推荐 `skip`），未写 `user_surface` 按 `true`。
 ## 2. 计划
 
-动文件前在「做完是什么样」写清：改哪些文件、每步怎么验证、退路在哪、本次 `code_review`/`user_surface`/`change_kind` 路由。文件必须落在 `scope`/`also` 内；越界先开新任务或请设计侧补范围，不自行扩 scope。先读 `hnflow-stack brief` 给出的活动设计入口与草案 §5/§6；契约是实现依据，草案不是契约。证据表明设计前提不成立时，停下，在契约写 `## 设计变更请求`（模板见 advanced）、frontmatter 改 `blocked`，交回设计顾问；不改设计、不继续按错误前提写。
+动文件前在「做完是什么样」写清：改哪些文件、每步怎么验证、退路在哪、本次 `code_review`/`user_surface`/`change_kind` 路由。文件必须落在 `scope`/`also` 内；越界先开新任务或请设计侧补范围，不自行扩 scope。先读 `hnflow-stack brief` 给出的活动设计入口与草案 §5/§6；契约是实现依据，草案不是契约。证据表明设计前提不成立时，停下，在契约写 `## 设计变更请求`（模板见 advanced）、frontmatter 改 `blocked` + `blocked_on: design`，用 `hnflow-stack commit -m "T####: 设计变更请求"` 只提交该契约，交回设计顾问；不改设计、不继续按错误前提写。
 ## 3. 实现
 
 一次一个可验证的改动，改完立刻验证。优先小而集中、修根因。不重构计划外的代码；顺手发现的问题记一行，另开任务。提交/amend 用 `hnflow-stack commit`，它先跑 guard；路径越界、`done` 契约被改或 plan/history 不合规都会被拒绝。

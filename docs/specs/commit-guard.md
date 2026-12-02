@@ -1,7 +1,8 @@
 # 提交门契约
 
 `hnflow-stack guard` 在项目根检查任务契约、设计草案、计划/历史与 git 暂存区。规则只存在于
-HNFlow CLI；项目里的 `.githooks` 只是定位 CLI 的薄壳（ADR-0019）。
+HNFlow CLI；项目里的 `.githooks` 只是定位 CLI 的薄壳（ADR-0019）。设计阻塞契约的窄通道见
+ADR-0039。
 
 ## 任务契约字段
 
@@ -19,9 +20,9 @@ HNFlow CLI；项目里的 `.githooks` 只是定位 CLI 的薄壳（ADR-0019）�
 | `scope` | list | 非空；仓库相对路径或 glob |
 
 可选字段：`also`、`adr`、`depends_on`、`code_review`、`user_surface`、`change_kind`、
-`auto_done`、`acceptance`。未知字段报错。`kind` 与 `change_kind` 同时存在时必须一致；
+`auto_done`、`acceptance`、`blocked_on`。未知字段报错。`kind` 与 `change_kind` 同时存在时必须一致；
 `auto_done` 只接受 `refactor`；`code_review` 只接受 `skip`/`diff`；`user_surface` 只接受
-`true`/`false`；`adr`/`depends_on`/`scope`/`also` 必须是 YAML 列表。
+`true`/`false`；`blocked_on` 只接受 `design`；`adr`/`depends_on`/`scope`/`also` 必须是 YAML 列表。
 
 `done` 契约不可改；唯一例外是迁移时只新增一行 `kind: <kind>`，其他增删改都拒绝。
 
@@ -52,6 +53,12 @@ hnflow-stack [--project <root>] guard [--staged|--all] [--message <file>] [--jso
 5. `history.md` 只允许在 `kind: archive` 活动任务或归档提交中改动，且只能追加 `| T` 行。
 6. 提交信息以 `T####:`、`small:` 或 `docs: <topic>` 开头；`small:` 最多 3 个文件且不能碰
    真相文档（`AGENTS.md`、`ARCHITECTURE.md`、`docs/`、core 的 agents/references/rules）。
+7. 设计阻塞的窄通道（ADR-0039）：`status: blocked` 且 `blocked_on: design`、正文含
+   `## 设计变更请求` 的任务，只允许提交它自己的 `.tasks/T####*.md`，提交信息为
+   `T####: 设计变更请求`；其他路径报 `blocked design request may only commit its contract`，
+   缺 `blocked_on: design` 报 `blocked task is not a design request`，缺正文段报
+   `design request section is missing`，信息不符报 `blocked design request must use the message ...`。
+   pre-commit 无信息时按形状放行，交给 commit-msg 复核。
 
 ## hook
 

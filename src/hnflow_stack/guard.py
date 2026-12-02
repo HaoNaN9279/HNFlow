@@ -41,6 +41,7 @@ TASK_OPTIONAL = {
     "auto_done",
     "acceptance",
     "module",
+    "blocked_on",
 }
 TRUTH_PREFIXES = (
     "AGENTS.md",
@@ -60,6 +61,9 @@ DOCS_PREFIX_RE = re.compile(r"^docs\s*[:：]\s*")
 DOCS_TOPIC_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 DESIGN_COMMIT_PREFIXES = ("docs/designs/", "docs/decisions/", "docs/specs/")
 DESIGN_COMMIT_FILES = {"docs/plans/plan.md", "ARCHITECTURE.md"}
+BLOCKED_ON_VALUES = {"design"}
+BLOCKED_REQUEST_SECTION = "## 设计变更请求"
+BLOCKED_REQUEST_MESSAGE_RE = re.compile(r"^T\d{4}\s*[:：]\s*设计变更请求$")
 
 
 @dataclass
@@ -249,6 +253,9 @@ def _validate_task(task: Task, *, strict_scope: bool) -> list[Issue]:
         issues.append(Issue(rel, f"change_kind must be one of {sorted(CHANGE_KINDS)}"))
     if kind and change_kind and kind != change_kind:
         issues.append(Issue(rel, "kind and change_kind disagree"))
+    blocked_on = str(data.get("blocked_on", ""))
+    if blocked_on and blocked_on not in BLOCKED_ON_VALUES:
+        issues.append(Issue(rel, "blocked_on only accepts design"))
     if str(data.get("auto_done", "")) not in {"", "refactor"}:
         issues.append(Issue(rel, "auto_done only accepts refactor"))
     if str(data.get("code_review", "")) not in {"", "skip", "diff"}:
@@ -477,6 +484,24 @@ def _archive_shape(staged: list[str]) -> bool:
     }
 
 
+def _blocked_request_shape(root: Path, staged: list[str]) -> bool:
+    """Pre-commit: a blocked design request may stage only its own contract."""
+    if len(staged) != 1:
+        return False
+    path = staged[0]
+    match = re.fullmatch(r"\.tasks/(T\d{4})-.+\.md", path)
+    if not match:
+        return False
+    task = next((item for item in load_tasks(root) if item.id == match.group(1)), None)
+    return bool(
+        task is not None
+        and task.rel == path
+        and task.status == "blocked"
+        and str(task.data.get("blocked_on", "")) == "design"
+        and BLOCKED_REQUEST_SECTION in task.body
+    )
+
+
 def check_staged(root: Path, *, message: str = "") -> GuardResult:
     """Check the staged changes and the commit message."""
     result = GuardResult()
@@ -508,10 +533,21 @@ def check_staged(root: Path, *, message: str = "") -> GuardResult:
         return result
     if not text and _design_commit_shape(staged):
         return result
+    if not text and _blocked_request_shape(root, staged):
+        return result
 
     message_id = _message_id(message)
     small = bool(SMALL_RE.match(text)) if text else False
     message_task = next((task for task in tasks if task.id == message_id), None) if message_id else None
+    blocked_design = (
+        message_task is not None
+        and message_task.status == "blocked"
+        and str(message_task.data.get("blocked_on", "")) == "design"
+    )
+    if blocked_design and text and not BLOCKED_REQUEST_MESSAGE_RE.match(text):
+        result.issues.append(
+            Issue("", "blocked design request must use the message 'T####: 设计变更请求'")
+        )
     archive_commit = _archive_commit(message_id, staged) or (
         message_task is not None and message_task.status == "done"
     )
@@ -580,6 +616,16 @@ def check_staged(root: Path, *, message: str = "") -> GuardResult:
                     result.issues.append(Issue(path, "done task has no active scope; archive it"))
                 continue
             if message_task.status not in {"doing", "review"}:
+                if message_task.status == "blocked":
+                    if str(message_task.data.get("blocked_on", "")) != "design":
+                        result.issues.append(Issue(path, "blocked task is not a design request"))
+                    elif BLOCKED_REQUEST_SECTION not in message_task.body:
+                        result.issues.append(Issue(path, "design request section is missing"))
+                    elif path != message_task.rel:
+                        result.issues.append(
+                            Issue(path, "blocked design request may only commit its contract")
+                        )
+                    continue
                 result.issues.append(Issue(path, "commit task is not active"))
                 continue
             scope = _as_list(message_task.data.get("scope")) + _as_list(message_task.data.get("also"))
