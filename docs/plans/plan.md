@@ -1,22 +1,22 @@
 # HNFlow 开发计划
 
-- revision：128
-- 更新：2026-12-01
+- revision：129
+- 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
 ## 现在（读到这里就够）
 
-- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流（ADR-0011 至 ADR-0037）；T0019–T0060 已验收；M30a 完成，M30b 关闭，M31–M36 完成。
+- 工作流 v2、Agent 控制点、code-intel 收敛、项目登记表、设计草案落点、审核策略与常驻 P0–P3、提交门、提交包装、设计文档提交通道、mermaid 围栏渲染、Zeus 入口与独立会话、DSHWorkspace 会话、Work Thread 插件面、Zeus 全会话进度同步、Zeus 人格、Zeus 任务策略、项目级 Git 工作流、Agent/会话模型（ADR-0011 至 ADR-0038）；T0019–T0060 已验收；M30a 完成，M30b 关闭，M31–M36 完成。
 - 进行中：无。
-- 进行中的设计：无；`docs/designs/git-workflow.md` 已 `implemented`。
-- 下一步：无进行中里程碑；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
+- 进行中的设计：`docs/designs/agent-session-model.md`（M37，decided）；`docs/designs/git-workflow.md` 已 `implemented`。
+- 下一步：M37 Agent/会话模型待开发；M36 P2 可选 delivery flow 节点与 P3 GitLab/预览不排期（D0047）。
 - 待拍板：无。
 - 基线：常驻规则 7239B、技能索引 794 字（12 技能，§3）。
 
 ## 1. 目标
 
 1. 设计 → 落盘 → 开发 → 复核在一个模式内闭环，跨会话可恢复。
-2. core 只留任何项目都要用的内容：一个通用执行（Athena）、一个设计顾问（Metis）、一个开发执行（Hephaestus），以及按需加载的制作技能。
+2. core 只留任何项目都要用的内容：一个通用执行（Athena）、一个设计顾问（Metis）、一个开发执行（Hephaestus）、一个常驻调度（Zeus）、一个复核 SubAgent（Argus），以及按需加载的制作技能。
 3. 删掉跑不起来、无人使用、重复的内容；按项目需要的内容移进领域组。
 
 ## 2. 里程碑
@@ -57,14 +57,15 @@
 - M33 Zeus worker 普通会话（T0050；`agents.create` + attach + followup；ADR-0034）
 - M34 Zeus 入口每次新建（T0051；`forceNew` 独立创建，卡片仍打开最近一条）
 - M35 任务范围、初始 Agent 与完成通知（T0052；system/project、preset 校验、标题、done 通知）
+- M36 项目级 Git 工作流（T0053–T0060；P0–P2 验收，flow 节点不做，P3 不排期；ADR-0037）
 
 进行中：
 
-- M36 项目级 Git 工作流（P0–P2 已验收：T0053–T0060；flow 节点不做，P3 不排期；ADR-0037）。
+- 无。
 
 下一步：
 
-- 无进行中里程碑；新工作由用户指定。
+- M37 Agent/会话模型：主 Agent 独立会话 + Zeus 会话账本 + Argus 复核 SubAgent；设计 `decided`，待建契约。
 
 未启动/阻塞：
 
@@ -207,3 +208,4 @@
 | 126 | 2026-12-01 | T0060 复核 PASS；provider 读 remote、空 CI 目录不算配置、`--check --json` 仅报结果 |
 | 127 | 2026-12-01 | T0060 验收归档：M36 P2 策略发现与漂移检查 |
 | 128 | 2026-12-01 | 关闭 M36：delivery flow 节点不做（D0047），P3 不排期；`git-workflow.md` 转 implemented |
+| 129 | 2026-12-02 | Agent/会话模型设计定稿（ADR-0038）：Athena 默认、Zeus 常驻调度、Metis/Hephaestus 独立主会话、Argus SubAgent；会话账本与设计回馈；M37 待开发 |

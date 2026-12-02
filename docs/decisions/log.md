@@ -43,6 +43,7 @@
 | ADR-0035 | 2026-11-29 | Zeus 入口每次点击新建会话 | `POST /api/resident/session` 支持 `forceNew`；入口每次新建、attach、pin、标题 Zeus；卡片“打开 Zeus”仍打开最近一条；preset id 保持 resident |
 | ADR-0036 | 2026-11-29 | Zeus 任务创建与会话策略 | system 任务固定 DSHWorkspace、project 显式；默认 hnflow、standard 仅用户明确要求；创建时选初始 Agent；标题 `RT-xxxx · 标题`；终态通知 Zeus |
 | ADR-0037 | 2026-11-30 | 项目级 Git 工作流 | `main/dev/feat` 分支；模块感知；策略 + 确定性 runner；AI review 后人工 review；多 feature 串行；flow 只做评审/门禁 |
+| ADR-0038 | 2026-12-02 | 主 Agent 会话与 Zeus 调度模型 | Athena 默认；Zeus 常驻调度与跨工作区建会话；Metis/Hephaestus 独立主会话；Argus 复核 SubAgent；会话账本与设计交接 |
 
 ## 台账
 
@@ -95,3 +96,4 @@
 | D0045 | 2026-11-29 | Zeus 任务增 `scope`（默认 system，project 显式）；system 固定 DSHWorkspace；默认 `hnflow`，`standard` 仅用户明确要求；创建时按任务类型选 Athena/Metis/Hephaestus；标题 `RT-xxxx · 标题`；`done/failed/blocked` 都通知 Zeus | `RT-0011` 在 `D:\workspace` 用 `standard` 建出普通会话；`RT-0006` 证明 DSHWorkspace ACL 会失败，必须硬阻断；D0018 的成功静默导致完成不通知；会话内自动换 Agent 会推翻 ADR-0012 | M35；ADR-0036；`docs/designs/zeus-task-policy.md`；D0018 由本行取代 |
 | D0046 | 2026-11-30 | 项目级 Git 工作流：`main/dev/feat` 分支、模块感知、`.hnflow/git.json` 策略 + `delivery` 确定性 runner；AI review 先、人工 review 后；多 feature 用 worktree 隔离、合并串行；单实例项目用 `activeBranches: 1`；flow 只做评审/门禁 | 全流程 flow 没有确定性 git 节点且 token 高；core 写死 GitHub 无法适配多平台；AI 不能替代人合并；Unity 用通用 workspace/CI 接入，不设专用模式 | M36；ADR-0037；`docs/designs/git-workflow.md` |
 | D0047 | 2026-12-01 | 关闭 M36；P2 可选 `delivery` flow 节点不做。插件扩展节点只允许进程内确定性函数，禁止 spawn/网络/脚本，无法包装 git/gh runner；GitLab 适配与 PR 预览（P3）不排期 | 实现需要核心引擎开放可信外部命令，属新架构决策，当前收益不足；保持“确定性动作走 CLI runner，flow 只编排判断” | M36；D0046 补充 |
+| D0048 | 2026-12-02 | 默认 Agent 保持 Athena；Zeus 只做常驻调度和跨工作区会话创建；Athena/Metis/Hephaestus 用独立主会话；Argus 做无会话 SubAgent；新增 resident 会话账本与规则化复用；深度设计交 Metis 会话，不逐轮转述；设计回馈走 task 的 `## 设计变更请求` | 单会话切人设混写权与缓存；Zeus 做默认入口会让短任务过常驻层；完整 transcript 账本贵且易过期；每轮模型扫会话不稳定；SubAgent 更适合一次性复核 | M37；ADR-0038；取代 ADR-0031 单入口目标 |
