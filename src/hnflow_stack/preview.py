@@ -396,6 +396,9 @@ def _persona_item(
 def _agent_items(plan: ResolvedPlan, current: ResolvedAgent) -> list[SessionItem]:
     items: list[SessionItem] = []
     for agent in plan.agents.values():
+        # Subagents are created by upstream work, never picked from the roster.
+        if agent.mode == "subagent":
+            continue
         items.append(
             SessionItem(
                 kind="agent",

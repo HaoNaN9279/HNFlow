@@ -56,6 +56,14 @@ blocked_on: design
 
 复核结论用 `PASS`/`FAIL(code)`/`FAIL(design)`/`CONCERN(design)`：`FAIL(design)` 退 `blocked` 并写上面的固定段，`CONCERN(design)` 留 `review` 补证据。
 
+复核人设见 `capability-groups/core/agents/argus.md`。每个 task 的结论落 `.tasks/T####.review.json`（Argus 唯一写入，不看会话是否存活）：
+
+```json
+{"task":"T0063","verdict":"PASS","commit":"<HEAD>","reviewed_at":"2026-12-02T22:40:00+08:00","evidence":["node test/run.mjs: 338 pass","guard --all: ok"]}
+```
+
+`verdict` 四选一；`evidence` 1–3 条；失败时加 `findings`（`{path, line, message}`，按严重度排）。Hephaestus 只按该文件改状态：`PASS`→`review`，`FAIL(code)`→`doing`，`FAIL(design)`→`blocked` + `blocked_on: design` 并写请求，`CONCERN(design)`→`review`。
+
 ## 评审卡
 
 `review` 前写 ≤8 行卡：结论、看这三处、复现、没碰、建议；并写明 `code_review`/`user_surface`/
