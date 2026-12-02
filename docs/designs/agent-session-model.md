@@ -230,6 +230,59 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 
 实现拆 P0b-1（登记表、`check` kind、执行器、校验/测试）、P0b-2（receipt/artifact、Argus 引用、flow-authoring 文档）、P0b-3（并行/缓存，可后置）；均不改 DSH 宿主。
 
+#### P0b-3 并行与缓存
+
+默认保持 P0b-1 语义：`concurrency: 1`、缓存关闭、`failFast: false`；项目和 check 必须显式开启。
+
+```json
+{
+  "concurrency": 4,
+  "failFast": false,
+  "cache": {
+    "enabled": true,
+    "dir": ".hnflow/cache/checks",
+    "maxEntries": 500,
+    "maxBytes": 209715200
+  },
+  "checks": {
+    "lint": { "argv": ["pnpm", "lint"], "group": "lint" },
+    "unit": {
+      "argv": ["node", "--test"],
+      "group": "test",
+      "cacheable": true,
+      "inputs": ["src/**", "tests/**", "package.json", "package-lock.json"],
+      "cacheVersion": 1
+    }
+  }
+}
+```
+
+并行规则：
+
+- `concurrency` 取 1–8；同一 `group` 串行，不同 `group` 并行；缺省 group 为 `default`。
+- 并行上限由进程内全局执行器控制，多个 `check` 节点共享同一信号量；同一 check id 同时出现时按 cache key single-flight。
+- 输出按 `checks` 数组顺序，不按完成顺序；结果带 `startedAt/finishedAt`。
+- `failFast: true` 时中止同批未完成命令，标记 `skipped`，不写缓存；默认 false，先跑完再汇总。
+- 超时/中止杀整个进程组；check 失败仍返回 `check-failed`/`check-timeout`。
+
+缓存规则：
+
+- `cache.enabled` 默认 false；`cacheable` 默认 false；`cacheable: true` 必须给非空 `inputs`，否则校验失败。
+- key 由 check id、argv、cwd、env 白名单、inputs 路径/内容摘要、`cacheVersion`、schema 版本生成；不含时间、run id。
+- `inputs` 按路径排序并逐文件哈希；路径必须在项目根内，不跟随逃逸 symlink。
+- 只缓存成功结果；失败、超时、skipped 不缓存。
+- 命中生成新 receipt，标 `cached: true`、`sourceRunId`、`sourceFinishedAt`、`inputsDigest`；不伪装成本次执行。
+- `check` 输出加 `cache: { hit, key, sourceRunId? }`；Argus 可区分“刚跑过”和“命中缓存”。
+- 缓存目录只放本地，`.gitignore` 忽略 `.hnflow/cache/`；写入用临时文件 + rename，损坏 JSON 丢弃，超条数/字节按 LRU 清理；不可写时降级为 miss，不让 check 失败。
+- 工具链升级不自动探测；需要时改 `cacheVersion` 或清缓存。
+
+校验与完成定义：
+
+- 校验 `concurrency` 范围、cache dir 在项目根内、`inputs` 非空、glob 不逃逸、`maxEntries/maxBytes` 非负。
+- P0b-3a 覆盖并行组/上限/稳定输出/failFast/进程组中止；P0b-3b 覆盖缓存命中与失效、inputs 变更、cacheVersion、损坏缓存、LRU、single-flight、失败不缓存、receipt `cached`。
+- 不做：跨机器共享缓存、失败缓存、整仓自动 digest、同组并行、宿主侧缓存。
+- 缓存命中能否作为 L 验收证据由 check 的 `cacheable` 决定；安全/合规类检查设 false。
+
 ## 5. 未决问题
 
 无阻塞项。实现时确认：
