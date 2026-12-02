@@ -63,6 +63,7 @@ export const FLOW_SCHEMA_REFERENCE = Object.freeze({
     schemas: '只支持 type/properties/required/additionalProperties/items/enum/const/oneOf；顶层必须是 type:"object"；同一 schema 不能同时声明 type 与 oneOf（宿主 structured_output 校验器会拒绝）',
     humanGap: 'agent 节点声明 allowHuman:true 时，子 Agent 可用 needs_human 上抛缺口，插件创建交付请求并继续同一节点',
     policies: 'gate/request 可用 deadline.hours + onExpire(remind|fail)；verify 的 onInconclusive(gate|fail) 决定 judge 不确定时是否转人工门禁；request 的 onReject 支持 return|fallback|arbitrate|fail',
+    deterministic: '确定性命令检查（check 节点、verify 的命令检查）由宿主执行器注册；nodeTypes 即当前可用集合，未注册类型不能写进 flow。复核与验收证据落 .tasks/T####.review.json，flow 只引用路径，不内联命令或 diff',
     mergeSet: 'merge 可用 set 声明常量（from 可为空）；data:assign 旧节点导入后就是这种 merge',
     scope: '流程属于能力组：create 写入项目本地组 .hnflow/groups/<group>/flows/ 并激活该组；group 省略时用 local',
     createIdentity: 'create 会生成或采用 flow.id；definition.flow.id 可省略，名称可由 create 的 name 参数提供',

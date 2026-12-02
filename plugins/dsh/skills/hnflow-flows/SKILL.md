@@ -22,6 +22,8 @@ HNFlow 把流程定义为**约束**而不是步骤：节点声明角色与产物
 
 `model` 只写 **HNFlow 平台层 id**（`fast` / `standard` / `strong` / `vision`，默认 `standard`），不是 provider/model。层名写错报 `model-layer-unknown`，层存在但本机未绑定报 `model-layer-unbound`；都不回落。
 
+`check` 这类确定性命令节点由宿主执行器注册：`hnflow_author schema` 的 `nodeTypes` 没列出就不要写，作者侧会拒绝未知类型。复核与验收证据只引用 `.tasks/T####.review.json` 的路径，不把命令或 diff 内联进 flow。
+
 ## 节点信封
 
 子 Agent 只能提交三种结构化意图之一：
