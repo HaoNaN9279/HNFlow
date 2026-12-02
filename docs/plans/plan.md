@@ -1,6 +1,6 @@
 # HNFlow 开发计划
 
-- revision：131
+- revision：132
 - 更新：2026-12-02
 - 决策：`docs/decisions/log.md`（ADR 索引 + 台账）
 
@@ -212,3 +212,4 @@
 | 129 | 2026-12-02 | Agent/会话模型设计定稿（ADR-0038）：Athena 默认、Zeus 常驻调度、Metis/Hephaestus 独立主会话、Argus SubAgent；会话账本与设计回馈；M37 待开发 |
 | 130 | 2026-12-02 | T0061 验收归档：M37a 会话账本与事件观察 |
 | 131 | 2026-12-02 | T0065 blocked_on design：M37e P0 拆为本仓作者侧约束与宿主确定性节点；本仓按 B 收尾，宿主节点另立（D0049） |
+| 132 | 2026-12-02 | T0062 验收归档：M37b Zeus 创建与复用主 Agent 会话 |
