@@ -44,6 +44,7 @@
 | ADR-0036 | 2026-11-29 | Zeus 任务创建与会话策略 | system 任务固定 DSHWorkspace、project 显式；默认 hnflow、standard 仅用户明确要求；创建时选初始 Agent；标题 `RT-xxxx · 标题`；终态通知 Zeus |
 | ADR-0037 | 2026-11-30 | 项目级 Git 工作流 | `main/dev/feat` 分支；模块感知；策略 + 确定性 runner；AI review 后人工 review；多 feature 串行；flow 只做评审/门禁 |
 | ADR-0038 | 2026-12-02 | 主 Agent 会话与 Zeus 调度模型 | Athena 默认；Zeus 常驻调度与跨工作区建会话；Metis/Hephaestus 独立主会话；Argus 复核 SubAgent；会话账本与设计交接 |
+| ADR-0039 | 2026-12-02 | 设计阻塞契约的窄通道提交 | `blocked` + `blocked_on: design` + 仅本契约 + `T####: 设计变更请求` 才放行；代码与其他路径继续拒绝 |
 
 ## 台账
 
@@ -98,3 +99,4 @@
 | D0047 | 2026-12-01 | 关闭 M36；P2 可选 `delivery` flow 节点不做。插件扩展节点只允许进程内确定性函数，禁止 spawn/网络/脚本，无法包装 git/gh runner；GitLab 适配与 PR 预览（P3）不排期 | 实现需要核心引擎开放可信外部命令，属新架构决策，当前收益不足；保持“确定性动作走 CLI runner，flow 只编排判断” | M36；D0046 补充 |
 | D0048 | 2026-12-02 | 默认 Agent 保持 Athena；Zeus 只做常驻调度和跨工作区会话创建；Athena/Metis/Hephaestus 用独立主会话；Argus 做无会话 SubAgent；新增 resident 会话账本与规则化复用；深度设计交 Metis 会话，不逐轮转述；设计回馈走 task 的 `## 设计变更请求` | 单会话切人设混写权与缓存；Zeus 做默认入口会让短任务过常驻层；完整 transcript 账本贵且易过期；每轮模型扫会话不稳定；SubAgent 更适合一次性复核 | M37；ADR-0038；取代 ADR-0031 单入口目标 |
 | D0049 | 2026-12-02 | M37e P0 拆为作者侧约束（本仓）与宿主确定性节点（另立）：本仓只声明未注册节点不可写进 flow、证据引用 review.json；不把 `agent`/`judge` 伪装成 check；宿主 `check`/命令检查需新 ADR 与能力核 | 本仓只注册六种节点，`author.js` 从宿主 `nodeKinds()` 取类型；`verify` 只有 schema/judge；强行用 agent 模拟会失去确定性且耗 token；T0065 按 B 收尾 | M37e；T0065；`docs/designs/agent-session-model.md` §4.10 |
+| D0050 | 2026-12-02 | 提交门增加 blocked 设计请求窄通道：`blocked` + `blocked_on: design` + 仅本契约 + 消息 `T####: 设计变更请求`；代码/其他路径仍拒绝 | 现有 guard 只认 doing/review，blocked 契约无法进入仓库；放宽所有 blocked 会允许未审代码，docs 通道又不接受 `.tasks/` | T0066；ADR-0039；`docs/designs/agent-session-model.md` §4.12 |

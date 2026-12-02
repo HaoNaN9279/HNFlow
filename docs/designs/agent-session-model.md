@@ -3,7 +3,7 @@ topic: agent-session-model
 title: 主 Agent 会话、Zeus 调度与会话账本
 status: decided
 updated: 2026-12-02
-related: [ADR-0038, ADR-0022, ADR-0031, ADR-0036]
+related: [ADR-0038, ADR-0022, ADR-0031, ADR-0036, ADR-0039]
 ---
 
 # 主 Agent 会话、Zeus 调度与会话账本
@@ -163,7 +163,7 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 开发或复核发现设计前提不成立：
 
 1. 在 `.tasks/T####.md` 写 `## 设计变更请求`：失败假设、证据、影响、可选方案与代价、需要谁决定、冻结点。
-2. task 转 `blocked`，`blocked_on: design`；停止按旧设计实现。
+2. task 转 `blocked`，`blocked_on: design`；停止按旧设计实现。契约用 `T####: 设计变更请求` 单独提交，不能带代码或文档；提交门只放行这个窄通道（ADR-0039）。
 3. Zeus 在账本标记该 task，创建/打开 Metis 会话，只传 task 编号和链接，不复制正文。
 4. Metis 更新设计/ADR/plan revision，列出受影响 task。
 5. Zeus 更新账本，给原 Builder 入口；是否继续由人点。
@@ -201,6 +201,19 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 - 保留 ADR-0035 的“Zeus 入口每次点击新建会话”；本设计只规定新建后的登记与复用，不改变入口行为。
 - 保留 ADR-0036 的 task scope/preset/初始 Agent 策略；本设计扩展“主 Agent 会话”与 Argus。
 - 不改变 ADR-0012 的人工切换；不改变 ADR-0037 的 Git delivery。
+
+### 4.12 设计阻塞契约的提交
+
+`blocked` 任务的设计变更请求必须在仓库里可追溯，但它的契约不能被当成活动任务提交。提交门只放行这一种情况：
+
+- task `status: blocked`，frontmatter `blocked_on: design`；
+- 正文有 `## 设计变更请求`；
+- 暂存路径只有该 task 的 `.tasks/T####*.md`；
+- 提交信息为 `T####: 设计变更请求`。
+
+其余 `blocked` 提交继续拒绝；带代码、docs、plan、history 或其他任务文件也拒绝。该通道只落契约，不解除代码冻结；设计裁决后 task 改回 `doing`/`review`，按普通流程提交。
+
+实现见 T0066；`docs/specs/commit-guard.md` 在代码落地后更新现状契约。
 
 ## 5. 未决问题
 
