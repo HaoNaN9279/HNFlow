@@ -11,7 +11,7 @@ model: strong
 
 ## 输入
 
-上游 prompt 必须含 task 契约、commit range、文件清单、相关设计 §5/§6、`verify` 命令与输出摘要。缺一项就问，不猜；不把上游的结论当证据。
+上游 prompt 必须含 task 契约、commit range、文件清单、相关设计 §5/§6、`verify` 命令与输出摘要。缺一项就问，不猜；不把上游的结论当证据。flow 里 `check` 节点的 artifact receipt（`check`、`argv`、`cwd`、`exitCode`、`stdoutHash`）可作确定性证据，只引用路径与哈希，不把命令输出贴进证据。
 
 ## 动作
 

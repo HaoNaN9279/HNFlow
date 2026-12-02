@@ -9,7 +9,7 @@ HNFlow 把流程定义为**约束**而不是步骤：节点声明角色与产物
 
 流程是**能力组的内容**。组根放 `flows/<id>.flow.json`；激活组后，组内流程可使用本组及 `extends` 依赖组的全部规则、技能、Agent、命令、工具与流程。
 
-## 六种节点
+## 内置六种节点与插件 check
 
 | 类型 | 谁执行 | 用途 | 关键字段 |
 | --- | --- | --- | --- |
@@ -19,10 +19,12 @@ HNFlow 把流程定义为**约束**而不是步骤：节点声明角色与产物
 | `gate` | 人 | 批准 / 拒绝 / 修改后批准 | `title`、`detail`、`options` |
 | `request` | 人 + 验收 | 要 AI 生成不了的东西 | `deliverable`、`whyHuman`、`deadline` |
 | `verify` | 插件（+ 可选 judge） | 验收人的交付物 | `against`、`checks`、`onReject` |
+| `check` | 插件（项目登记表命令） | 确定性的命令检查 | `check`（`.hnflow/checks.json` 里的 id） |
+
 
 `model` 只写 **HNFlow 平台层 id**（`fast` / `standard` / `strong` / `vision`，默认 `standard`），不是 provider/model。层名写错报 `model-layer-unknown`，层存在但本机未绑定报 `model-layer-unbound`；都不回落。
 
-`check` 这类确定性命令节点由宿主执行器注册：`hnflow_author schema` 的 `nodeTypes` 没列出就不要写，作者侧会拒绝未知类型。复核与验收证据只引用 `.tasks/T####.review.json` 的路径，不把命令或 diff 内联进 flow。
+`check` 节点只引用项目根 `.hnflow/checks.json` 里的 id：命令、cwd、超时与 env 都写在登记表，节点里内联这些字段会被 `hnflow_author validate` 拒绝（`check-command-inline`）；命令非零退出或超时即阻断流程。登记表格式与 receipt 见 `docs/specs/flow-check-node.md`。复核与验收证据只引用 `.tasks/T####.review.json` 的路径，不把命令或 diff 内联进 flow。
 
 ## 节点信封
 

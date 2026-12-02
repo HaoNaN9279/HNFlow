@@ -10,9 +10,9 @@
 
 `{ schemaVersion: 2, flow: { id, name, description?, tags? }, input?, nodes[], edges[] }`
 
-## 内置六种节点
+## 内置六种节点与插件 check
 
-宿主插件可通过 `registerNodeKind` 注册额外 kind；`hnflow_author schema` 的 `notes.nodeTypes` 是当前权威列表。额外 kind 必须有 `output`，执行方只允许“插件确定性”或“子 Agent”，不能是用户脚本。
+宿主插件可通过 `registerNodeKind` 注册额外 kind；`hnflow_author schema` 的 `notes.nodeTypes` 是当前权威列表。额外 kind 必须有 `output`，执行方只允许“插件确定性”或“子 Agent”，不能是用户脚本。当前插件注册了 `check`：命令来自项目根 `.hnflow/checks.json`（`{version:1,checks:{<id>:{argv,cwd?,timeoutMs?,env?}}}`），节点只写 `check: "<id>"`，内联 argv/cwd/timeout/env 会被拒绝；命令非零退出或超时即阻断。格式与 receipt 见 `docs/specs/flow-check-node.md`。
 
 | 类型 | 执行者 | 必填 | 产出（下游可见的 output） |
 | --- | --- | --- | --- |
@@ -22,6 +22,7 @@
 | `gate` | 人 | 无（`title`/`detail` 建议写） | 固定：`decision`、`reason?`、`decidedAt?` |
 | `request` | 人 + 验收 | `deliverable`、`whyHuman` | `deliverable` 的实际交付物 |
 | `verify` | 插件（+ 可选 judge） | `against`（指向 `request`） | 固定：`accepted`、`violations`、`judged?` |
+| `check` | 插件（登记表命令） | `check`（登记 id） | 固定：`accepted`、`results`、`receipt` |
 
 ## 边
 
@@ -121,6 +122,8 @@
 ## 校验错误码
 
 `definition-invalid`、`node-id-invalid`、`node-type-invalid`、`contract-unsatisfiable`、`input-unbound`、`gate-branches-incomplete`、`judge-same-as-producer`、`preset-not-allowed`、`preset-unknown`、`preset-broken`、`model-layer-unknown`、`model-layer-unroutable`、`cycle-unsupported`、`graph-shape-invalid`、`request-contract-missing`、`reject-policy-invalid`、`merge-map-invalid`、`schema-unsupported`、`schema-invalid`、`HNFlow-unavailable`。
+
+`check` 节点另有：`check-id-missing`、`check-command-inline`、`check-registry-missing`、`check-registry-invalid`、`check-unknown`；执行期失败为 `check-failed`、`check-timeout`。
 
 ## 静态约束小结
 
