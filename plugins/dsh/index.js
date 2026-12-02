@@ -38,6 +38,7 @@ import { createResidentMemoryTools } from './lib/resident/memory-tools.js'
 import { createResidentRoutes } from './lib/resident/routes.js'
 import { createResidentService } from './lib/resident/service.js'
 import { createResidentObserver } from './lib/resident/observer.js'
+import { createResidentSessionLedger } from './lib/resident/session-ledger.js'
 import { createResidentSettings } from './lib/resident/settings.js'
 import { createResidentStore } from './lib/resident/store.js'
 import { createResidentTool } from './lib/resident/tool.js'
@@ -310,6 +311,12 @@ export function applyResident(ctx, config) {
     sessionTitle: () => ctx.get?.('sessionTitle'),
     logger,
   })
+  const sessionLedger = createResidentSessionLedger({
+    root: residentRoot(config),
+    sessions: () => ctx.get?.('sessions'),
+    sessionTitle: () => ctx.get?.('sessionTitle'),
+    logger,
+  })
   try {
     if (typeof ctx.provide === 'function') ctx.provide('resident', service)
     else logger?.warn?.('hnflow: this harness cannot provide services; the resident tools will not find ctx.resident')
@@ -317,7 +324,10 @@ export function applyResident(ctx, config) {
     logger?.warn?.('hnflow: cannot provide ctx.resident: %o', error)
   }
   void service.open()
-    .then(() => { observer.start(ctx) })
+    .then(async () => {
+      observer.start(ctx)
+      await sessionLedger.start(ctx)
+    })
     .catch((error) => logger?.warn?.('hnflow: cannot open the resident ledger: %o', error))
   ctx.inject(['connection'], (scope) => {
     const registry = scope.connection?.fetch
@@ -337,6 +347,7 @@ export function applyResident(ctx, config) {
     () => () => {
       void service.close()
       observer.stop?.()
+      sessionLedger.stop?.()
       return undefined
     },
     'hnflow: close the resident ledger',
