@@ -23,6 +23,7 @@ import {
   startNodeIds,
 } from './definition.js'
 import { SchemaError, assertObjectJsonSchema, isAssignable } from './schema.js'
+import { CHECK_ID, INLINE_FIELDS } from './checks.js'
 
 /** Node id grammar: no path separators, no whitespace. */
 export const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u
@@ -183,7 +184,8 @@ export async function validateFlow(definition, options = {}) {
       default:
         break
     }
-    if (isExtra) {
+    if (node.type === 'check') checkCheckNode(node, at, fail, options)
+    if (isExtra && node.type !== 'check') {
       // An extra kind is a deterministic producer: it must declare the shape of
       // what it produces, and it cannot ask for a model budget it never spends.
       assertSchemaField(node.output, `${id}.output`, fail, at, { required: true })
@@ -497,6 +499,44 @@ function checkRejectPolicy(node, at, fail) {
     } else if (policy.judge.preset !== undefined && (typeof policy.judge.preset !== 'string' || policy.judge.preset.trim().length === 0)) {
       fail('reject-policy-invalid', `${node.type} ${node.id}.onReject.judge.preset must be a non-empty preset id`, at)
     }
+  }
+}
+
+/**
+ * Validate a plugin-executed `check` node.
+ *
+ * The command lives in `.hnflow/checks.json`; a node may only name its id, and
+ * the registry facts (when the caller has a project root) decide whether the id
+ * exists. Anything that looks like an inlined command or an override of the
+ * registry's cwd/timeout is rejected, not ignored.
+ * @param {Record<string, any>} node - check node.
+ * @param {{nodeId: string}} at - location.
+ * @param {(code: string, message: string, where?: object) => void} fail - collector.
+ * @param {Record<string, any>} options - validation options.
+ * @returns {void}
+ */
+function checkCheckNode(node, at, fail, options) {
+  for (const field of INLINE_FIELDS) {
+    if (node[field] !== undefined) {
+      fail('check-command-inline', `check ${node.id} cannot carry ${field}; register the command in .hnflow/checks.json`, at)
+    }
+  }
+  if (typeof node.check !== 'string' || !CHECK_ID.test(node.check)) {
+    fail('check-id-missing', `check ${node.id} needs the check id from .hnflow/checks.json`, at)
+    return
+  }
+  const registry = options.checks
+  if (registry === undefined || registry === null) return
+  if (registry.status === 'missing') {
+    fail('check-registry-missing', `check ${node.id} references ${node.check} but .hnflow/checks.json is missing`, at)
+    return
+  }
+  if (registry.status === 'invalid' || registry.status === 'empty') {
+    fail('check-registry-invalid', `check ${node.id} cannot read .hnflow/checks.json: ${String(registry.message ?? 'invalid registry')}`, at)
+    return
+  }
+  if (!(registry.ids instanceof Set) || !registry.ids.has(node.check)) {
+    fail('check-unknown', `check ${node.id} references unregistered check ${JSON.stringify(node.check)}`, at)
   }
 }
 

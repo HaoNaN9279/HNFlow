@@ -113,7 +113,7 @@ export function createAuthorTool(options) {
           if (problems.length > 0) {
             return JSON.stringify({ ok: false, errors: problems.map((message) => ({ code: 'definition-invalid', message })) }, null, 2)
           }
-          const result = await service.validate(definition.value)
+          const result = await service.validate(definition.value, cwd ?? undefined)
           return JSON.stringify(result, null, 2)
         }
         case 'draft': {

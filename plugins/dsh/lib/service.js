@@ -36,6 +36,7 @@ import { checkDeliverablePaths } from './deliverable.js'
 import { addUsage, usageFromSession } from './usage.js'
 import { createChannels } from './channels.js'
 import { createKindRegistry, normalizeKindResult } from './kinds.js'
+import { loadChecks, runCheck } from './flow/checks.js'
 import { createOutbox } from './outbox.js'
 import { evaluateTriggers, readTriggers, runCompletedTriggers } from './triggers.js'
 import { runHealth } from './health.js'
@@ -112,6 +113,29 @@ function buildService(options) {
   let opened = null
   /** Extra node kinds (deterministic executors) registered by other plugins. */
   const kinds = createKindRegistry()
+  // The plugin's own extra kind, and the only one allowed to spawn: the command
+  // lives in the project registry, so a definition can name a check but never
+  // carry argv, a cwd or a timeout of its own.
+  kinds.register({
+    id: 'check',
+    title: 'Check',
+    description: 'Runs a command registered in the project .hnflow/checks.json; the node only names its id',
+    async run(context) {
+      const node = context?.node ?? {}
+      const loaded = await loadChecks(String(context?.run?.workspace ?? ''))
+      if (loaded.ok === false) return { status: 'failed', diagnostic: { code: loaded.code, message: loaded.message } }
+      const entry = loaded.checks.get(String(node.check ?? ''))
+      if (entry === undefined) {
+        return { status: 'failed', diagnostic: { code: 'check-unknown', message: `check ${JSON.stringify(String(node.check ?? ''))} is not registered in .hnflow/checks.json` } }
+      }
+      const outcome = await runCheck(entry)
+      if (outcome.ok === false) return { status: 'failed', diagnostic: { code: outcome.code, message: outcome.message } }
+      return {
+        status: 'done',
+        output: { accepted: true, results: [{ check: entry.id, accepted: true, exitCode: 0 }], receipt: outcome.receipt },
+      }
+    },
+  })
   /** Human-work delivery channels; the inbox stays authoritative. */
   const channels = createChannels({ logger })
   // The native question card is a channel, not the source of truth: disabling
@@ -474,10 +498,20 @@ function buildService(options) {
   /**
    * Validate a definition with current host facts.
    * @param {Record<string, any>} definition - flow definition.
+   * @param {string} [cwd] - project root; enables check-registry facts.
    * @returns {Promise<{ok: boolean, errors: object[], warnings: string[]}>} validation.
    */
-  async function validate(definition) {
-    return validateFlow(definition, hostFacts())
+  async function validate(definition, cwd) {
+    const facts = hostFacts()
+    const root = String(cwd ?? '')
+    const usesCheck = Array.isArray(definition?.nodes) && definition.nodes.some((node) => node?.type === 'check')
+    if (root.length > 0 && usesCheck) {
+      const loaded = await loadChecks(root)
+      facts.checks = loaded.ok === false
+        ? { status: loaded.code === 'check-registry-missing' ? 'missing' : loaded.code === 'check-registry-empty' ? 'empty' : 'invalid', ids: new Set(), message: loaded.message }
+        : { status: 'ok', ids: new Set(loaded.checks.keys()) }
+    }
+    return validateFlow(definition, facts)
   }
 
   /**
@@ -1422,7 +1456,7 @@ function buildService(options) {
     await ready()
     requireCapability()
     const resolved = await resolveGroupFlow(input.cwd, input.key)
-    const validation = await validate(resolved.definition)
+    const validation = await validate(resolved.definition, input.cwd)
     if (!validation.ok) {
       throw new HnflowError('flow-invalid', `the flow does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
     }
@@ -1736,7 +1770,7 @@ function buildService(options) {
         name: resolved.flowName,
       },
     }
-    const validation = await validate(definition)
+    const validation = await validate(definition, input.cwd)
     if (!validation.ok) {
       throw new HnflowError('flow-invalid', `the flow does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
     }
@@ -1778,7 +1812,7 @@ function buildService(options) {
     const candidate = withFlowIdentity({ ...definition, flow: { ...flow } }, flowId, name)
     const problems = definitionProblems(candidate)
     if (problems.length > 0) throw new HnflowError('definition-invalid', problems.join('; '), { problems })
-    const validation = await validate(candidate)
+    const validation = await validate(candidate, cwd)
     if (!validation.ok) {
       throw new HnflowError('flow-invalid', `the flow does not pass validation: ${validation.errors[0].message}`, { errors: validation.errors })
     }

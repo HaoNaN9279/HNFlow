@@ -15,7 +15,7 @@ import { declaredOutput } from './flow/definition.js'
 import { hashOf } from './json.js'
 
 /** Node types whose output is an artifact a human may inspect. */
-const ARTIFACT_TYPES = new Set(['agent', 'judge', 'merge', 'request', 'verify'])
+const ARTIFACT_TYPES = new Set(['agent', 'judge', 'merge', 'request', 'verify', 'check'])
 
 /**
  * The artifact id for one node output.
@@ -46,7 +46,7 @@ export function registerArtifact(run, node, facts = {}) {
     runId: run.runId,
     nodeId: node.id,
     kind: node.type,
-    source: facts.source ?? (node.type === 'request' ? 'human' : node.type === 'judge' ? 'judge' : node.type === 'verify' ? 'plugin' : 'agent'),
+    source: facts.source ?? (node.type === 'request' ? 'human' : node.type === 'judge' ? 'judge' : node.type === 'verify' || node.type === 'check' ? 'plugin' : 'agent'),
     schemaHash: hashOf(declaredOutput(node)),
     degraded: facts.degraded === true,
     ...(facts.degraded === true && typeof facts.degradedReason === 'string' ? { degradedReason: facts.degradedReason } : {}),
