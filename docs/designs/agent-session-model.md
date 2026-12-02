@@ -298,6 +298,7 @@ Zeus 主持前期讨论能利用跨项目上下文；但深度设计若继续由
 - P0b-3a 覆盖并行组/上限/稳定输出/failFast/进程组中止；P0b-3b 覆盖缓存命中与失效、`repoFingerprint`/`inputsDigest`、HEAD/暂存/未跟踪变化、`cacheVersion`、损坏缓存、LRU、同 key single-flight、等待者重算、pre/post 不一致、失败不缓存、receipt `cached`。
 - 不做：跨机器共享缓存、失败缓存、无 `inputs` 的检查缓存、同组并行、宿主侧缓存。
 - 缓存命中能否作为 L 验收证据由 check 的 `cacheable` 决定；安全/合规类检查设 false。
+- ADR-0040 的“P0b-3 缓存键与失效”补充记录同一组 key/失效条款；实现以本节的 `repoFingerprint`、`inputsDigest`、`preKey/postKey` 为准。
 
 ## 5. 未决问题
 
