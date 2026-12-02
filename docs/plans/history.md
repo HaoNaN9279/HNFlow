@@ -4,6 +4,7 @@
 
 | id | 主题 | 结果 | 提交 | 验收 |
 | --- | --- | --- | --- | --- |
+| T0068 | check 节点文档与 Argus 证据（P0b-2） | check 节点与 .hnflow/checks.json 有现状规范与作者说明；Flow 技能不再说 check 由宿主注册；Argus 可引用 check receipt；dsh 测试全绿。 | 7dfc5f0 | 人 |
 | T0067 | 插件自有 check 节点（P0b-1） | check kind 可注册、可校验、可执行；登记表坏数据与节点内联覆盖被拒绝；新增测试覆盖成功/失败/超时/校验反例；dsh 测试全绿。 | e0ee8ca | 人 |
 | T0066 | 提交门支持 blocked 设计请求的契约提交 | blocked + blocked_on: design 仅允许提交本契约；代码/其他路径仍拒绝；测试覆盖窄通道与反例；ADR 与协议同步 | ce0ce2d | 人 |
 | T0065 | M37e flow P0 缺口与本仓作者侧说明 | 作者 schema 与技能写明确定性检查未注册、证据只引用路径；测试断言；缺口按设计变更请求交 Metis | 9e104e1 | 人 |
